@@ -1,96 +1,117 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, createContext, useContext } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, Flame, Gem, Search, Shield, Sparkles, Swords, WandSparkles, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import { toPng } from 'html-to-image'
-import { db, format, receiveFromExtension, saveSnapshot, useViewer, type Artifact, type Character } from './data'
+import { format, receiveFromExtension, saveSnapshot, saveCatalogs, loadStoredData, useViewer, type Artifact, type Character } from './data'
 import { artifactValue, describeWeights, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
+import {label,elementNames,slotNames,initialLanguage,type Language,type CatalogGroup} from './localization'
 import './style.css'
 
 const elements: Record<string, [string,string]> = { Pyro:['불','#f5a171'], Hydro:['물','#63c4e9'], Electro:['번개','#c69aea'], Cryo:['얼음','#a0dae4'], Anemo:['바람','#83d8bc'], Geo:['바위','#eac67f'], Dendro:['풀','#b6d77a'] }
-const slots = ['생명의 꽃','죽음의 깃털','시간의 모래','공간의 성배','이성의 왕관']
+const LanguageContext=createContext<Language>('ko')
+function useLabels(){
+  const language=useContext(LanguageContext)
+  const catalogs=useViewer(state=>state.catalogs)
+  const tr=(ko:string,en:string)=>language==='ko'?ko:en
+  return {language,catalogs,tr,name:(group:CatalogGroup,id:number|undefined)=>label(catalogs,language,group,id),slots:slotNames.map(names=>tr(...names)),elementName:(key:string)=>elementNames[key]?tr(...elementNames[key]):key}
+}
 const stars = (n:number) => '★'.repeat(Math.max(0, Math.min(5,n)))
 const color = (element:string) => elements[element]?.[1] ?? '#c5b6eb'
 
 function ArtifactCard({artifact, slot, profile}:{artifact?:Artifact,slot:number,profile:ReturnType<typeof valueProfile>}) {
-  if (!artifact) return <div className="artifact empty"><Gem size={27}/><small>{slots[slot-1]}</small><span>미장착</span></div>
+  const {tr,name,slots}=useLabels()
+  if (!artifact) return <div className="artifact empty"><Gem size={27}/><small>{slots[slot-1]}</small><span>{tr('미장착','Unequipped')}</span></div>
   return <article className="artifact">
     <div className="artifact-top"><div className="artifact-icon" data-rarity={artifact.rarity}><img src={artifact.icon} alt="" crossOrigin="anonymous"/><span>+{artifact.level}</span></div>
-      <div><small>{slots[slot-1]}</small><h3>{artifact.name}</h3><div className="stars">{stars(artifact.rarity)}</div></div></div>
-    <div className="main-stat"><small>{artifact.main?.name ?? '주옵션'}</small><strong>{format(artifact.main)}</strong></div>
-    <div className="substats">{artifact.subs?.map((p,i)=><div key={i} className={propertyWeight(p,profile)>0?'crit':''} title={'가중치 ×'+propertyWeight(p,profile).toFixed(1)+' · 밸류 '+propertyValue(p,profile).toFixed(1)}><span>{p.name ?? '옵션'}</span><b>{format(p)}</b></div>)}
-      {!artifact.subs?.length && <small>{artifact.subs ? '부옵션 없음':'부옵션 정보 없음'}</small>}</div>
-    <footer><span>{artifact.set.name ?? '세트 정보 없음'}</span><b>밸류 {artifactValue(artifact,profile).toFixed(1)}</b></footer>
+      <div><small>{slots[slot-1]}</small><h3>{name('artifacts',artifact.id)}</h3><div className="stars">{stars(artifact.rarity)}</div></div></div>
+    <div className="main-stat"><small>{artifact.main?name('properties',artifact.main.property_type):tr('주옵션','Main stat')}</small><strong>{format(artifact.main)}</strong></div>
+    <div className="substats">{artifact.subs?.map((p,i)=><div key={i} className={propertyWeight(p,profile)>0?'crit':''} title={tr('가중치','Weight')+' ×'+propertyWeight(p,profile).toFixed(1)+' · '+tr('밸류','Value')+' '+propertyValue(p,profile).toFixed(1)}><span>{name('properties',p.property_type)}</span><b>{format(p)}</b></div>)}
+      {!artifact.subs?.length && <small>{artifact.subs ? tr('부옵션 없음','No substats'):tr('부옵션 정보 없음','Substats unavailable')}</small>}</div>
+    <footer><span>{artifact.set.id?name('sets',artifact.set.id):tr('세트 정보 없음','Set unavailable')}</span><b>{tr('밸류','Value')} {artifactValue(artifact,profile).toFixed(1)}</b></footer>
   </article>
 }
 
 function Build({character:c}:{character:Character}) {
   const [expanded,setExpanded]=useState(false)
-  const profile = valueProfile(c)
+  const {tr,name,slots,elementName,catalogs,language}=useLabels()
+  const profile = valueProfile(c,catalogs,language)
+  const characterName=name('characters',c.id)
   const allStats = [...(c.stats.base_properties ?? []),...(c.stats.extra_properties ?? []),...(c.stats.element_properties ?? [])]
-  const core = allStats.filter(p=>[2000,2001,2002,28,20,22,23].includes(p.property_type) || (p.name?.includes('피해 보너스') && parseFloat(format(p))>0))
-  const sets = new Map<string,number>()
-  for(const a of c.artifacts ?? []) { const key=a.set.name ?? '기타'; sets.set(key,(sets.get(key) ?? 0)+1) }
+  const core = allStats.filter(p=>[2000,2001,2002,28,20,22,23].includes(p.property_type) || ([30,40,41,42,43,44,45,46].includes(p.property_type) && parseFloat(format(p))>0))
+  const sets = new Map<number,number>()
+  for(const a of c.artifacts ?? []) { const key=a.set.id ?? 0; sets.set(key,(sets.get(key) ?? 0)+1) }
   return <motion.div initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:.2}} className="build" style={{'--element': color(c.element)} as React.CSSProperties}>
-    <section className="hero"><div className="hero-portrait"><img src={c.icon} alt={c.name} crossOrigin="anonymous"/></div><div className="hero-info"><div className="element-label"><span className="dot"/>{elements[c.element]?.[0] ?? c.element} 원소</div><h1>{c.name}</h1><div className="hero-meta"><span className="stars">{stars(c.rarity)}</span><span>Lv. {c.level}</span><span>C{c.actived_constellation_num}</span></div><div className="constellations">{Array.from({length:6},(_,i)=><Sparkles key={i} size={18} className={i<c.actived_constellation_num?'active':''}/>)}</div></div><div className="hero-total"><small>전체 성유물 밸류</small><strong>{totalArtifactValue(c).toFixed(1)}</strong><span>{c.artifacts?.length ?? 0} / 5 장착</span></div></section>
+    <section className="hero"><div className="hero-portrait"><img src={c.icon} alt={characterName} crossOrigin="anonymous"/></div><div className="hero-info"><div className="element-label"><span className="dot"/>{tr(elementName(c.element)+' 원소',elementName(c.element))}</div><h1>{characterName}</h1><div className="hero-meta"><span className="stars">{stars(c.rarity)}</span><span>Lv. {c.level}</span><span>C{c.actived_constellation_num}</span></div><div className="constellations">{Array.from({length:6},(_,i)=><Sparkles key={i} size={18} className={i<c.actived_constellation_num?'active':''}/>)}</div></div><div className="hero-total"><small>{tr('전체 성유물 밸류','Total artifact value')}</small><strong>{totalArtifactValue(c,catalogs).toFixed(1)}</strong><span>{c.artifacts?.length ?? 0} / 5 {tr('장착','equipped')}</span></div></section>
     <div className="overview">
-      <section className="card stats"><div className="section-title"><Shield size={17}/>캐릭터 스탯</div><div className="stat-grid">{(expanded?allStats:core).map(p=><div className="stat-row" key={p.property_type}><span>{p.name}</span><strong>{format(p)}</strong></div>)}</div><button className="text-btn" onClick={()=>setExpanded(!expanded)}>{expanded?'기본 보기':'전체 상세 스탯'} <ChevronDown size={15} className={expanded?'rotate':''}/></button></section>
-      <div className="side-info"><section className="card weapon"><div className="section-title"><Swords size={17}/>장착 무기</div>{c.weapon ? <><div className="weapon-body"><div className="weapon-icon" data-rarity={c.weapon.rarity}><img src={c.weapon.icon} alt="" crossOrigin="anonymous"/></div><div><div className="stars">{stars(c.weapon.rarity)}</div><h2>{c.weapon.name}</h2><div className="weapon-meta">Lv. {c.weapon.level} <span>R{c.weapon.affix_level}</span></div></div></div><div className="stat-grid">{[c.weapon.main,c.weapon.sub].filter(Boolean).map((p,i)=><div className="stat-row" key={i}><span>{p?.name}</span><strong>{format(p)}</strong></div>)}</div></>:<p className="muted">무기 정보 없음</p>}</section>
-      <section className="card sets"><div className="section-title"><Gem size={17}/>성유물 세트</div>{[...sets].sort((a,b)=>b[1]-a[1]).map(([name,count])=><div className="set-row" key={name}><span>{name}</span><b className={count>=2?'activated':''}>{count>=4?'4세트':count>=2?'2세트':count+'개'}</b></div>)}{!sets.size&&<p className="muted">장착한 성유물이 없습니다.</p>}</section></div>
+      <section className="card stats"><div className="section-title"><Shield size={17}/>{tr('캐릭터 스탯','Character stats')}</div><div className="stat-grid">{(expanded?allStats:core).map(p=><div className="stat-row" key={p.property_type}><span>{name('properties',p.property_type)}</span><strong>{format(p)}</strong></div>)}</div><button className="text-btn" onClick={()=>setExpanded(!expanded)}>{expanded?tr('기본 보기','Show less'):tr('전체 상세 스탯','All stats')} <ChevronDown size={15} className={expanded?'rotate':''}/></button></section>
+      <div className="side-info"><section className="card weapon"><div className="section-title"><Swords size={17}/>{tr('장착 무기','Equipped weapon')}</div>{c.weapon ? <><div className="weapon-body"><div className="weapon-icon" data-rarity={c.weapon.rarity}><img src={c.weapon.icon} alt="" crossOrigin="anonymous"/></div><div><div className="stars">{stars(c.weapon.rarity)}</div><h2>{name('weapons',c.weapon.id)}</h2><div className="weapon-meta">Lv. {c.weapon.level} <span>R{c.weapon.affix_level}</span></div></div></div><div className="stat-grid">{[c.weapon.main,c.weapon.sub].filter(Boolean).map((p,i)=><div className="stat-row" key={i}><span>{name('properties',p?.property_type)}</span><strong>{format(p)}</strong></div>)}</div></>:<p className="muted">{tr('무기 정보 없음','Weapon unavailable')}</p>}</section>
+      <section className="card sets"><div className="section-title"><Gem size={17}/>{tr('성유물 세트','Artifact sets')}</div>{[...sets].sort((a,b)=>b[1]-a[1]).map(([id,count])=><div className="set-row" key={id}><span>{id?name('sets',id):tr('기타','Other')}</span><b className={count>=2?'activated':''}>{count>=4?tr('4세트','4-piece'):count>=2?tr('2세트','2-piece'):tr(count+'개',count+' piece')}</b></div>)}{!sets.size&&<p className="muted">{tr('장착한 성유물이 없습니다.','No equipped artifacts.')}</p>}</section></div>
     </div>
-    <div className="artifact-heading"><div className="section-title"><Gem size={18}/>장착 성유물</div><small title={describeWeights(profile)}>{profile.label} 기준 · 최대 강화 1회 = 10점</small></div>
-    <div className="value-weights"><small>유효 부옵션 · {describeWeights(profile)}</small></div>
+    <div className="artifact-heading"><div className="section-title"><Gem size={18}/>{tr('장착 성유물','Equipped artifacts')}</div><small title={describeWeights(profile,language)}>{profile.label} {tr('기준 · 최대 강화 1회 = 10점','· Maximum enhancement roll = 10 points')}</small></div>
+    <div className="value-weights"><small>{tr('유효 부옵션','Effective substats')} · {describeWeights(profile,language)}</small></div>
     <div className="artifact-grid">{slots.map((_,i)=><ArtifactCard key={i} slot={i+1} profile={profile} artifact={c.artifacts?.find(a=>a.pos===i+1)}/>)}</div>
   </motion.div>
 }
 
 function App() {
+  const [language,setLanguage]=useState(initialLanguage)
+  useEffect(()=>{localStorage.setItem('viewer-language',language);document.documentElement.lang=language;document.title=language==='ko'?'원신 장비 뷰어':'Genshin Gear Viewer'},[language])
+  return <LanguageContext.Provider value={language}><Viewer setLanguage={setLanguage}/></LanguageContext.Provider>
+}
+function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const {data,selected,select}=useViewer()
+  const {tr,name,catalogs,language,elementName}=useLabels()
   const [query,setQuery]=useState('')
   const [element,setElement]=useState('')
   const [sort,setSort]=useState('level')
-  const [status,setStatus]=useState('저장된 데이터를 확인하는 중…')
+  const [status,setStatus]=useState<[string,string]>(['저장된 데이터를 확인하는 중…','Checking saved data…'])
   const [ready,setReady]=useState(false)
   const input=useRef<HTMLInputElement>(null), card=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     async function init() {
       try {
-        const existing=await db.snapshots.get('current')
-        if(existing) useViewer.getState().setData(existing.data)
+        const existing=await loadStoredData()
         const received=await receiveFromExtension()
-        setStatus(received?'호요랩 데이터 동기화 완료':existing?'저장된 데이터':'호요랩 확장 프로그램에서 가져오거나 JSON 파일을 선택하세요.')
-      } catch(e){setStatus(e instanceof Error?e.message:'데이터를 불러올 수 없습니다.')}
+        setStatus(received?['호요랩 데이터 동기화 완료','HoYoLAB data synced']:existing?['저장된 데이터','Saved data']:['호요랩 확장 프로그램에서 가져오거나 JSON 파일을 선택하세요.','Import from the HoYoLAB extension or select a JSON file.'])
+      } catch(e){setStatus([e instanceof Error?e.message:'데이터를 불러올 수 없습니다.',e instanceof Error?e.message:'Unable to load data.'])}
       finally{setReady(true)}
     }
     void init()
   },[])
   async function importFile(file?:File) {
     if(!file)return
-    try {await saveSnapshot(JSON.parse(await file.text()));setStatus('JSON 가져오기 완료');setQuery('');setElement('')}
-    catch(e){setStatus('가져오기 실패 · '+(e instanceof Error?e.message:'파일을 확인하세요.'))}
+    try {
+      const value=JSON.parse(await file.text())
+      if(value?.type==='genshin-catalogs'){await saveCatalogs(value.catalogs);setStatus(['언어 사전 가져오기 완료','Language catalogs imported']);return}
+      await saveSnapshot(value);setStatus(['JSON 가져오기 완료','JSON imported']);setQuery('');setElement('')
+    }
+    catch(e){setStatus(['가져오기 실패 · '+(e instanceof Error?e.message:'파일을 확인하세요.'),'Import failed · '+(e instanceof Error?e.message:'Check the file.')])}
     finally{if(input.current) input.current.value=''}
   }
-  const chars=(data?.characters ?? []).filter(c=>(!element||c.element===element)&&c.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'ko'):sort==='value'?totalArtifactValue(b)-totalArtifactValue(a):b.level-a.level || b.rarity-a.rarity)
+  const chars=(data?.characters ?? []).filter(c=>(!element||c.element===element)&&name('characters',c.id).toLowerCase().includes(query.toLowerCase())).sort((a,b)=>sort==='name'?name('characters',a.id).localeCompare(name('characters',b.id),language):sort==='value'?totalArtifactValue(b,catalogs)-totalArtifactValue(a,catalogs):b.level-a.level || b.rarity-a.rarity)
   const current=chars.find(c=>c.id===selected) ?? chars[0]
-  function download() {
-    if(!data)return
-    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
-    const link=document.createElement('a');link.href=url;link.download='genshin-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+  function downloadFile(value:unknown,filename:string) {
+    const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}))
+    const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
+  function download() { if(data) downloadFile(data,'genshin-'+Date.now()+'.json') }
+  function downloadCatalogs() { downloadFile({type:'genshin-catalogs',catalogs},'genshin-catalogs.json') }
   async function saveImage(){
     if(!card.current||!current)return
-    try{const url=await toPng(card.current,{pixelRatio:2,backgroundColor:'#151d29'});const a=document.createElement('a');a.href=url;a.download=current.name+'.png';a.click();setStatus('빌드 이미지 저장 완료')}
-    catch{setStatus('이미지를 저장하지 못했습니다. 이미지 서버 연결을 확인하세요.')}
+    try{const url=await toPng(card.current,{pixelRatio:2,backgroundColor:'#151d29'});const a=document.createElement('a');a.href=url;a.download=name('characters',current.id)+'.png';a.click();setStatus(['빌드 이미지 저장 완료','Build image saved'])}
+    catch{setStatus(['이미지를 저장하지 못했습니다. 이미지 서버 연결을 확인하세요.','Could not save the image. Check the image server connection.'])}
   }
   return <div className="app">
-    <header><div className="brand"><div className="brand-icon"><WandSparkles size={23}/></div><div><strong>원신 장비 뷰어</strong><small>GENSHIN · BUILD ARCHIVE</small></div></div><div className="header-actions"><span className="sync"><i/>{data ? '로컬 저장됨':'대기 중'}</span><input ref={input} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/><button onClick={()=>input.current?.click()} className="primary"><ArrowUpFromLine size={16}/> 가져오기</button><button onClick={download} disabled={!data} title="JSON 백업"><ArrowDownToLine size={16}/><span>백업</span></button></div></header>
-    <div className="workspace"><aside><div className="aside-head"><h2>캐릭터 <span>{data?.characters.length ?? 0}</span></h2><small>내 보유 캐릭터</small></div><div className="search"><Search size={17}/><input placeholder="캐릭터 이름 검색" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button onClick={()=>setQuery('')} title="검색 초기화"><X size={14}/></button>}</div>
-      <div className="filters"><button className={!element?'chosen':''} onClick={()=>setElement('')}>전체</button>{Object.entries(elements).map(([key,[label,tint]])=><button key={key} title={label} className={element===key?'chosen':''} style={{'--tint':tint} as React.CSSProperties} onClick={()=>setElement(key)}>{label}</button>)}</div>
-      <div className="list-label"><small>{chars.length}명</small><select value={sort} onChange={e=>setSort(e.target.value)} aria-label="캐릭터 정렬"><option value="level">레벨순</option><option value="name">이름순</option><option value="value">성유물 밸류순</option></select></div>
-      <div className="roster">{chars.map(c=><button key={c.id} className={'roster-item '+(current?.id===c.id?'selected':'')} onClick={()=>select(c.id)} style={{'--element':color(c.element)} as React.CSSProperties}><div className="avatar" data-rarity={c.rarity}><img src={c.icon} alt="" loading="lazy"/><span>Lv.{c.level}</span></div><div className="roster-text"><b>{c.name}</b><small><span className="dot"/> C{c.actived_constellation_num}</small></div></button>)}{ready&&!chars.length&&<p className="muted">캐릭터가 없습니다.</p>}</div>
-    </aside><main><div className="topline"><div><span className="eyebrow">CHARACTER BUILDS</span><h2>내 캐릭터 빌드</h2><p>{data ? '최근 갱신 '+new Date(data.exportedAt).toLocaleString('ko-KR') : '호요랩에서 가져온 캐릭터와 장비를 확인하세요.'}</p></div>{current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> 카드 저장</button>}</div><div role="status" className="notice">{status}</div>
-    {data && (data.report.missing.length>0||data.report.issues.length>0) && <div className="notice warning">일부 데이터 확인 필요 · 누락 {data.report.missing.length}명 · {data.report.issues.length}건</div>}
-    {current?<div ref={card} className="capture"><Build key={current.id} character={current}/></div>:<div className="blank"><div className="blank-icon"><Flame size={38}/></div><h2>{data?'검색 결과가 없습니다':'캐릭터 정보를 가져오세요'}</h2><p>{data?'검색어나 원소 필터를 변경하세요.':'호요랩 원신 전적에서 확장 프로그램을 실행하거나 저장한 JSON을 선택하세요.'}</p>{!data&&<button className="primary" onClick={()=>input.current?.click()}><ArrowUpFromLine size={18}/> JSON 가져오기</button>}</div>}
-    </main></div><footer className="app-footer">GENSHIN ARTIFACT VIEWER <span>브라우저 로컬 저장 · HoYoLAB 데이터</span></footer></div>
+    <header><div className="brand"><div className="brand-icon"><WandSparkles size={23}/></div><div><strong>{tr('원신 장비 뷰어','Genshin Gear Viewer')}</strong><small>GENSHIN · BUILD ARCHIVE</small></div></div><div className="header-actions"><select aria-label={tr('언어','Language')} value={language} onChange={e=>{setLanguage(e.target.value as Language);setQuery('')}}><option value="ko">한국어</option><option value="en">English</option></select><span className="sync"><i/>{data ? tr('로컬 저장됨','Saved locally'):tr('대기 중','Waiting')}</span><input ref={input} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/><button onClick={()=>input.current?.click()} className="primary"><ArrowUpFromLine size={16}/> {tr('가져오기','Import')}</button><button onClick={download} disabled={!data} title={tr('JSON 백업','JSON backup')}><ArrowDownToLine size={16}/><span>{tr('백업','Backup')}</span></button><button onClick={downloadCatalogs} disabled={!Object.keys(catalogs).length} title={tr('언어 사전 백업','Back up language catalogs')}><ArrowDownToLine size={16}/><span>{tr('사전','Catalogs')}</span></button></div></header>
+    <div className="workspace"><aside><div className="aside-head"><h2>{tr('캐릭터','Characters')} <span>{data?.characters.length ?? 0}</span></h2><small>{tr('내 보유 캐릭터','My characters')}</small></div><div className="search"><Search size={17}/><input placeholder={tr('캐릭터 이름 검색','Search characters')} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button onClick={()=>setQuery('')} title={tr('검색 초기화','Clear search')}><X size={14}/></button>}</div>
+      <div className="filters"><button className={!element?'chosen':''} onClick={()=>setElement('')}>{tr('전체','All')}</button>{Object.entries(elements).map(([key,[label,tint]])=><button key={key} title={elementName(key)} className={element===key?'chosen':''} style={{'--tint':tint} as React.CSSProperties} onClick={()=>setElement(key)}>{elementName(key)}</button>)}</div>
+      <div className="list-label"><small>{chars.length}{tr('명',' characters')}</small><select value={sort} onChange={e=>setSort(e.target.value)} aria-label={tr('캐릭터 정렬','Sort characters')}><option value="level">{tr('레벨순','Level')}</option><option value="name">{tr('이름순','Name')}</option><option value="value">{tr('성유물 밸류순','Artifact value')}</option></select></div>
+      <div className="roster">{chars.map(c=><button key={c.id} className={'roster-item '+(current?.id===c.id?'selected':'')} onClick={()=>select(c.id)} style={{'--element':color(c.element)} as React.CSSProperties}><div className="avatar" data-rarity={c.rarity}><img src={c.icon} alt="" loading="lazy"/><span>Lv.{c.level}</span></div><div className="roster-text"><b>{name('characters',c.id)}</b><small><span className="dot"/> C{c.actived_constellation_num}</small></div></button>)}{ready&&!chars.length&&<p className="muted">{tr('캐릭터가 없습니다.','No characters.')}</p>}</div>
+    </aside><main><div className="topline"><div><span className="eyebrow">CHARACTER BUILDS</span><h2>{tr('내 캐릭터 빌드','My character builds')}</h2><p>{data ? tr('최근 갱신 ','Last updated ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.')}</p></div>{current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card')}</button>}</div><div role="status" className="notice">{tr(...status)}</div>
+    {data && data.characters.some(c=>!catalogs[language]?.characters[c.id] || (c.weapon&&!catalogs[language]?.weapons[c.weapon.id]) || c.artifacts?.some(a=>!catalogs[language]?.artifacts[a.id]||(a.set.id&&!catalogs[language]?.sets[a.set.id]))) && <div className="notice warning">{tr('언어 사전에 없는 ID가 있습니다. 확장 프로그램에서 다시 동기화하거나 언어 사전 JSON을 가져오세요.','Some IDs are missing from this language catalog. Sync again from the extension or import a language catalog JSON file.')}</div>}
+    {data && (data.report.missing.length>0||data.report.issues.length>0) && <div className="notice warning">{tr('일부 데이터 확인 필요','Some data needs review')} · {tr('누락','Missing')} {data.report.missing.length} · {tr('오류','Issues')} {data.report.issues.length}</div>}
+    {current?<div ref={card} className="capture"><Build key={current.id} character={current}/></div>:<div className="blank"><div className="blank-icon"><Flame size={38}/></div><h2>{data?tr('검색 결과가 없습니다','No search results'):tr('캐릭터 정보를 가져오세요','Import character data')}</h2><p>{data?tr('검색어나 원소 필터를 변경하세요.','Change the search or element filter.'):tr('호요랩 원신 전적에서 확장 프로그램을 실행하거나 저장한 JSON을 선택하세요.','Run the extension on the HoYoLAB Battle Chronicle or select a saved JSON file.')}</p>{!data&&<button className="primary" onClick={()=>input.current?.click()}><ArrowUpFromLine size={18}/> JSON {tr('가져오기','Import')}</button>}</div>}
+    </main></div><footer className="app-footer">GENSHIN ARTIFACT VIEWER <span>{tr('브라우저 로컬 저장 · HoYoLAB 데이터','Browser local storage · HoYoLAB data')}</span></footer></div>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

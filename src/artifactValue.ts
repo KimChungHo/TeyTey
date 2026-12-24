@@ -1,5 +1,6 @@
 import type { Artifact, Character, Property } from './data'
 import { characterProfiles } from './characterProfiles'
+import { label, type Catalogs, type Language } from './localization'
 
 // Points per maximum 5-star enhancement roll, before character weighting.
 const options: Record<number, { key: string; label: string; max: number }> = {
@@ -17,10 +18,11 @@ const options: Record<number, { key: string; label: string; max: number }> = {
 
 type Profile = { label: string; weights: Record<string, number> }
 
-export function valueProfile(character: Pick<Character,'name' | 'element'>): Profile {
-  const key = character.name === '여행자' ? '여행자:' + character.element : character.name
+export function valueProfile(character: Pick<Character,'id' | 'element'>, catalogs:Catalogs, language:Language='ko'): Profile {
+  const name=label(catalogs,'ko','characters',character.id)
+  const key = name === '여행자' ? '여행자:' + character.element : name
   const profile = characterProfiles[key] ?? {
-    label: character.name + ' · 기본 추정',
+    label: name,
     stats: ['crit_rate','crit_dmg','atk_percent','er'],
   }
   const stats = [...new Set(profile.stats)]
@@ -30,7 +32,7 @@ export function valueProfile(character: Pick<Character,'name' | 'element'>): Pro
   if (weights.crit_rate && weights.crit_dmg) {
     weights.crit_rate = weights.crit_dmg = Math.max(weights.crit_rate, weights.crit_dmg)
   }
-  return {label:profile.label, weights}
+  return {label:language==='ko'?profile.label:label(catalogs,language,'characters',character.id), weights}
 }
 
 export function propertyValue(property: Property, profile: Profile): number {
@@ -50,14 +52,14 @@ export function artifactValue(artifact: Artifact, profile: Profile): number {
   return Math.round(total * 10) / 10
 }
 
-export function totalArtifactValue(character: Character): number {
-  const profile = valueProfile(character)
+export function totalArtifactValue(character: Character,catalogs:Catalogs): number {
+  const profile = valueProfile(character,catalogs)
   return (character.artifacts ?? []).reduce((sum, artifact) => sum + artifactValue(artifact, profile), 0)
 }
 
-export function describeWeights(profile: Profile): string {
+export function describeWeights(profile: Profile, language:Language): string {
   return Object.values(options)
     .filter(option => profile.weights[option.key])
-    .map(option => option.label + ' ×' + profile.weights[option.key].toFixed(1))
+    .map(option => (language==='ko'?option.label:({hp_flat:'Flat HP',hp_percent:'HP%',atk_flat:'Flat ATK',atk_percent:'ATK%',def_flat:'Flat DEF',def_percent:'DEF%',crit_rate:'CRIT Rate',crit_dmg:'CRIT DMG',er:'Energy Recharge',em:'Elemental Mastery'}[option.key] ?? option.key)) + ' ×' + profile.weights[option.key].toFixed(1))
     .join(' · ')
 }
