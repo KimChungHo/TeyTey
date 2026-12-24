@@ -1,19 +1,19 @@
 import type { Artifact, Character, Property } from './data'
 import { characterProfiles } from './characterProfiles'
-import { label, type Catalogs, type Language } from './localization'
+import { label, localeIndex, type LocalizedText, type Catalogs, type Language } from './localization'
 
 // Points per maximum 5-star enhancement roll, before character weighting.
-const options: Record<number, { key: string; label: string; max: number }> = {
-  2: { key:'hp_flat', label:'HP 고정', max:299 },
-  3: { key:'hp_percent', label:'HP%', max:5.83 },
-  5: { key:'atk_flat', label:'공격력 고정', max:19.45 },
-  6: { key:'atk_percent', label:'공격력%', max:5.83 },
-  8: { key:'def_flat', label:'방어력 고정', max:23.15 },
-  9: { key:'def_percent', label:'방어력%', max:7.29 },
-  20:{ key:'crit_rate', label:'치명타 확률', max:3.89 },
-  22:{ key:'crit_dmg', label:'치명타 피해', max:7.77 },
-  23:{ key:'er', label:'원소 충전 효율', max:6.48 },
-  28:{ key:'em', label:'원소 마스터리', max:23.31 },
+const options: Record<number, { key: string; max: number }> = {
+  2: { key:'hp_flat', max:299 },
+  3: { key:'hp_percent', max:5.83 },
+  5: { key:'atk_flat', max:19.45 },
+  6: { key:'atk_percent', max:5.83 },
+  8: { key:'def_flat', max:23.15 },
+  9: { key:'def_percent', max:7.29 },
+  20:{ key:'crit_rate', max:3.89 },
+  22:{ key:'crit_dmg', max:7.77 },
+  23:{ key:'er', max:6.48 },
+  28:{ key:'em', max:23.31 },
 }
 
 type Profile = { label: string; weights: Record<string, number> }
@@ -57,9 +57,16 @@ export function totalArtifactValue(character: Character,catalogs:Catalogs): numb
   return (character.artifacts ?? []).reduce((sum, artifact) => sum + artifactValue(artifact, profile), 0)
 }
 
+const weightLabels:Record<string,LocalizedText>={
+  hp_flat:['HP 고정','Flat HP','HP実数'], hp_percent:['HP%','HP%','HP%'],
+  atk_flat:['공격력 고정','Flat ATK','攻撃力実数'], atk_percent:['공격력%','ATK%','攻撃力%'],
+  def_flat:['방어력 고정','Flat DEF','防御力実数'], def_percent:['방어력%','DEF%','防御力%'],
+  crit_rate:['치명타 확률','CRIT Rate','会心率'], crit_dmg:['치명타 피해','CRIT DMG','会心ダメージ'],
+  er:['원소 충전 효율','Energy Recharge','元素チャージ効率'], em:['원소 마스터리','Elemental Mastery','元素熟知'],
+}
 export function describeWeights(profile: Profile, language:Language): string {
   return Object.values(options)
     .filter(option => profile.weights[option.key])
-    .map(option => (language==='ko'?option.label:({hp_flat:'Flat HP',hp_percent:'HP%',atk_flat:'Flat ATK',atk_percent:'ATK%',def_flat:'Flat DEF',def_percent:'DEF%',crit_rate:'CRIT Rate',crit_dmg:'CRIT DMG',er:'Energy Recharge',em:'Elemental Mastery'}[option.key] ?? option.key)) + ' ×' + profile.weights[option.key].toFixed(1))
+    .map(option => weightLabels[option.key][localeIndex[language]] + ' ×' + profile.weights[option.key].toFixed(1))
     .join(' · ')
 }

@@ -3,14 +3,16 @@ import type { Snapshot, Property } from './data'
 import { builtinNames } from './builtinNames'
 import { builtinArtifactNames,builtinSetNames } from './builtinArtifactNames'
 
-export type Language = 'ko' | 'en'
+export type Language = 'ko' | 'en' | 'ja'
+export type LocalizedText = [string,string,string]
+export const localeIndex:Record<Language,0|1|2>={ko:0,en:1,ja:2}
 const dictionary=z.record(z.string().regex(/^\d+$/),z.string().min(1).max(300))
 const entry=z.object({characters:dictionary,weapons:dictionary,artifacts:dictionary,sets:dictionary,properties:dictionary})
-export const catalogSchema=z.object({ko:entry.optional(),en:entry.optional()})
+export const catalogSchema=z.object({ko:entry.optional(),en:entry.optional(),ja:entry.optional()})
 export type Catalogs=z.infer<typeof catalogSchema>
 export type CatalogGroup=keyof z.infer<typeof entry>
 const groups:CatalogGroup[]=['characters','weapons','artifacts','sets','properties']
-const languages:Language[]=['ko','en']
+const languages:Language[]=['ko','en','ja']
 const empty=():z.infer<typeof entry>=>({characters:{},weapons:{},artifacts:{},sets:{},properties:{}})
 export function mergeCatalogs(...sources:Catalogs[]):Catalogs {
   const result:Catalogs={}
@@ -26,7 +28,7 @@ export function legacyCatalogs(data:Snapshot):Catalogs {
   const result:Catalogs={}
   const add=(group:CatalogGroup,id:number|undefined,name:string|null|undefined)=>{
     if(id===undefined||!name) return
-    const lang=/[가-힣]/.test(name)?'ko':'en'
+    const lang:Language=/[가-힣]/.test(name)?'ko':/[ぁ-ゖァ-ヺ一-龯]/.test(name)?'ja':'en'
     const catalog=result[lang] ??= empty()
     catalog[group][id]=name
   }
@@ -44,12 +46,12 @@ export function legacyCatalogs(data:Snapshot):Catalogs {
   return result
 }
 // Stat names are stable game-property identifiers and work even before a catalog is imported.
-const propertyNames:Record<number,[string,string]>={
-  1:['기초 HP','Base HP'],2:['HP','HP'],3:['HP','HP'],4:['기초 공격력','Base ATK'],5:['공격력','ATK'],6:['공격력','ATK'],7:['기초 방어력','Base DEF'],8:['방어력','DEF'],9:['방어력','DEF'],20:['치명타 확률','CRIT Rate'],22:['치명타 피해','CRIT DMG'],23:['원소 충전 효율','Energy Recharge'],26:['치유 보너스','Healing Bonus'],27:['받는 치유 보너스','Incoming Healing Bonus'],28:['원소 마스터리','Elemental Mastery'],29:['물리 내성','Physical RES'],30:['물리 피해 보너스','Physical DMG Bonus'],40:['불 원소 피해 보너스','Pyro DMG Bonus'],41:['번개 원소 피해 보너스','Electro DMG Bonus'],42:['물 원소 피해 보너스','Hydro DMG Bonus'],43:['풀 원소 피해 보너스','Dendro DMG Bonus'],44:['바람 원소 피해 보너스','Anemo DMG Bonus'],45:['바위 원소 피해 보너스','Geo DMG Bonus'],46:['얼음 원소 피해 보너스','Cryo DMG Bonus'],50:['불 원소 내성','Pyro RES'],51:['번개 원소 내성','Electro RES'],52:['물 원소 내성','Hydro RES'],53:['풀 원소 내성','Dendro RES'],54:['바람 원소 내성','Anemo RES'],55:['바위 원소 내성','Geo RES'],56:['얼음 원소 내성','Cryo RES'],80:['스킬 재사용 대기시간 감소','CD Reduction'],81:['보호막 강화','Shield Strength'],2000:['HP 최대치','Max HP'],2001:['공격력','ATK'],2002:['방어력','DEF'],999999:['스태미나 최대치','Max Stamina'],
+const propertyNames:Record<number,LocalizedText>={
+  1:['기초 HP','Base HP','基礎HP'],2:['HP','HP','HP'],3:['HP','HP','HP'],4:['기초 공격력','Base ATK','基礎攻撃力'],5:['공격력','ATK','攻撃力'],6:['공격력','ATK','攻撃力'],7:['기초 방어력','Base DEF','基礎防御力'],8:['방어력','DEF','防御力'],9:['방어력','DEF','防御力'],20:['치명타 확률','CRIT Rate','会心率'],22:['치명타 피해','CRIT DMG','会心ダメージ'],23:['원소 충전 효율','Energy Recharge','元素チャージ効率'],26:['치유 보너스','Healing Bonus','与える治療効果'],27:['받는 치유 보너스','Incoming Healing Bonus','受ける治療効果'],28:['원소 마스터리','Elemental Mastery','元素熟知'],29:['물리 내성','Physical RES','物理耐性'],30:['물리 피해 보너스','Physical DMG Bonus','物理ダメージバフ'],40:['불 원소 피해 보너스','Pyro DMG Bonus','炎元素ダメージバフ'],41:['번개 원소 피해 보너스','Electro DMG Bonus','雷元素ダメージバフ'],42:['물 원소 피해 보너스','Hydro DMG Bonus','水元素ダメージバフ'],43:['풀 원소 피해 보너스','Dendro DMG Bonus','草元素ダメージバフ'],44:['바람 원소 피해 보너스','Anemo DMG Bonus','風元素ダメージバフ'],45:['바위 원소 피해 보너스','Geo DMG Bonus','岩元素ダメージバフ'],46:['얼음 원소 피해 보너스','Cryo DMG Bonus','氷元素ダメージバフ'],50:['불 원소 내성','Pyro RES','炎元素耐性'],51:['번개 원소 내성','Electro RES','雷元素耐性'],52:['물 원소 내성','Hydro RES','水元素耐性'],53:['풀 원소 내성','Dendro RES','草元素耐性'],54:['바람 원소 내성','Anemo RES','風元素耐性'],55:['바위 원소 내성','Geo RES','岩元素耐性'],56:['얼음 원소 내성','Cryo RES','氷元素耐性'],80:['스킬 재사용 대기시간 감소','CD Reduction','クールタイム短縮'],81:['보호막 강화','Shield Strength','シールド強化'],2000:['HP 최대치','Max HP','HP上限'],2001:['공격력','ATK','攻撃力'],2002:['방어력','DEF','防御力'],999999:['스태미나 최대치','Max Stamina','スタミナ上限'],
 }
-const dictionaries:Record<CatalogGroup,Record<number,[string,string]>>={...builtinNames,artifacts:builtinArtifactNames,sets:builtinSetNames,properties:propertyNames}
+const dictionaries:Record<CatalogGroup,Record<number,LocalizedText>>={...builtinNames,artifacts:builtinArtifactNames,sets:builtinSetNames,properties:propertyNames}
 function localizedName(catalogs:Catalogs,lang:Language,group:CatalogGroup,id:number):string|undefined {
-  const index=lang==='ko'?0:1
+  const index=localeIndex[lang]
   const builtin=dictionaries[group][id]?.[index]
   return catalogs[lang]?.[group][id] ?? builtin
 }
@@ -58,8 +60,13 @@ export function hasLocalizedLabel(catalogs:Catalogs,lang:Language,group:CatalogG
 }
 export function label(catalogs:Catalogs,lang:Language,group:CatalogGroup,id:number|undefined):string {
   if(id===undefined) return '—'
-  return localizedName(catalogs,lang,group,id) ?? localizedName(catalogs,lang==='ko'?'en':'ko',group,id) ?? `#${id}`
+  return localizedName(catalogs,lang,group,id) ?? languages.filter(other=>other!==lang).map(other=>localizedName(catalogs,other,group,id)).find(Boolean) ?? `#${id}`
 }
-export const elementNames:Record<string,[string,string]>={Pyro:['불','Pyro'],Hydro:['물','Hydro'],Electro:['번개','Electro'],Cryo:['얼음','Cryo'],Anemo:['바람','Anemo'],Geo:['바위','Geo'],Dendro:['풀','Dendro']}
-export const slotNames:[string,string][]=[['생명의 꽃','Flower of Life'],['죽음의 깃털','Plume of Death'],['시간의 모래','Sands of Eon'],['공간의 성배','Goblet of Eonothem'],['이성의 왕관','Circlet of Logos']]
-export function initialLanguage():Language { return localStorage.getItem('viewer-language')==='ko'?'ko':localStorage.getItem('viewer-language')==='en'?'en':navigator.language.startsWith('ko')?'ko':'en' }
+export const elementNames:Record<string,LocalizedText>={Pyro:['불','Pyro','炎'],Hydro:['물','Hydro','水'],Electro:['번개','Electro','雷'],Cryo:['얼음','Cryo','氷'],Anemo:['바람','Anemo','風'],Geo:['바위','Geo','岩'],Dendro:['풀','Dendro','草']}
+export const slotNames:LocalizedText[]=[['생명의 꽃','Flower of Life','生の花'],['죽음의 깃털','Plume of Death','死の羽'],['시간의 모래','Sands of Eon','時の砂'],['공간의 성배','Goblet of Eonothem','空の杯'],['이성의 왕관','Circlet of Logos','理の冠']]
+export function resolveLanguage(preference:string|null,browserLanguage:string):Language {
+  if(preference==='ko'||preference==='en'||preference==='ja') return preference
+  const browser=browserLanguage.split('-')[0].toLowerCase()
+  return browser==='ko'||browser==='ja'?browser:'en'
+}
+export function initialLanguage():Language { return resolveLanguage(localStorage.getItem('viewer-language'),navigator.language) }

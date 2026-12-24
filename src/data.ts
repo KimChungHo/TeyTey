@@ -53,9 +53,9 @@ export const useViewer = create<{ data: Snapshot | null; catalogs: Catalogs; set
 function withoutNames(data: Snapshot): Snapshot {
   const prop = (p: Property) => { const {name,...value}=p; return value }
   const issueCode=(reason:string)=>{
-    const fixed:Record<string,string>={'무기 정보':'weapon_info','Weapon information':'weapon_info','성유물 배열':'artifact_list','Artifact list':'artifact_list'}
-    const slot=reason.match(/^(\d+) (주옵션|부옵션|main stat|substats)$/)
-    if(slot) return 'artifact_'+(['주옵션','main stat'].includes(slot[2])?'main':'sub')+':'+slot[1]
+    const fixed:Record<string,string>={'무기 정보':'weapon_info','Weapon information':'weapon_info','성유물 배열':'artifact_list','Artifact list':'artifact_list','武器情報':'weapon_info','聖遺物一覧':'artifact_list'}
+    const slot=reason.match(/^(\d+) (주옵션|부옵션|main stat|substats|メイン効果|サブ効果)$/)
+    if(slot) return 'artifact_'+(['주옵션','main stat','メイン効果'].includes(slot[2])?'main':'sub')+':'+slot[1]
     return fixed[reason] ?? (/^[a-z_]+(?::\d+)?$/.test(reason)?reason:'legacy_issue')
   }
   return {...data,version:2,report:{...data.report,issues:data.report.issues.map(i=>({...i,reason:issueCode(i.reason)}))},characters:data.characters.map(c=>{
