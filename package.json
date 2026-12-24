@@ -1,0 +1,31 @@
+{
+  "name": "genshin-info-viewer",
+  "version": "1.0.0",
+  "description": "원신 캐릭터 및 장비 정보를 표시하는 웹 뷰어",
+  "private": true,
+  "type": "module",
+  "license": "ISC",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/chrome": "^0.3.10",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "dexie": "^4.4.7",
+    "html-to-image": "^2.3.3",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
+  }
+}
