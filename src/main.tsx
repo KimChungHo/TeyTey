@@ -6,6 +6,8 @@ import { toPng } from 'html-to-image'
 import { format, receiveFromExtension, saveSnapshot, saveCatalogs, loadStoredData, useViewer, type Artifact, type Character } from './data'
 import { artifactValue, describeWeights, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
 import {label,hasLocalizedLabel,elementNames,slotNames,initialLanguage,localeIndex,type LocalizedText,type Language,type CatalogGroup} from './localization'
+import { DpsSimulator } from './DpsSimulator'
+import { canSimulate } from './dps'
 import './style.css'
 
 const elements: Record<string, [string,string]> = { Pyro:['불','#f5a171'], Hydro:['물','#63c4e9'], Electro:['번개','#c69aea'], Cryo:['얼음','#a0dae4'], Anemo:['바람','#83d8bc'], Geo:['바위','#eac67f'], Dendro:['풀','#b6d77a'] }
@@ -66,56 +68,6 @@ function Build({character:c}:{character:Character}) {
   </motion.div>
 }
 
-function DpsAnalysis({members,onEditParty,onBack}:{members:Character[],onEditParty:()=>void,onBack:()=>void}) {
-  const {tr,name,elementName}=useLabels()
-  const metrics=[tr('파티 DPS','Party DPS','パーティDPS'),tr('총 피해량','Total damage','合計ダメージ'),tr('딜 사이클 시간','Rotation duration','ローテーション時間')]
-  return <div className="dps-page">
-    <div className="dps-heading">
-      <button className="back-button" onClick={onBack}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>
-      <h1>{tr('딜 분석','Damage analysis','ダメージ分析')}</h1>
-      <p>{tr('선택한 파티의 전투 조건과 피해량을 확인합니다.','Review your party’s combat conditions and damage.','選択したパーティの戦闘条件とダメージを確認します。')}</p>
-    </div>
-    <section className="card dps-party-panel">
-      <div className="dps-panel-heading">
-        <h2 className="section-title"><Swords size={18}/>{tr('파티 구성','Party lineup','パーティ編成')} <span className="dps-count">{members.length} / 4</span></h2>
-        <button onClick={onEditParty} aria-haspopup="dialog">{tr('파티 변경','Change party','パーティ変更')}</button>
-      </div>
-      <div className="dps-party-grid">
-        {Array.from({length:4},(_,index)=>{
-          const member=members[index]
-          return member?<article key={member.id} className="dps-member" style={{'--element':color(member.element)} as React.CSSProperties}>
-            <div className="dps-member-portrait" data-rarity={member.rarity}>{member.icon?<img src={member.icon} alt=""/>:<Sparkles size={28}/>}</div>
-            <div className="dps-member-info"><div className="dps-member-element"><span className="dot"/>{elementName(member.element)}</div><h3>{name('characters',member.id)}</h3><small>Lv. {member.level} · {tr('C','C','凸')}{member.actived_constellation_num}</small><div className="dps-member-weapon">{member.weapon?name('weapons',member.weapon.id):tr('무기 정보 없음','Weapon unavailable','武器情報なし')}</div></div>
-          </article>:<button key={'empty-'+index} className="dps-member dps-member-empty" onClick={onEditParty} aria-haspopup="dialog"><Plus size={22}/>{tr('빈 자리','Empty slot','空き枠')}</button>
-        })}
-      </div>
-    </section>
-    <section className="dps-metrics" aria-label={tr('분석 결과 요약','Analysis summary','分析結果の概要')}>
-      {metrics.map((label,index)=><div className={'card dps-metric'+(index===0?' dps-metric-primary':'')} key={label}><h2>{label}</h2><strong>—{index===2&&<small> {tr('초','s','秒')}</small>}</strong><small>{tr('측정 전','Pending measurement','未測定')}</small></div>)}
-    </section>
-    <div className="dps-workspace">
-      <section className="card dps-rotation-panel">
-        <h2 className="section-title"><Swords size={18}/>{tr('딜 사이클','Damage rotation','ダメージローテーション')}</h2>
-        <div className="dps-rotation-empty"><Swords size={30}/><p>{tr('등록된 행동이 없습니다.','No actions added.','行動が登録されていません。')}</p></div>
-      </section>
-      <section className="card dps-conditions-panel">
-        <h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
-        <dl className="dps-conditions">
-          <div><dt>{tr('적 대상','Enemy target','敵対象')}</dt><dd>—</dd></div>
-          <div><dt>{tr('적 레벨','Enemy level','敵レベル')}</dt><dd>—</dd></div>
-          <div><dt>{tr('원소 내성','Elemental resistance','元素耐性')}</dt><dd>—</dd></div>
-        </dl>
-      </section>
-    </div>
-    <section className="card dps-breakdown-panel">
-      <h2 className="section-title"><Shield size={18}/>{tr('캐릭터별 피해량','Damage by character','キャラクター別ダメージ')}</h2>
-      <table className="dps-breakdown"><thead><tr><th scope="col">{tr('캐릭터','Character','キャラクター')}</th><th scope="col">{tr('총 피해량','Total damage','合計ダメージ')}</th><th scope="col">DPS</th><th scope="col">{tr('피해 비중','Damage share','ダメージ割合')}</th></tr></thead>
-        <tbody>{members.map(member=><tr key={member.id}><th scope="row"><span className="dps-breakdown-name" style={{'--element':color(member.element)} as React.CSSProperties}><span className="dot"/>{name('characters',member.id)}</span></th><td>—</td><td>—</td><td>—</td></tr>)}</tbody>
-      </table>
-    </section>
-  </div>
-}
-
 function App() {
   const [language,setLanguage]=useState(initialLanguage)
   useEffect(()=>{localStorage.setItem('viewer-language',language);document.documentElement.lang=language},[language])
@@ -140,7 +92,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const ownedCharacters=[...(data?.characters ?? [])].sort((a,b)=>b.level-a.level||b.rarity-a.rarity)
   const partyMembers=draftParty.map(id=>ownedCharacters.find(c=>c.id===id)).filter((c):c is Character=>!!c)
   const confirmedMembers=party.map(id=>ownedCharacters.find(c=>c.id===id)).filter((c):c is Character=>!!c)
-  const partyCandidates=ownedCharacters.filter(c=>name('characters',c.id).toLowerCase().includes(partyQuery.trim().toLowerCase()))
+  const partyCandidates=ownedCharacters.filter(c=>name('characters',c.id).toLowerCase().includes(partyQuery.trim().toLowerCase())).sort((a,b)=>Number(canSimulate(b))-Number(canSimulate(a)))
   function openPartySelection(){
     setDraftParty(party.filter(id=>ownedCharacters.some(c=>c.id===id)))
     setPartyQuery('')
@@ -150,7 +102,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     setDraftParty(previous=>{
       const valid=previous.filter(member=>ownedCharacters.some(c=>c.id===member))
       if(valid.includes(id))return valid.filter(member=>member!==id)
-      return valid.length<4?[...valid,id]:valid
+      return [id]
     })
   }
   function confirmParty(){
@@ -228,7 +180,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   return <div className="app">
     <header><div className="brand"><div className="brand-icon"><WandSparkles size={23}/></div><div><strong>TeyTey</strong><small>{tr('원신 · 캐릭터 아카이브','GENSHIN · CHARACTER ARCHIVE','原神 · キャラクターアーカイブ')}</small></div></div><nav className="header-menu" aria-label={tr('주 메뉴','Main menu','メインメニュー')}><button type="button" className="dps-menu-item" onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button></nav><div className="header-actions"><select aria-label={tr('언어','Language','言語')} value={language} onChange={e=>{setLanguage(e.target.value as Language);setQuery('')}}><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select><span className="sync"><i/>{data ? tr('로컬 저장됨','Saved locally','ローカル保存済み'):tr('대기 중','Waiting','待機中')}</span><input ref={input} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/><button onClick={()=>input.current?.click()} className="primary"><ArrowUpFromLine size={16}/> {tr('가져오기','Import','インポート')}</button><button onClick={download} disabled={!data} title={tr('JSON 백업','JSON backup','JSONバックアップ')}><ArrowDownToLine size={16}/><span>{tr('백업','Backup','バックアップ')}</span></button><button onClick={downloadCatalogs} disabled={!Object.keys(catalogs).length} title={tr('언어 사전 백업','Back up language catalogs','言語辞書のバックアップ')}><ArrowDownToLine size={16}/><span>{tr('사전','Catalogs','辞書')}</span></button></div></header>
     <div className="workspace collection-workspace"><main className={analysisOpen?'collection-main dps-main':current?'detail-main':'collection-main'}>
-    {analysisOpen?<DpsAnalysis members={confirmedMembers} onEditParty={openPartySelection} onBack={backToCollection}/>:<>
+    {analysisOpen?(confirmedMembers[0] ? <DpsSimulator key={confirmedMembers[0].id} character={confirmedMembers[0]} tr={tr} name={name} onEdit={openPartySelection} onBack={backToCollection}/> : null):<>
     <div className="topline collection-heading"><div>
       {current&&<button className="back-button" onClick={backToCollection}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>}
       <h2>{current?name('characters',current.id):tr('모든 캐릭터','All characters','全キャラクター')} {!current&&data&&<span className="collection-count">{data.characters.length}</span>}</h2>
@@ -276,13 +228,13 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     <dialog ref={partyDialog} className="party-dialog" aria-labelledby="party-title" onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
       <div className="party-dialog-body">
         <div className="party-dialog-heading">
-          <div><h2 id="party-title">{tr('파티 선택','Select party','パーティ選択')}</h2><p>{tr('보유 캐릭터 중 최대 4명을 선택하세요.','Select up to 4 of your owned characters.','所持キャラクターから最大4人を選択してください。')}</p></div>
+          <div><h2 id="party-title">{tr('DPS 캐릭터 선택','Select DPS character','DPSキャラクター選択')}</h2><p>{tr('지원되는 보유 캐릭터 한 명을 선택하세요.','Select one supported owned character.','対応する所持キャラクターを1人選択してください。')}</p></div>
           <button onClick={()=>partyDialog.current?.close()} aria-label={tr('닫기','Close','閉じる')}><X size={20}/></button>
         </div>
         <div className="party-summary">
-          <div className="party-section-title"><strong>{tr('선택한 파티','Selected party','選択したパーティ')}</strong><span aria-live="polite">{partyMembers.length} / 4</span></div>
+          <div className="party-section-title"><strong>{tr('선택 캐릭터','Selected character','選択キャラクター')}</strong><span aria-live="polite">{partyMembers.length} / 1</span></div>
           <div className="party-slots">
-            {Array.from({length:4},(_,index)=>{
+            {Array.from({length:1},(_,index)=>{
               const member=partyMembers[index]
               return member?<button key={index} className="party-slot filled" onClick={()=>togglePartyMember(member.id)} aria-label={name('characters',member.id)+' · '+tr('선택 해제','Remove','選択解除')}>
                 <div className="party-slot-avatar" data-rarity={member.rarity}>{member.icon?<img src={member.icon} alt=""/>:<Sparkles size={24}/>}</div>
@@ -299,13 +251,13 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
           {partyCandidates.map(c=>{
             const position=partyMembers.findIndex(member=>member.id===c.id)
             const selected=position!==-1
-            return <button key={c.id} className={'party-character'+(selected?' selected':'')} style={{'--element':color(c.element)} as React.CSSProperties} aria-pressed={selected} disabled={!selected&&partyMembers.length>=4} onClick={()=>togglePartyMember(c.id)}>
+            return <button key={c.id} className={'party-character'+(selected?' selected':'')} style={{'--element':color(c.element)} as React.CSSProperties} aria-pressed={selected} disabled={!canSimulate(c)} onClick={()=>togglePartyMember(c.id)}>
               <div className="character-portrait" data-rarity={c.rarity}>
                 {c.icon?<img src={c.icon} alt="" loading="lazy"/>:<div className="missing-portrait"><Sparkles size={28}/></div>}
                 <span className="party-element"><span className="dot"/>{elementName(c.element)}</span>
                 {selected&&<span className="party-selection-order">{position+1}</span>}
               </div>
-              <strong>{name('characters',c.id)}</strong><small>Lv. {c.level}</small>
+              <strong>{name('characters',c.id)}</strong><small>Lv. {c.level} · {canSimulate(c)?tr('지원','Supported','対応'):tr('준비 중','Pending','準備中')}</small>
             </button>
           })}
           {!partyCandidates.length&&<p className="party-empty">{ownedCharacters.length?tr('검색 결과가 없습니다.','No search results.','検索結果がありません。'):tr('캐릭터 데이터를 먼저 가져오세요.','Please import character data first.','キャラクターデータを先にインポートしてください。')}</p>}
