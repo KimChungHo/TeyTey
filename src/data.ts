@@ -20,6 +20,11 @@ const artifact = item.extend({
 })
 const character = item.extend({
   element: z.string(), actived_constellation_num: z.number(),
+  talents: z.object({
+    normalLevel: z.number().int().min(1).max(10),
+    skillLevel: z.number().int().min(1).max(10),
+    burstLevel: z.number().int().min(1).max(10),
+  }).optional(),
   stats: z.record(z.string(), z.array(prop).nullable()),
   weapon: item.extend({ affix_level: z.number(), promote_level:z.number().optional(), type:z.number().optional(), main: prop.nullish(), sub: prop.nullish() }).nullish(),
   artifacts: z.array(artifact).nullable(),
