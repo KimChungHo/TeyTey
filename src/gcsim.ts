@@ -7,7 +7,9 @@ import type {LocalizedText} from './localization'
 export const ENGINE_COMMIT = 'f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b'
 export const ITERATIONS = 32
 export const ANASTASYA_ID = 10000149
-export type AnastasyaRole = 'sub'|'main'
+export const MAVUIKA_ID = 10000106
+export type CombatRole = 'sub'|'main'
+export type AnastasyaRole = CombatRole
 export const artifactSetId = (id:number) => id >= 2000000 ? Math.floor(id/10)-200000 : id >= 200000 ? id-200000 : id
 const elements:Record<string,string> = {Anemo:'Wind',Cryo:'Ice',Dendro:'Grass',Electro:'Electric',Geo:'Rock',Hydro:'Water',Pyro:'Fire'}
 const characterCatalog = catalog.character
@@ -103,7 +105,7 @@ const normalAttackWindows:Record<string,string>={
   skirk:'seven-phase-flash', varka:'sturm-und-drang', alyosha:'alyosha-burst',
 }
 
-function partyRotation(key:string,useNormals:boolean,anastasyaRole:AnastasyaRole='sub'){
+function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=key==='mavuika'?'main':'sub'){
   const skillThenBurst:LocalizedText=['E → Q','E → Q','E → Q']
   const burstThenSkill:LocalizedText=['Q → E','Q → E','Q → E']
   const rotation=(actions:string,description:LocalizedText,skillOnly=description)=>({actions,description:useNormals?description:skillOnly})
@@ -124,6 +126,10 @@ function partyRotation(key:string,useNormals:boolean,anastasyaRole:AnastasyaRole
 
   switch(key){
     case 'mavuika':
+      if(combatRole==='sub')return rotation(
+        E,
+        ['E 짧게 누르기 → 바로 교대','Tap E → immediately swap','E短押し → すぐに交代'],
+      )
       return rotation(
         `${mavuikaRotation(useNormals)} ${window(nightsoul,mavuikaRotation(useNormals))}`,
         ["E 홀드 → 사용 가능 시 Q → 오토바이 종료까지 강공격","Hold E → Q when ready → charged attacks until Flamestrider ends","E長押し → 使用可能時にQ → バイク終了まで重撃"],
@@ -453,7 +459,7 @@ function partyRotation(key:string,useNormals:boolean,anastasyaRole:AnastasyaRole
         ["E 홀드 → Q","Hold E → Q","E長押し → Q"],
       )
     case 'anastasya':
-      if(anastasyaRole==='main')return rotation(
+      if(combatRole==='main')return rotation(
         cast('skill','[hold=1]',`${Q} ${window('.anastasya.honor')}`),
         ['E 홀드 → 사용 가능 시 Q → E 강화 상태 종료까지 평타','Hold E → Q when ready → normal attacks until enhanced state ends','E長押し → 使用可能時にQ → 強化状態終了まで通常攻撃'],
         ['E 홀드 → 사용 가능 시 Q → E 강화 상태 종료까지 대기','Hold E → Q when ready → wait until enhanced state ends','E長押し → 使用可能時にQ → 強化状態終了まで待機'],
@@ -490,9 +496,9 @@ function partyRotation(key:string,useNormals:boolean,anastasyaRole:AnastasyaRole
   )
 }
 
-export function getPartyAttackPattern(character:Character,useNormals:boolean,anastasyaRole:AnastasyaRole='sub'):LocalizedText {
+export function getPartyAttackPattern(character:Character,useNormals:boolean,combatRole?:CombatRole):LocalizedText {
   const profile=getCombatCharacter(character)
-  return profile?partyRotation(profile.key,useNormals,anastasyaRole).description:['공격 패턴 미지원','Attack pattern unavailable','攻撃パターン未対応']
+  return profile?partyRotation(profile.key,useNormals,combatRole).description:['공격 패턴 미지원','Attack pattern unavailable','攻撃パターン未対応']
 }
 // The rotating Flamestrider hitbox misses targets at the center if they are too small.
 function targetConfig(options:Pick<SimulationOptions,'enemyLevel'|'resistance'>,hasMavuika:boolean){
@@ -503,7 +509,7 @@ export function buildCombatConfig(character:Character,options:SimulationOptions,
   return [`options duration=${Math.round(options.duration)} iteration=${iterations};`, targetConfig(options,key==='mavuika'),...lines,`active ${key};`,`while 1 { ${autoActions(key,options.useNormals)} }`].join('\n')
 }
 
-export type PartyMemberOptions={character:Character;talents:TalentLevels;anastasyaRole?:AnastasyaRole}
+export type PartyMemberOptions={character:Character;talents:TalentLevels;anastasyaRole?:AnastasyaRole;mavuikaRole?:CombatRole}
 export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>
 export const MAX_PARTY_SIZE=4
 export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS){
@@ -512,7 +518,9 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
   if(new Set(configs.map(c=>c.key)).size!==members.length)throw new Error('Party characters must be unique.')
   const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,'while 1 {','  let cycleStart = f();']
   configs.forEach(({key},index)=>{
-    const turn=`if !.${key}.onfield { ${key} swap; } ${partyRotation(key,options.useNormals,members[index].anastasyaRole).actions}`
+    const member=members[index]
+    const role=key==='mavuika'?member.mavuikaRole:member.anastasyaRole
+    const turn=`if !.${key}.onfield { ${key} swap; } ${partyRotation(key,options.useNormals,role).actions}`
     lines.push(key==='anastasya'?`  if !.anastasya.sealed { ${turn} }`:`  ${turn}`)
   })
   lines.push('  if f() == cycleStart { sleep(12); }')

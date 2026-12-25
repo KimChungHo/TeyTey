@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles} from 'lucide-react'
 import type {Character} from './data'
 import type {CatalogGroup,LocalizedText} from './localization'
-import {ANASTASYA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
+import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
 
 type Props={characters:Character[];tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
@@ -32,7 +32,7 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
   useEffect(()=>()=>currentRun.current?.abort(),[])
   const invalidate=()=>{setResult(null);setError('')}
   function updateOption<K extends keyof PartySimulationOptions>(key:K,value:PartySimulationOptions[K]){setOptions(previous=>({...previous,[key]:value}));invalidate()}
-  function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'anastasyaRole'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
+  function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'anastasyaRole'|'mavuikaRole'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
   function updateTalent(index:number,key:keyof TalentLevels,value:number){updateMember(index,{talents:{...members[index].talents,[key]:integer(value,1,10)}})}
   async function measure(){
     if(running||currentRun.current)return
@@ -66,20 +66,23 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
       <fieldset className="dps-fieldset" disabled={running}>
         <div className="party-settings-grid">
           {members.map((member,index)=>{
-            const {character,talents,anastasyaRole='sub'}=member
+            const {character,talents,anastasyaRole='sub',mavuikaRole='main'}=member
+            const isMavuika=character.id===MAVUIKA_ID
+            const canSelectRole=isMavuika||character.id===ANASTASYA_ID
+            const combatRole=isMavuika?mavuikaRole:anastasyaRole
             const original=initialTalentLevels(character)
             const modified=talentFields.some(({key})=>original[key]!==talents[key])
             const note=getCharacterSimulationNote(character.id,anastasyaRole)
             return <article className="party-combat-member" key={character.id} style={{'--element':color(character.element)} as React.CSSProperties}>
               <div className="party-member-header"><div className="party-member-avatar" data-rarity={character.rarity}>{character.icon?<img src={character.icon} alt=""/>:<Sparkles size={26}/>}<span>{index+1}</span></div><div><h3>{name('characters',character.id)}</h3><small>Lv. {character.level} · C{character.actived_constellation_num}</small><p>{name('weapons',character.weapon?.id)} · R{character.weapon?.affix_level??'—'}</p></div></div>
-              {character.id===ANASTASYA_ID&&<label className="party-role-control">{tr('딜 역할','Combat role','戦闘ロール')}<select value={anastasyaRole} onChange={e=>updateMember(index,{anastasyaRole:e.target.value==='main'?'main':'sub'})}>
+              {canSelectRole&&<label className="party-role-control">{tr('딜 역할','Combat role','戦闘ロール')}<select value={combatRole} onChange={e=>{const role=e.target.value==='main'?'main':'sub';updateMember(index,isMavuika?{mavuikaRole:role}:{anastasyaRole:role})}}>
                 <option value="sub">{tr('서브딜 (E 짧게 누르기)','Sub DPS (tap E)','サブDPS（E短押し）')}</option>
                 <option value="main">{tr('메인딜 (E 홀드)','Main DPS (hold E)','メインDPS（E長押し）')}</option>
               </select></label>}
               {note&&<small className="dps-warning">{tr(...note)}</small>}
               <div className="party-attack-pattern">
                 <span className="party-attack-pattern-label">{tr('공격 패턴','Attack pattern','攻撃パターン')}</span>
-                <p>{tr(...getPartyAttackPattern(character,options.useNormals,anastasyaRole))}</p>
+                <p>{tr(...getPartyAttackPattern(character,options.useNormals,combatRole))}</p>
               </div>
               <div className="party-member-talents">{talentFields.map(({key,label,abbreviation})=><label key={key} title={tr(...label)}>{abbreviation}<input aria-label={name('characters',character.id)+' '+tr(...label)} type="number" min={1} max={10} value={talents[key]} onChange={e=>updateTalent(index,key,Number(e.target.value))}/></label>)}</div>
               <div className="party-talent-footer"><small>{modified?tr('수동 설정','Manual levels','手動設定'):character.talents?tr('동기화 특성','Synced talents','同期天賦'):tr('기본 특성 8','Default talents 8','初期天賦8')}</small><button type="button" className="talent-reset" disabled={!modified} onClick={()=>updateMember(index,{talents:{...original}})}>{tr('복원','Restore','復元')}</button></div>
