@@ -8,7 +8,7 @@ export const ENGINE_COMMIT = 'f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b'
 export const ITERATIONS = 32
 export const ANASTASYA_ID = 10000149
 export const MAVUIKA_ID = 10000106
-export type CombatRole = 'sub'|'main'
+export type CombatRole = 'main'|'sub'|'support'
 export type AnastasyaRole = CombatRole
 export const artifactSetId = (id:number) => id >= 2000000 ? Math.floor(id/10)-200000 : id >= 200000 ? id-200000 : id
 const elements:Record<string,string> = {Anemo:'Wind',Cryo:'Ice',Dendro:'Grass',Electro:'Electric',Geo:'Rock',Hydro:'Water',Pyro:'Fire'}
@@ -109,9 +109,8 @@ const normalAttackWindows:Record<string,string>={
   skirk:'seven-phase-flash', varka:'sturm-und-drang', alyosha:'alyosha-burst',
 }
 
-// Only offer an alternative role where the kit supports a useful on-field
-// sequence or off-field/quick-swap contribution. Constellation-dependent
-// alternatives are unlocked by the character's actual constellation count.
+// Roles describe how a kit contributes to the party. Constellation-dependent
+// roles unlock separately, so a character can still have other roles at C0.
 const defaultMainRoles=new Set([
   'mavuika','raidenshogun','ganyu','kamisatoayato','sangonomiyakokomi','dehya',
   'navia','kamisatoayaka','keqing','skirk','ningguang','shikanoinheizou',
@@ -124,21 +123,73 @@ const defaultSubRoles=new Set([
   'chiori','yelan','furina','kaedeharakazuha','lynette','dori','lauma',
   'aetherpyro','luminepyro','aethercryo','luminecryo','emilie','lanyan',
 ])
-const roleConstellation:Record<string,number>={
-  klee:2,yanfei:4,yelan:6,furina:6,kaedeharakazuha:6,lynette:6,dori:6,
-  lauma:6,emilie:6,aetherpyro:6,luminepyro:6,
+const mainRoles=new Set([
+  ...defaultMainRoles,...defaultSubRoles,
+  'alhaitham','aratakiitto','arlecchino','chasca','clorinde','cyno','diluc','eula',
+  'flins','freminet','gaming','hutao','ifa','kaveh','kinich','lyney','mualani',
+  'neuvillette','noelle','razor','sethos','tighnari','varesa','varka','wanderer','wriothesley','xiao','zibai',
+])
+const subRoles=new Set([
+  ...defaultMainRoles,...defaultSubRoles,
+  'aetheranemo','aetherdendro','aethergeo','aetherhydro','albedo','charlotte','citlali',
+  'collei','durin','escoffier','faruzan','illuga','ineffa','kirara','kujousara','kukishinobu',
+  'layla','linnea','lumineanemo','luminedendro','luminegeo','luminehydro','odette','ororon',
+  'prune','sigewinne','thoma','vodyanitsa','xiangling','yaoyao',
+])
+// Yanfei's C4 alternative is shield support, and Xilonen's short rotation
+// is a support rotation rather than an off-field damage sequence.
+subRoles.delete('yanfei')
+subRoles.delete('xilonen')
+const supportRoles=new Set([
+  'aetheranemo','aethercryo','aetherdendro','aetherelectro','aethergeo','aetherpyro',
+  'lumineanemo','luminecryo','luminedendro','lumineelectro','luminegeo','luminepyro',
+  'aino','albedo','aloy','alyosha','amber','anastasya','baizhu','barbara','beidou','bennett',
+  'candace','charlotte','chevreuse','citlali','collei','columbina','dahlia','dehya','diona','dori',
+  'durin','escoffier','faruzan','fischl','furina','ganyu','gorou','iansan','ifa','illuga','ineffa',
+  'jahoda','jean','kachina','kaedeharakazuha','kamisatoayaka','kamisatoayato','kirara','klee','kujousara',
+  'kukishinobu','lanyan','lauma','layla','linnea','lisa','lynette','mavuika','mika','mona','nahida',
+  'nicole','nilou','ningguang','noelle','odette','ororon','prune','qiqi','raidenshogun','rosaria',
+  'sangonomiyakokomi','sayu','shenhe','shikanoinheizou','sigewinne','sucrose','thoma','venti','vodyanitsa','xianyun',
+  'xilonen','xingqiu','xinyan','yanfei','yaoyao','yelan','yoimiya','yumemizukimizuki','yunjin','zhongli',
+  'chongyun','sandrone',
+])
+const preferredSupportRoles=new Set([
+  'aetheranemo','aetherdendro','aetherelectro','lumineanemo','luminedendro','lumineelectro',
+  'aino','alyosha','baizhu','barbara','bennett','candace','charlotte','chevreuse','citlali','dahlia',
+  'diona','dori','durin','faruzan','gorou','iansan','illuga','jahoda','jean','kaedeharakazuha','kirara',
+  'kujousara','kukishinobu','lanyan','lauma','layla','lynette','mika','mona','nicole','nilou','prune',
+  'qiqi','sayu','shenhe','sigewinne','sucrose','thoma','vodyanitsa','xianyun','xilonen','yaoyao','yunjin','zhongli',
+])
+const minimumRoleConstellation:Record<string,Partial<Record<CombatRole,number>>>={
+  yelan:{main:6},furina:{main:6},kaedeharakazuha:{main:6},lynette:{main:6},dori:{main:6},
+  lauma:{main:6},emilie:{main:6},aetherpyro:{main:6,support:1},luminepyro:{main:6,support:1},
+  klee:{sub:4,support:2},yanfei:{support:4},kamisatoayaka:{support:4},amber:{support:6},aethergeo:{support:1},luminegeo:{support:1},
+  faruzan:{sub:6},illuga:{sub:2},kirara:{sub:4},
 }
-function defaultRoleForKey(key:string):CombatRole|undefined {
-  if(defaultMainRoles.has(key))return 'main'
-  if(defaultSubRoles.has(key))return 'sub'
+function defaultRoleForKey(key:string):CombatRole {
+  if(preferredSupportRoles.has(key))return 'support'
+  if(defaultMainRoles.has(key)||mainRoles.has(key)&&!subRoles.has(key))return 'main'
+  if(subRoles.has(key))return 'sub'
+  return supportRoles.has(key)?'support':'main'
+}
+export function getPartyRoles(character:Character):CombatRole[] {
+  const key=getCombatCharacter(character)?.key
+  if(!key)return []
+  const constellation=character.actived_constellation_num??0
+  const roles:CombatRole[]=[]
+  for(const [role,keys] of [['main',mainRoles],['sub',subRoles],['support',supportRoles]] as const){
+    if(keys.has(key)&&constellation>=(minimumRoleConstellation[key]?.[role]??0))roles.push(role)
+  }
+  return roles
 }
 export function getPartyDefaultRole(character:Character):CombatRole|undefined {
   const key=getCombatCharacter(character)?.key
-  if(!key||(character.actived_constellation_num??0)<(roleConstellation[key]??0))return undefined
-  return defaultRoleForKey(key)
+  if(!key)return undefined
+  const roles=getPartyRoles(character),preferred=defaultRoleForKey(key)
+  return roles.includes(preferred)?preferred:roles[0]
 }
 
-function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defaultRoleForKey(key)??'sub'){
+function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defaultRoleForKey(key)){
   const skillThenBurst:LocalizedText=['E → Q','E → Q','E → Q']
   const burstThenSkill:LocalizedText=['Q → E','Q → E','Q → E']
   const rotation=(actions:string,description:LocalizedText,skillOnly=description)=>({actions,description:useNormals?description:skillOnly})
@@ -157,6 +208,160 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
   const active=(name:string,body=attack)=>attacks(window(status(name),body))
   const repeat=(count:number,body:string)=>`for let i = 0; i < ${count}; i = i + 1 { ${body} }`
 
+  if(combatRole==='support')switch(key){
+    case 'mavuika':
+      return rotation(`${E} ${Q}`,['E 짧게 누르기 → 사용 가능 시 Q로 피해 보너스 제공 → 교대','Tap E → Q when ready for DMG Bonus → swap','E短押し → 使用可能時にQでダメージバフ → 交代'])
+    case 'anastasya':
+      return rotation(`${E} ${Q}`,['봉인 해제 상태에서 E 짧게 누르기 → Q로 파티 버프 → 교대','Tap E while unsealed → Q for party buff → swap','封印解除中にE短押し → Qでパーティバフ → 交代'])
+    case 'raidenshogun':
+      return rotation(
+        `${E} ${Q} ${active('raidenburst')}`,
+        ['E → Q → Q 종료까지 평타로 파티 에너지 회복 → 교대','E → Q → normals during burst to restore party energy → swap','E → Q → 爆発中の通常攻撃で味方の元素エネルギー回復 → 交代'],
+        ['E → Q → 교대','E → Q → swap','E → Q → 交代'],
+      )
+    case 'durin':
+      return rotation(`${E} ${E} ${Q}`,['E → E로 백색 형태 선택 → Q로 내성 감소 → 교대','E → E to select White Flame form → Q for RES Shred → swap','E → Eで白炎の竜形態 → Qで耐性ダウン → 交代'])
+    case 'odette':
+      return rotation(`${E} ${E}`,['E → E 재발동으로 무도 인형 강화 → 교대','E → recast E to enhance Dance Double → swap','E → E再発動で舞踏の分身を強化 → 交代'])
+    case 'chevreuse':
+      return rotation(`${Q} if .chevreuse.overcharged-ball { ${cast('skill','[hold=1]')} } else { ${E} }`,['Q → 과부하탄 보유 시 E 홀드, 없으면 E → 교대','Q → hold E with Overcharged Ball, otherwise tap E → swap','Q → 過負荷弾があればE長押し、なければE短押し → 交代'])
+    case 'lauma':
+      return rotation(`if .verdant-dew > 0 { ${cast('skill','[hold=1]')} } else { ${E} } ${Q}`,['푸른 이슬 보유 시 E 홀드, 없으면 E → Q로 달 개화 지원 → 교대','Hold E with Verdant Dew, otherwise tap E → Q for Lunar-Bloom support → swap','翠露があればE長押し、なければE短押し → Qで月開花支援 → 交代'])
+    case 'xilonen':
+      return rotation(`${cast('skill','',normals(2))} ${Q}`,['E → 평타 2회로 샘플러 활성화 → Q → 교대','E → 2 normals to activate Source Samples → Q → swap','E → 通常攻撃2回でサンプラー起動 → Q → 交代'])
+    case 'iansan':
+      return rotation(`${cast('skill','',N)} ${Q}`,['E → 평타 1회 → Q로 공격력 버프 → 교대','E → 1 normal attack → Q for ATK buff → swap','E → 通常攻撃1回 → Qで攻撃力バフ → 交代'])
+    case 'faruzan':
+      return rotation(`${cast('skill','',action('aim'))} ${Q}`,['E → 조준 사격으로 원소 입자 생성 → Q → 교대','E → aimed shot for particles → Q → swap','E → 狙い撃ちで粒子生成 → Q → 交代'])
+    case 'kujousara':
+      return rotation(`${cast('skill','',`if .kujousara.cons < 2 { ${action('aim')} }`)} ${Q}`,['E → 2돌 미만은 조준 사격 → Q로 공격력 버프 → 교대','E → aimed shot below C2 → Q for ATK buff → swap','E → 2凸未満は狙い撃ち → Qで攻撃力バフ → 交代'])
+    case 'kaedeharakazuha':
+    case 'xianyun':
+      return rotation(`${cast('skill','',action('high_plunge'))} ${Q}`,['E → 낙하 공격 → Q로 파티 지원 → 교대','E → plunge → Q for party support → swap','E → 落下攻撃 → Qでパーティ支援 → 交代'])
+    case 'zhongli':
+      return rotation(cast('skill','[hold=1]'),['E 홀드로 보호막 생성 → 교대','Hold E to create shield → swap','E長押しでシールド生成 → 交代'])
+    case 'diona':
+      return rotation(`${cast('skill','[hold=1]')} ${Q}`,['E 홀드로 보호막 → Q로 치유 장판 → 교대','Hold E for shield → Q for healing field → swap','E長押しでシールド → Qで回復フィールド → 交代'])
+    case 'yunjin':
+      return rotation(`${cast('skill','[hold=1]')} ${Q}`,['E 홀드 → Q로 평타 피해 버프 → 교대','Hold E → Q for Normal Attack buff → swap','E長押し → Qで通常攻撃バフ → 交代'])
+    case 'kirara':
+      return rotation(E,['E로 보호막 생성 → 교대','E for shield → swap','Eでシールド → 交代'])
+    case 'xinyan':
+      return rotation(`${E} if .xinyan.cons >= 2 { ${Q} }`,['E로 보호막 → 2돌 이상이면 Q로 보호막 갱신 → 교대','E for shield → Q to refresh shield at C2+ → swap','Eでシールド → 2凸以上ならQでシールド更新 → 交代'])
+    case 'yanfei':
+      return rotation(`${E} ${Q}`,['E → Q로 4돌 보호막 생성 → 교대','E → Q for C4 shield → swap','E → Qで4凸シールド → 交代'])
+    case 'nilou':
+      return rotation(E.repeat(4),['E 최대 4회로 물의 고리 및 개화 지원 → 교대','Up to 4 E for water ring and Bloom support → swap','E最大4回で水環と開花支援 → 交代'])
+    case 'kachina':
+      return rotation(`if !${nightsoul} { ${E} }`,['E 짧게 누르기로 팽이 설치 → 교대','Tap E to deploy Turbo Twirly → swap','E短押しでコマ設置 → 交代'])
+    case 'noelle':
+      return rotation(
+        cast('skill','',`if .noelle.cons >= 1 { ${Q} } ${attacks(normals(4))}`),
+        ['E로 보호막 → 1돌 이상이면 Q → 평타 4회로 치유 → 교대','E for shield → Q at C1+ → 4 normals for healing → swap','Eでシールド → 1凸以上ならQ → 通常4回で回復 → 交代'],
+        ['E로 보호막 → 1돌 이상이면 Q → 교대','E for shield → Q at C1+ → swap','Eでシールド → 1凸以上ならQ → 交代'],
+      )
+    case 'qiqi':
+      return rotation(`${Q} ${cast('skill','',attacks(normals(4)))}`,['Q → E → 평타 4회로 치유 → 교대','Q → E → 4 normals for healing → swap','Q → E → 通常4回で回復 → 交代'],['Q → E → 교대','Q → E → swap','Q → E → 交代'])
+    case 'yaoyao':
+      return rotation(`${E} ${cast('burst','','sleep(12); '+window(status('yaoyaoburst'),action('jump')))}`,['E → Q → Q 상태 종료까지 점프하며 치유 → 교대','E → Q → jump to heal until burst ends → swap','E → Q → 爆発中はジャンプで回復 → 交代'])
+    case 'ifa':
+      return rotation(`${Q} ${cast('skill','',`${normals(3)} if ${nightsoul} { ${E} }`)}`,['Q로 적 모으기 → E → 평타 3회로 치유 → E로 비행 종료 → 교대','Q to group enemies → E → 3 normals for healing → E to land → swap','Qで敵を集める → E → 通常3回で回復 → Eで飛行終了 → 交代'])
+    case 'sangonomiyakokomi':
+      return rotation(`if ${ready('skill')} { ${action('skill')} } else if .status.kokomiskill > 0 { ${Q} }`,['E로 치유 해파리 설치 또는 Q로 해파리 갱신 → 교대','Place healing jellyfish with E or refresh with Q → swap','Eで回復クラゲ設置またはQで更新 → 交代'])
+    case 'fischl':
+      return rotation(`if !(${status('oz-active')}) { if ${ready('skill')} { ${action('skill')} } else { ${Q} } }`,['오즈가 없으면 E 또는 Q로 번개 부착 및 입자 공급 → 교대','Summon Oz with E or Q if absent for Electro and particles → swap','オズ不在時にEまたはQで雷付与と粒子供給 → 交代'])
+    case 'klee':
+      return rotation(E,['E로 2돌 방어력 감소 → 교대','E for C2 DEF Shred → swap','Eで2凸防御力ダウン → 交代'])
+    case 'kamisatoayaka':
+      return rotation(`${action('dash')} ${E} ${Q}`,['대시 → E → Q로 4돌 방어력 감소 → 교대','Dash → E → Q for C4 DEF Shred → swap','ダッシュ → E → Qで4凸防御力ダウン → 交代'])
+    case 'lisa':
+      return rotation(`${Q} ${cast('skill','[hold=1]')}`,['Q로 방어력 감소 → E 홀드로 원소 입자 생성 → 교대','Q for DEF Shred → hold E for particles → swap','Qで防御力ダウン → E長押しで粒子生成 → 交代'])
+    case 'ningguang':
+      return rotation(E,['E로 병풍 설치 → 교대','E to deploy Jade Screen → swap','Eで屏風設置 → 交代'])
+    case 'kamisatoayato':
+      return rotation(Q,['Q로 평타 피해 버프 → 교대','Q for Normal Attack buff → swap','Qで通常攻撃バフ → 交代'])
+    case 'yoimiya':
+    case 'amber':
+      return rotation(Q,['Q로 파티 공격력 버프 → 교대','Q for party ATK buff → swap','Qでパーティ攻撃力バフ → 交代'])
+    case 'yumemizukimizuki':
+      return rotation(Q,['Q로 피해·치유 간식 설치 → 교대','Q to deploy damage/healing snacks → swap','Qでダメージ・回復のおやつ設置 → 交代'])
+    case 'vodyanitsa':
+    case 'sigewinne':
+    case 'kukishinobu':
+      return rotation(E,['E로 지속 치유 → 교대','E for sustained healing → swap','Eで継続回復 → 交代'])
+    case 'chongyun':
+      return rotation(E,['E로 얼음 부여 장판 설치 → 교대','E to deploy Cryo infusion field → swap','Eで氷付与フィールド設置 → 交代'])
+    case 'ineffa':
+    case 'dehya':
+      return rotation(E,['E로 오프필드 방어 지원 → 교대','E for off-field defensive support → swap','Eで控えから防御支援 → 交代'])
+    case 'aloy':
+      return rotation(E,['E로 공격력 버프 및 원소 입자 생성 → 교대','E for ATK buff and particles → swap','Eで攻撃力バフと粒子生成 → 交代'])
+    case 'bennett':
+    case 'mona':
+    case 'yelan':
+    case 'furina':
+    case 'columbina':
+    case 'ganyu':
+    case 'candace':
+    case 'aethergeo':
+    case 'luminegeo':
+      return rotation(`${Q} ${E}`,['Q로 파티 피해·능력치 버프 → E → 교대','Q for party damage/stat buff → E → swap','Qでパーティ火力・能力バフ → E → 交代'])
+    case 'jean':
+    case 'dori':
+    case 'sayu':
+    case 'escoffier':
+      return rotation(`${Q} ${E}`,['Q로 치유 또는 에너지 지원 → E → 교대','Q for healing or energy support → E → swap','Qで回復またはエネルギー支援 → E → 交代'])
+    case 'venti':
+    case 'shikanoinheizou':
+      return rotation(`${Q} ${E}`,['Q와 E로 적 모으기 및 확산 지원 → 교대','Q and E to group enemies and support Swirl → swap','QとEで集敵・拡散支援 → 交代'])
+    case 'sucrose':
+      return rotation(`${E} ${E} ${Q}`,['E 최대 2회 → Q로 확산 및 원소 마스터리 지원 → 교대','Up to 2 E → Q for Swirl and EM support → swap','E最大2回 → Qで拡散・元素熟知支援 → 交代'])
+    case 'xingqiu':
+    case 'beidou':
+      return rotation(`${Q} ${E}`,['Q로 피해 감소 및 원소 부착 → E → 교대','Q for damage reduction and elemental application → E → swap','Qで被ダメージ軽減と元素付与 → E → 交代'])
+    case 'baizhu':
+    case 'barbara':
+    case 'charlotte':
+      return rotation(`${E} ${Q}`,['E → Q로 파티 치유 → 교대','E → Q for party healing → swap','E → Qでパーティ回復 → 交代'])
+    case 'lanyan':
+    case 'layla':
+    case 'thoma':
+    case 'citlali':
+    case 'nicole':
+    case 'dahlia':
+      return rotation(`${E} ${Q}`,['E → Q로 보호막 및 파티 지원 → 교대','E → Q for shield and party support → swap','E → Qでシールドとパーティ支援 → 交代'])
+    case 'aetheranemo':
+    case 'lumineanemo':
+    case 'aethercryo':
+    case 'luminecryo':
+    case 'aetherdendro':
+    case 'luminedendro':
+    case 'aetherpyro':
+    case 'luminepyro':
+    case 'aino':
+    case 'collei':
+    case 'ororon':
+    case 'lynette':
+      return rotation(`${E} ${Q}`,['E → Q로 원소 부착 및 반응 지원 → 교대','E → Q for elemental application and reaction support → swap','E → Qで元素付与と反応支援 → 交代'])
+    case 'aetherelectro':
+    case 'lumineelectro':
+      return rotation(`${E} ${Q}`,['E → Q로 파티 에너지 회복 지원 → 교대','E → Q for party energy support → swap','E → Qでパーティの元素エネルギー回復支援 → 交代'])
+    case 'nahida':
+    case 'albedo':
+      return rotation(`${E} ${Q}`,['E → Q로 원소 마스터리 지원 → 교대','E → Q for Elemental Mastery support → swap','E → Qで元素熟知支援 → 交代'])
+    case 'alyosha':
+    case 'gorou':
+    case 'illuga':
+    case 'jahoda':
+    case 'linnea':
+    case 'mika':
+    case 'prune':
+    case 'rosaria':
+    case 'sandrone':
+    case 'shenhe':
+      return rotation(`${E} ${Q}`,['E → Q로 파티 버프 및 반응 지원 → 교대','E → Q for party buffs and reactions → swap','E → Qでパーティバフと反応支援 → 交代'])
+  }
+
   if(combatRole==='sub')switch(key){
     case 'raidenshogun':
     case 'dehya':
@@ -166,10 +371,15 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
     case 'yumemizukimizuki':
       return rotation(Q,['Q 사용 가능 시 발동 → 교대','Q when ready → swap','使用可能時にQ → 交代'])
     case 'ganyu':
-    case 'yanfei':
     case 'sandrone':
     case 'alyosha':
       return rotation(`${E} ${Q}`,['E → Q → 교대','E → Q → swap','E → Q → 交代'])
+    case 'durin':
+      return rotation(`${cast('skill','',N)} ${Q}`,['E → 평타 1회로 흑색 형태 선택 → Q → 교대','E → 1 normal to select Dark Decay form → Q → swap','E → 通常攻撃1回で黒蝕の竜形態 → Q → 交代'])
+    case 'odette':
+      return rotation(`${E} ${E} ${Q}`,['E → E 재발동 → Q → 교대','E → recast E → Q → swap','E → E再発動 → Q → 交代'])
+    case 'yaoyao':
+      return rotation(E,['E로 월계 설치 → 교대','E to deploy Yuegui → swap','Eでヨォーヨ設置 → 交代'])
     case 'kamisatoayato':
       return rotation(
         `if ${ready('burst')} { ${action('burst')} } else { ${cast('skill','',attacks(normals(3)))} }`,
@@ -736,8 +946,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
 
 export function getPartyAttackPattern(character:Character,useNormals:boolean,combatRole?:CombatRole):LocalizedText {
   const profile=getCombatCharacter(character)
-  const defaultRole=getPartyDefaultRole(character)
-  const role=defaultRole?combatRole??defaultRole:undefined
+  const role=resolvePartyRole(character,combatRole)
   return profile?partyRotation(profile.key,useNormals,role).description:['공격 패턴 미지원','Attack pattern unavailable','攻撃パターン未対応']
 }
 // The rotating Flamestrider hitbox misses targets at the center if they are too small.
@@ -750,11 +959,15 @@ export function buildCombatConfig(character:Character,options:SimulationOptions,
 }
 
 export type PartyMemberOptions={character:Character;talents:TalentLevels;combatRole?:CombatRole;anastasyaRole?:AnastasyaRole;mavuikaRole?:CombatRole}
+function resolvePartyRole(character:Character,requested?:CombatRole):CombatRole|undefined {
+  const roles=getPartyRoles(character)
+  if(requested&&roles.includes(requested))return requested
+  if(requested==='sub'&&roles.includes('support'))return 'support'
+  return getPartyDefaultRole(character)
+}
 export function getPartyMemberRole(member:PartyMemberOptions):CombatRole|undefined {
-  const defaultRole=getPartyDefaultRole(member.character)
-  if(!defaultRole)return undefined
   const previousRole=member.character.id===ANASTASYA_ID?member.anastasyaRole:member.character.id===MAVUIKA_ID?member.mavuikaRole:undefined
-  return member.combatRole??previousRole??defaultRole
+  return resolvePartyRole(member.character,member.combatRole??previousRole)
 }
 export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>
 export const MAX_PARTY_SIZE=4

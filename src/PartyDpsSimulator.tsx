@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles} from 'lucide-react'
 import type {Character} from './data'
 import type {CatalogGroup,LocalizedText} from './localization'
-import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
+import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
 
 type Props={characters:Character[];tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
@@ -68,19 +68,21 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
           {members.map((member,index)=>{
             const {character,talents}=member
             const combatRole=getPartyMemberRole(member)
+            const availableRoles=getPartyRoles(character)
             const skillFormRole=character.id===MAVUIKA_ID||character.id===ANASTASYA_ID
             const original=initialTalentLevels(character)
             const modified=talentFields.some(({key})=>original[key]!==talents[key])
             const note=getCharacterSimulationNote(character.id,combatRole)
             return <article className="party-combat-member" key={character.id} style={{'--element':color(character.element)} as React.CSSProperties}>
               <div className="party-member-header"><div className="party-member-avatar" data-rarity={character.rarity}>{character.icon?<img src={character.icon} alt=""/>:<Sparkles size={26}/>}<span>{index+1}</span></div><div><h3>{name('characters',character.id)}</h3><small>Lv. {character.level} · C{character.actived_constellation_num}</small><p>{name('weapons',character.weapon?.id)} · R{character.weapon?.affix_level??'—'}</p></div></div>
-              {combatRole&&<label className="party-role-control">{tr('딜 역할','Combat role','戦闘ロール')}<select value={combatRole} onChange={e=>updateMember(index,{combatRole:e.target.value==='main'?'main':'sub'})}>
-                <option value="sub">{skillFormRole?tr('서브딜 (E 짧게 누르기)','Sub DPS (tap E)','サブDPS（E短押し）'):tr('서브딜','Sub DPS','サブDPS')}</option>
-                <option value="main">{skillFormRole?tr('메인딜 (E 홀드)','Main DPS (hold E)','メインDPS（E長押し）'):tr('메인딜','Main DPS','メインDPS')}</option>
+              {combatRole&&<label className="party-role-control">{tr('전투 역할','Combat role','戦闘ロール')}<select value={combatRole} disabled={availableRoles.length===1} onChange={e=>{const role=availableRoles.find(value=>value===e.target.value);if(role)updateMember(index,{combatRole:role})}}>
+                {availableRoles.includes('main')&&<option value="main">{skillFormRole?tr('메인딜 (E 홀드)','Main DPS (hold E)','メインDPS（E長押し）'):tr('메인딜','Main DPS','メインDPS')}</option>}
+                {availableRoles.includes('sub')&&<option value="sub">{skillFormRole?tr('서브딜 (E 짧게 누르기)','Sub DPS (tap E)','サブDPS（E短押し）'):tr('서브딜','Sub DPS','サブDPS')}</option>}
+                {availableRoles.includes('support')&&<option value="support">{skillFormRole?tr('서포터 (E 짧게 누르기)','Support (tap E)','サポート（E短押し）'):tr('서포터','Support','サポート')}</option>}
               </select></label>}
               {note&&<small className="dps-warning">{tr(...note)}</small>}
               <div className="party-attack-pattern">
-                <span className="party-attack-pattern-label">{tr('공격 패턴','Attack pattern','攻撃パターン')}</span>
+                <span className="party-attack-pattern-label">{combatRole==='support'?tr('지원 패턴','Support pattern','支援パターン'):tr('공격 패턴','Attack pattern','攻撃パターン')}</span>
                 <p>{tr(...getPartyAttackPattern(character,options.useNormals,combatRole))}</p>
               </div>
               <div className="party-member-talents">{talentFields.map(({key,label,abbreviation})=><label key={key} title={tr(...label)}>{abbreviation}<input aria-label={name('characters',character.id)+' '+tr(...label)} type="number" min={1} max={10} value={talents[key]} onChange={e=>updateTalent(index,key,Number(e.target.value))}/></label>)}</div>
@@ -89,7 +91,7 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
           })}
         </div>
       </fieldset>
-      <p className="party-rotation-note">{tr('캐릭터와 돌파 조건에 따라 딜 역할을 선택할 수 있습니다. 스킬, 공격 콤보와 강화 상태를 확인해 공격 패턴이 끝나면 자동 교대합니다. E/Q는 사용 가능할 때 발동하며 일부 강공격은 스태미나에 따라 생략됩니다.','Combat roles are selectable depending on the character and their constellations. The next party member takes over after the skill and attack sequence or enhanced state ends. E/Q are cast when ready, and some charged attacks depend on stamina.','キャラクターと命ノ星座に応じて戦闘ロールを選択できます。スキル・攻撃コンボ・強化状態に応じて行動が終わると自動交代します。E/Qは使用可能時に発動し、一部の重撃はスタミナによって省略されます。')}</p>
+      <p className="party-rotation-note">{tr('캐릭터와 돌파 조건에 따라 메인딜·서브딜·서포터 역할을 선택할 수 있습니다. 선택한 역할의 공격 또는 지원 패턴이 끝나면 자동 교대합니다. E/Q는 사용 가능할 때 발동하며, 형태 전환과 지원 효과에 필요한 연계 공격은 수행합니다. 일부 강공격은 스태미나에 따라 생략됩니다.','Choose Main DPS, Sub DPS or Support depending on the character and their constellations. The party automatically swaps after the selected role’s attack or support sequence. E/Q are cast when ready, including required form-changing and support attacks. Some charged attacks depend on stamina.','キャラクターと命ノ星座に応じてメインDPS・サブDPS・サポートを選択できます。選択したロールの攻撃・支援パターンが終わると自動交代します。E/Qは使用可能時に発動し、形態変更や支援に必要な連携攻撃を行います。一部の重撃はスタミナによって省略されます。')}</p>
     </section>
     <section className="card"><h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
       <fieldset className="dps-fieldset" disabled={running}>
