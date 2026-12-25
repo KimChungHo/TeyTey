@@ -11,6 +11,10 @@ const characterCatalog = catalog.character
 const weapons = new Map(catalog.weapon.map(w=>[w.id,w.key]))
 const sets = new Map(catalog.artifact.map(s=>[s.id,s.key]))
 export const getCombatCharacter = (character:Character)=>characterCatalog.find(c=>c.id===character.id&&c.element===elements[character.element]) ?? (character.id!==10000005&&character.id!==10000007?characterCatalog.find(c=>c.id===character.id):undefined)
+export function getCharacterSimulationNote(id:number):[string,string,string]|undefined {
+  if(id===10000149)return ['자애 형태(E 짧게 누르기) 기준. 공격 타이밍, 봉인 단축 및 일부 돌파·별 반응 효과는 근사 또는 미구현입니다.','Love form (tap E). Attack timing, seal reduction and some constellation and Stellar effects are approximate or unimplemented.','慈愛形態（E短押し）。攻撃タイミング・封印短縮・一部の命ノ星座と星反応効果は近似または未実装です。']
+  if(id===10000100)return ['독립 팽이 기준. 공격 타이밍과 원소 입자 생성 확률은 근사합니다.','Independent Turbo Twirly mode. Attack timing and particle generation probability are estimates.','独立コマモード。攻撃タイミングと粒子生成確率は近似です。']
+}
 
 // HoYoLAB reports artifact main/substats as flat values or display percentages.
 // Pass the original pieces to gcsim so base stats, weapon and set passives are calculated once.
@@ -74,6 +78,10 @@ function characterConfig(character:Character,talents:TalentLevels,fullEnergy:boo
 }
 function autoActions(key:string,useNormals:boolean){
   const filler=useNormals?`if .${key}.${actionFor(key)}.ready { ${key} ${actionFor(key)}; } else { sleep(12); }`:'sleep(12);'
+  if(key==='kachina'||key==='anastasya'){
+    const skillCondition=key==='kachina'?'.kachina.skill.ready && !.kachina.nightsoul.state':'.anastasya.skill.ready'
+    return `if ${skillCondition} { ${key} skill; } else if .${key}.burst.ready { ${key} burst; } else { ${filler} }`
+  }
   const skillCondition=key==='kinich'?`.${key}.skill.ready && (!.${key}.nightsoul.state || .${key}.nightsoul.points >= 20)`:`.${key}.skill.ready`
   return `if .${key}.burst.ready { ${key} burst; } else if ${skillCondition} { ${key} skill; } else { ${filler} }`
 }
@@ -94,6 +102,7 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
   configs.forEach(({key},index)=>{
     const fieldTime=members[index].fieldTime
     if(!Number.isFinite(fieldTime)||fieldTime<1||fieldTime>20)throw new Error('Field time must be between 1 and 20 seconds.')
+    if(key==='anastasya')lines.push('  while .anastasya.sealed { sleep(12); }')
     lines.push(`  if !.${key}.onfield { ${key} swap; }`,`  let end${index} = f() + ${Math.round(fieldTime*60)};`,`  while f() < end${index} { ${autoActions(key,options.useNormals)} }`)
   })
   return [...lines,'}'].join('\n')

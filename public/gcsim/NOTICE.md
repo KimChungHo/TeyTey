@@ -1,11 +1,15 @@
 # gcsim combat engine
 
-Original, unmodified gcsim WebAssembly binary, built by the upstream project at commit `f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b`.
+Customized gcsim WebAssembly binary based on upstream commit `f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b`. TeyTey adds Kachina and Anastasya.
 
-- Executable: https://gcsim.app/api/wasm/main/f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b/main.wasm
-- Corresponding source: https://github.com/genshinsim/gcsim/tree/f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b
+- Base source: https://github.com/genshinsim/gcsim/tree/f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b
+- Corresponding modifications: [teytey-engine.patch](teytey-engine.patch)
+- Kachina implementation adapted from https://github.com/genshinsim/gcsim/pull/2697 (commit `72cff353067312bcb182f4bd61e6135bc8170e93`).
+- Anastasya stats and talent coefficients: genshin-db v5.2.18 and https://gi.gachabase.net/characters/10000149/anastasya/release/7.3.0/49815652?lang=en. The implementation uses tap-E Love mode, approximated animation timings and seal reduction, and partial constellation and Stellar effects.
 - Copyright (c) 2021 The gcsim contributors. Licensed under GNU AGPL v3 or later. See LICENSE.txt. The engine comes without warranty.
-- `engine.wasm.gz` is gzip transport compression of the upstream binary. `wasm_exec.js` is the matching upstream Go runtime. `worker.js` is TeyTey's message adapter.
-- `src/gcsimCatalog.json` maps numeric data identifiers to upstream character, weapon and artifact keys at the same commit.
+- `engine.wasm.gz` is gzip transport compression of the customized binary. `wasm_exec.js` is the matching Go runtime. `worker.js` is TeyTey's message adapter.
+- `src/gcsimCatalog.json` maps numeric data identifiers to the engine's character, weapon and artifact keys.
+
+To rebuild, check out the base commit, apply `teytey-engine.patch` using `git apply`, and build with Go 1.27.0 using `GOOS=js GOARCH=wasm go build -trimpath -o main.wasm ./cmd/wasm`. Gzip the resulting `main.wasm` for transport.
 
 Supplemental numeric talent data comes from genshin-db 5.2.18 (game data v7.3); see GENSHIN_DB_LICENSE.txt and https://github.com/theBowja/genshin-db. The Manekin/Manekina coefficient tables come from https://genshinimpact.th.gl/db/characters/char_10000117 and https://genshinimpact.th.gl/db/characters/char_10000118.

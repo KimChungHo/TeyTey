@@ -1,4 +1,4 @@
-/* TeyTey's message adapter for the unmodified gcsim WASM executable. */
+/* TeyTey's message adapter for the gcsim WASM executable. */
 importScripts('wasm_exec.js');
 
 function assertSuccess(value) {
