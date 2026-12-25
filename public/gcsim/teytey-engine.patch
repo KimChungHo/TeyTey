@@ -1,9 +1,9 @@
 diff --git a/internal/characters/anastasya/anastasya.go b/internal/characters/anastasya/anastasya.go
 new file mode 100644
-index 0000000..d41a1ff
+index 0000000..ec633ac
 --- /dev/null
 +++ b/internal/characters/anastasya/anastasya.go
-@@ -0,0 +1,328 @@
+@@ -0,0 +1,430 @@
 +package anastasya
 +
 +import (
@@ -25,6 +25,7 @@ index 0000000..d41a1ff
 +type char struct {
 +	*tmpl.Character
 +	crownUntil, crownSrc, burstUntil, sealedUntil, accoladeUntil int
++	honorUntil, honorSealedUntil                                 int
 +	triumphReady, sealPending                                    bool
 +}
 +
@@ -81,6 +82,13 @@ index 0000000..d41a1ff
 +								scale = 2
 +							}
 +						}
++						if c.honorSealedUntil > 0 && c.Core.F < c.honorSealedUntil+8*60 {
++							if member.Index() == c.Index() {
++								scale = float64(len(c.Core.Player.Chars()))
++							} else if c.Core.F < c.honorSealedUntil && c.Base.Cons < 1 {
++								return nil
++							}
++						}
 +					}
 +					switch stat {
 +					case attributes.CD:
@@ -127,9 +135,14 @@ index 0000000..d41a1ff
 +			return
 +		}
 +		a.Info.BaseDmgBonus += min(c.TotalAtk()/100*.007, .14)
-+		if c.Core.F < c.sealedUntil && !c.StatusIsActive("anastasya-seal-reduction") {
++		if (c.Core.F < c.sealedUntil || c.Core.F < c.honorSealedUntil) && !c.StatusIsActive("anastasya-seal-reduction") {
 +			c.AddStatus("anastasya-seal-reduction", 30, true)
-+			c.sealedUntil = max(c.Core.F, c.sealedUntil-60)
++			if c.Core.F < c.sealedUntil {
++				c.sealedUntil = max(c.Core.F, c.sealedUntil-60)
++			}
++			if c.Core.F < c.honorSealedUntil {
++				c.honorSealedUntil = max(c.Core.F, c.honorSealedUntil-60)
++			}
 +		}
 +	}
 +	c.Core.Events.Subscribe(event.OnEnemyHit, stellarBonus, "anastasya-stellar")
@@ -137,11 +150,14 @@ index 0000000..d41a1ff
 +		if !stellar(a.Info.AttackTag) {
 +			return
 +		}
-+		if c.StatusIsActive("anastasya-c2") {
++		if c.StatusIsActive("anastasya-c2") || c.StatusIsActive("anastasya-honor-c2") {
 +			a.Info.Elevation += .05
 +		}
 +		if c.StatusIsActive("anastasya-c6") {
 +			a.Info.Elevation += .10
++		}
++		if a.Info.ActorIndex == c.Index() && c.StatusIsActive("anastasya-honor-c6") {
++			a.Info.Elevation += .20
 +		}
 +	}
 +	c.Core.Events.Subscribe(event.OnApplyAttack, func(args ...any) {
@@ -173,11 +189,14 @@ index 0000000..d41a1ff
 +	if len(fields) > 0 && fields[0] == "sealed" {
 +		return c.Core.F < c.sealedUntil, nil
 +	}
++	if len(fields) > 0 && fields[0] == "honor" {
++		return c.Core.F < c.honorUntil, nil
++	}
 +	return c.Character.Condition(fields)
 +}
 +
 +func (c *char) ActionReady(a action.Action, p map[string]int) (bool, action.Failure) {
-+	if a == action.ActionBurst && (c.Core.F >= c.crownUntil || c.triumphReady) {
++	if a == action.ActionBurst && ((c.Core.F >= c.crownUntil && c.Core.F >= c.honorUntil) || c.triumphReady) {
 +		return false, action.BurstCD
 +	}
 +	if a == action.ActionSkill && c.triumphReady && c.Core.F >= c.sealedUntil {
@@ -187,11 +206,19 @@ index 0000000..d41a1ff
 +}
 +
 +func (c *char) hit(name string, tag attacks.AttackTag, elem attributes.Element, mult float64, delay int, cb ...info.AttackCBFunc) {
++	c.hitTagged(name, tag, attacks.AttackTagElementalArt, elem, mult, delay, cb...)
++}
++
++func (c *char) hitTagged(name string, tag, additionalTag attacks.AttackTag, elem attributes.Element, mult float64, delay int, cb ...info.AttackCBFunc) {
 +	ai := info.AttackInfo{ActorIndex: c.Index(), Abil: name, AttackTag: tag, ICDTag: attacks.ICDTagNone, ICDGroup: attacks.ICDGroupDefault, Element: elem, Durability: 25, Mult: mult, StrikeType: attacks.StrikeTypePierce}
++	if tag == attacks.AttackTagNormal && elem == attributes.Cryo {
++		ai.IgnoreInfusion = true
++		ai.ICDTag = attacks.ICDTagNormalAttack
++	}
 +	if stellar(tag) {
 +		ai.IgnoreDefPercent = 1
 +		ai.Durability = 0
-+		ai.AdditionalTags = []attacks.AttackTag{attacks.AttackTagElementalArt}
++		ai.AdditionalTags = []attacks.AttackTag{additionalTag}
 +	}
 +	c.Core.QueueAttack(ai, combat.NewCircleHitOnTarget(c.Core.Combat.Player(), nil, 4), delay, delay, cb...)
 +}
@@ -211,9 +238,38 @@ index 0000000..d41a1ff
 +}
 +
 +func (c *char) Attack(_ map[string]int) (action.Info, error) {
++	if c.Core.F < c.honorUntil {
++		return c.honorAttack()
++	}
 +	groups := [][]int{{1}, {2}, {3, 3}, {4, 4, 4}, {5}}
 +	for i, p := range groups[c.NormalCounter] {
 +		c.hit("Normal Attack", attacks.AttackTagNormal, attributes.Physical, normalParams[p][c.TalentLvlAttack()], 15+i*5)
++	}
++	c.AdvanceNormalIndex()
++	return actionInfo(action.NormalAttackState, 40), nil
++}
++
++func (c *char) honorAttack() (action.Info, error) {
++	lvl := c.TalentLvlSkill()
++	index := c.NormalCounter
++	hits := [...]int{1, 2, 1, 3, 3}[index]
++	scale := 1.0
++	if c.StatusIsActive("anastasya-honor-c2") {
++		scale = 1.30
++	}
++	for i := 0; i < hits; i++ {
++		delay := 15 + i*5
++		if i == hits-1 {
++			if c.StatusIsActive(reactable.PolestarFieldKey) {
++				c.hitTagged("Blessed Spear (Stellar-Conduct)", attacks.AttackTagDirectStellarConduct, attacks.AttackTagNormal, attributes.Cryo, skillParams[11+index*2][lvl]*scale, delay)
++				continue
++			}
++			if c.StatusIsActive(reactable.RadianceSwirlKey) {
++				c.hitTagged("Blessed Spear (Stellar Swirl)", attacks.AttackTagDirectStellarSwirl, attacks.AttackTagNormal, attributes.Cryo, skillParams[12+index*2][lvl]*scale, delay)
++				continue
++			}
++		}
++		c.hit("Blessed Spear (Normal Attack)", attacks.AttackTagNormal, attributes.Cryo, skillParams[6+index][lvl]*scale, delay)
 +	}
 +	c.AdvanceNormalIndex()
 +	return actionInfo(action.NormalAttackState, 40), nil
@@ -235,7 +291,7 @@ index 0000000..d41a1ff
 +	}, 120)
 +}
 +
-+func (c *char) Skill(_ map[string]int) (action.Info, error) {
++func (c *char) Skill(p map[string]int) (action.Info, error) {
 +	if c.triumphReady && c.Core.F >= c.sealedUntil {
 +		c.triumphReady = false
 +		q := c.TalentLvlBurst()
@@ -243,12 +299,37 @@ index 0000000..d41a1ff
 +		return actionInfo(action.SkillState, 45), nil
 +	}
 +	lvl := c.TalentLvlSkill()
-+	c.hit("Polestar's Divine Judgment", attacks.AttackTagElementalArt, attributes.Cryo, skillParams[1][lvl], 20, func(a info.AttackCB) {
++	hold := p["hold"] != 0
++	name := "Polestar's Divine Judgment"
++	param := 1
++	if hold {
++		name += " (Hold)"
++		param = 2
++	}
++	c.hit(name, attacks.AttackTagElementalArt, attributes.Cryo, skillParams[param][lvl], 20, func(a info.AttackCB) {
 +		if a.Target.Type() == info.TargettableEnemy && !c.StatusIsActive("anastasya-particle") {
 +			c.AddStatus("anastasya-particle", 60, true)
 +			c.Core.QueueParticle(c.Base.Key.String(), 5, attributes.Cryo, c.ParticleDelay)
 +		}
 +	})
++	if hold {
++		c.crownSrc++
++		c.crownUntil = 0
++		c.burstUntil = 0
++		c.sealPending = false
++		c.honorUntil = c.Core.F + 15*60
++		c.accoladeUntil = c.Core.F + 20*60
++		c.ResetNormalCounter()
++		if c.Base.Cons >= 2 {
++			c.AddStatus("anastasya-honor-c2", 15*60, true)
++		}
++		if c.Base.Cons >= 6 {
++			c.AddStatus("anastasya-honor-c6", 30*60, true)
++		}
++		c.SetCDWithDelay(action.ActionSkill, 15*60, 0)
++		return actionInfo(action.SkillState, 45), nil
++	}
++	c.honorUntil = 0
 +	c.crownUntil = c.Core.F + 20*60
 +	c.accoladeUntil = c.crownUntil
 +	if c.Base.Cons >= 2 {
@@ -265,6 +346,27 @@ index 0000000..d41a1ff
 +
 +func (c *char) Burst(_ map[string]int) (action.Info, error) {
 +	lvl := c.TalentLvlBurst()
++	if c.Core.F < c.honorUntil {
++		scale := 1.0
++		if c.StatusIsActive("anastasya-honor-c2") {
++			scale = 1.30
++		}
++		tag := attacks.AttackTagDirectStellarConduct
++		param := 7
++		name := "The Evernight Yields to Dawn (Stellar-Conduct)"
++		if !c.StatusIsActive(reactable.PolestarFieldKey) && c.StatusIsActive(reactable.RadianceSwirlKey) {
++			tag = attacks.AttackTagDirectStellarSwirl
++			param = 8
++			name = "The Evernight Yields to Dawn (Stellar Swirl)"
++		}
++		c.hitTagged(name, tag, attacks.AttackTagElementalBurst, attributes.Cryo, burstParams[param][lvl]*scale, 35)
++		c.ConsumeEnergy(35)
++		c.SetCDWithDelay(action.ActionBurst, 18*60, 0)
++		c.honorUntil += 14 * 60
++		c.honorSealedUntil = c.Core.F + 14*60
++		c.accoladeUntil = max(c.accoladeUntil, c.honorSealedUntil+8*60)
++		return actionInfo(action.BurstState, 80), nil
++	}
 +	c.hit("Elemental Burst", attacks.AttackTagElementalBurst, attributes.Cryo, burstParams[1][lvl], 35)
 +	c.ConsumeEnergy(35)
 +	c.SetCDWithDelay(action.ActionBurst, 18*60, 0)

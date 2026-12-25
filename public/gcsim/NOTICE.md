@@ -5,7 +5,7 @@ Customized gcsim WebAssembly binary based on upstream commit `f562f01bdb2e4caadc
 - Base source: https://github.com/genshinsim/gcsim/tree/f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b
 - Corresponding modifications: [teytey-engine.patch](teytey-engine.patch)
 - Kachina implementation adapted from https://github.com/genshinsim/gcsim/pull/2697 (commit `72cff353067312bcb182f4bd61e6135bc8170e93`).
-- Anastasya stats and talent coefficients: genshin-db v5.2.18 and https://gi.gachabase.net/characters/10000149/anastasya/release/7.3.0/49815652?lang=en. The implementation uses tap-E Love mode, approximated animation timings and seal reduction, and partial constellation and Stellar effects.
+- Anastasya stats and talent coefficients: genshin-db v5.2.18 and https://gi.gachabase.net/characters/10000149/anastasya/release/7.3.0/49815652?lang=en. The implementation supports tap-E Love mode and hold-E Honor mode, including enhanced Cryo and Stellar normal attacks, the Honor burst and its duration extension. Animation timings and sealing effects are approximated, with partial constellation and Stellar effects. The Honor mode's special unsealing skill is not implemented.
 - Copyright (c) 2021 The gcsim contributors. Licensed under GNU AGPL v3 or later. See LICENSE.txt. The engine comes without warranty.
 - `engine.wasm.gz` is gzip transport compression of the customized binary. `wasm_exec.js` is the matching Go runtime. `worker.js` is TeyTey's message adapter.
 - `src/gcsimCatalog.json` maps numeric data identifiers to the engine's character, weapon and artifact keys.

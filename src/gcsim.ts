@@ -6,14 +6,18 @@ import type {LocalizedText} from './localization'
 
 export const ENGINE_COMMIT = 'f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b'
 export const ITERATIONS = 32
+export const ANASTASYA_ID = 10000149
+export type AnastasyaRole = 'sub'|'main'
 export const artifactSetId = (id:number) => id >= 2000000 ? Math.floor(id/10)-200000 : id >= 200000 ? id-200000 : id
 const elements:Record<string,string> = {Anemo:'Wind',Cryo:'Ice',Dendro:'Grass',Electro:'Electric',Geo:'Rock',Hydro:'Water',Pyro:'Fire'}
 const characterCatalog = catalog.character
 const weapons = new Map(catalog.weapon.map(w=>[w.id,w.key]))
 const sets = new Map(catalog.artifact.map(s=>[s.id,s.key]))
 export const getCombatCharacter = (character:Character)=>characterCatalog.find(c=>c.id===character.id&&c.element===elements[character.element]) ?? (character.id!==10000005&&character.id!==10000007?characterCatalog.find(c=>c.id===character.id):undefined)
-export function getCharacterSimulationNote(id:number):[string,string,string]|undefined {
-  if(id===10000149)return ['자애 형태(E 짧게 누르기) 기준. 공격 타이밍, 봉인 단축 및 일부 돌파·별 반응 효과는 근사 또는 미구현입니다.','Love form (tap E). Attack timing, seal reduction and some constellation and Stellar effects are approximate or unimplemented.','慈愛形態（E短押し）。攻撃タイミング・封印短縮・一部の命ノ星座と星反応効果は近似または未実装です。']
+export function getCharacterSimulationNote(id:number,anastasyaRole:AnastasyaRole='sub'):LocalizedText|undefined {
+  if(id===ANASTASYA_ID)return anastasyaRole==='main'
+    ?['명예 형태(E 홀드) 기준. 공격 타이밍, 봉인 및 일부 돌파·별 반응 효과는 근사입니다.','Honor form (hold E). Attack timing, sealing and some constellation and Stellar effects are approximate.','名誉形態（E長押し）。攻撃タイミング・封印・一部の命ノ星座と星反応効果は近似です。']
+    :['자애 형태(E 짧게 누르기) 기준. 공격 타이밍, 봉인 단축 및 일부 돌파·별 반응 효과는 근사 또는 미구현입니다.','Love form (tap E). Attack timing, seal reduction and some constellation and Stellar effects are approximate or unimplemented.','慈愛形態（E短押し）。攻撃タイミング・封印短縮・一部の命ノ星座と星反応効果は近似または未実装です。']
   if(id===10000100)return ['독립 팽이 기준. 공격 타이밍과 원소 입자 생성 확률은 근사합니다.','Independent Turbo Twirly mode. Attack timing and particle generation probability are estimates.','独立コマモード。攻撃タイミングと粒子生成確率は近似です。']
 }
 
@@ -99,7 +103,7 @@ const normalAttackWindows:Record<string,string>={
   skirk:'seven-phase-flash', varka:'sturm-und-drang', alyosha:'alyosha-burst',
 }
 
-function partyRotation(key:string,useNormals:boolean){
+function partyRotation(key:string,useNormals:boolean,anastasyaRole:AnastasyaRole='sub'){
   const skillThenBurst:LocalizedText=['E → Q','E → Q','E → Q']
   const burstThenSkill:LocalizedText=['Q → E','Q → E','Q → E']
   const rotation=(actions:string,description:LocalizedText,skillOnly=description)=>({actions,description:useNormals?description:skillOnly})
@@ -449,9 +453,14 @@ function partyRotation(key:string,useNormals:boolean){
         ["E 홀드 → Q","Hold E → Q","E長押し → Q"],
       )
     case 'anastasya':
+      if(anastasyaRole==='main')return rotation(
+        cast('skill','[hold=1]',`${Q} ${window('.anastasya.honor')}`),
+        ['E 홀드 → 사용 가능 시 Q → E 강화 상태 종료까지 평타','Hold E → Q when ready → normal attacks until enhanced state ends','E長押し → 使用可能時にQ → 強化状態終了まで通常攻撃'],
+        ['E 홀드 → 사용 가능 시 Q → E 강화 상태 종료까지 대기','Hold E → Q when ready → wait until enhanced state ends','E長押し → 使用可能時にQ → 強化状態終了まで待機'],
+      )
       return rotation(
         `${E} ${Q}`,
-        ["봉인 해제 상태에서 E → Q","E → Q while unsealed","封印解除中にE → Q"],
+        ['봉인 해제 상태에서 E 짧게 누르기 → Q','Tap E → Q while unsealed','封印解除中にE短押し → Q'],
       )
     case 'yumemizukimizuki':
       return rotation(
@@ -481,9 +490,9 @@ function partyRotation(key:string,useNormals:boolean){
   )
 }
 
-export function getPartyAttackPattern(character:Character,useNormals:boolean):LocalizedText {
+export function getPartyAttackPattern(character:Character,useNormals:boolean,anastasyaRole:AnastasyaRole='sub'):LocalizedText {
   const profile=getCombatCharacter(character)
-  return profile?partyRotation(profile.key,useNormals).description:['공격 패턴 미지원','Attack pattern unavailable','攻撃パターン未対応']
+  return profile?partyRotation(profile.key,useNormals,anastasyaRole).description:['공격 패턴 미지원','Attack pattern unavailable','攻撃パターン未対応']
 }
 // The rotating Flamestrider hitbox misses targets at the center if they are too small.
 function targetConfig(options:Pick<SimulationOptions,'enemyLevel'|'resistance'>,hasMavuika:boolean){
@@ -494,7 +503,7 @@ export function buildCombatConfig(character:Character,options:SimulationOptions,
   return [`options duration=${Math.round(options.duration)} iteration=${iterations};`, targetConfig(options,key==='mavuika'),...lines,`active ${key};`,`while 1 { ${autoActions(key,options.useNormals)} }`].join('\n')
 }
 
-export type PartyMemberOptions={character:Character;talents:TalentLevels}
+export type PartyMemberOptions={character:Character;talents:TalentLevels;anastasyaRole?:AnastasyaRole}
 export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>
 export const MAX_PARTY_SIZE=4
 export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS){
@@ -502,8 +511,8 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
   const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
   if(new Set(configs.map(c=>c.key)).size!==members.length)throw new Error('Party characters must be unique.')
   const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,'while 1 {','  let cycleStart = f();']
-  configs.forEach(({key})=>{
-    const turn=`if !.${key}.onfield { ${key} swap; } ${partyRotation(key,options.useNormals).actions}`
+  configs.forEach(({key},index)=>{
+    const turn=`if !.${key}.onfield { ${key} swap; } ${partyRotation(key,options.useNormals,members[index].anastasyaRole).actions}`
     lines.push(key==='anastasya'?`  if !.anastasya.sealed { ${turn} }`:`  ${turn}`)
   })
   lines.push('  if f() == cycleStart { sleep(12); }')
