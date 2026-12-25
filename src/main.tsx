@@ -68,7 +68,7 @@ function Build({character:c}:{character:Character}) {
 
 function App() {
   const [language,setLanguage]=useState(initialLanguage)
-  useEffect(()=>{localStorage.setItem('viewer-language',language);document.documentElement.lang=language;document.title=['원신 장비 뷰어','Genshin Gear Viewer','原神装備ビューア'][localeIndex[language]]},[language])
+  useEffect(()=>{localStorage.setItem('viewer-language',language);document.documentElement.lang=language},[language])
   return <LanguageContext.Provider value={language}><Viewer setLanguage={setLanguage}/></LanguageContext.Provider>
 }
 function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
@@ -145,7 +145,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     catch{setStatus(['이미지를 저장하지 못했습니다. 이미지 서버 연결을 확인하세요.','Could not save the image. Check the image server connection.','画像を保存できませんでした。画像サーバーへの接続を確認してください。'])}
   }
   return <div className="app">
-    <header><div className="brand"><div className="brand-icon"><WandSparkles size={23}/></div><div><strong>{tr('원신 장비 뷰어','Genshin Gear Viewer','原神装備ビューア')}</strong><small>{tr('GENSHIN · BUILD ARCHIVE','GENSHIN · BUILD ARCHIVE','原神 · ビルドアーカイブ')}</small></div></div><div className="header-actions"><select aria-label={tr('언어','Language','言語')} value={language} onChange={e=>{setLanguage(e.target.value as Language);setQuery('')}}><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select><span className="sync"><i/>{data ? tr('로컬 저장됨','Saved locally','ローカル保存済み'):tr('대기 중','Waiting','待機中')}</span><input ref={input} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/><button onClick={()=>input.current?.click()} className="primary"><ArrowUpFromLine size={16}/> {tr('가져오기','Import','インポート')}</button><button onClick={download} disabled={!data} title={tr('JSON 백업','JSON backup','JSONバックアップ')}><ArrowDownToLine size={16}/><span>{tr('백업','Backup','バックアップ')}</span></button><button onClick={downloadCatalogs} disabled={!Object.keys(catalogs).length} title={tr('언어 사전 백업','Back up language catalogs','言語辞書のバックアップ')}><ArrowDownToLine size={16}/><span>{tr('사전','Catalogs','辞書')}</span></button></div></header>
+    <header><div className="brand"><div className="brand-icon"><WandSparkles size={23}/></div><div><strong>TeyTey</strong><small>{tr('원신 · 캐릭터 아카이브','GENSHIN · CHARACTER ARCHIVE','原神 · キャラクターアーカイブ')}</small></div></div><div className="header-actions"><select aria-label={tr('언어','Language','言語')} value={language} onChange={e=>{setLanguage(e.target.value as Language);setQuery('')}}><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select><span className="sync"><i/>{data ? tr('로컬 저장됨','Saved locally','ローカル保存済み'):tr('대기 중','Waiting','待機中')}</span><input ref={input} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/><button onClick={()=>input.current?.click()} className="primary"><ArrowUpFromLine size={16}/> {tr('가져오기','Import','インポート')}</button><button onClick={download} disabled={!data} title={tr('JSON 백업','JSON backup','JSONバックアップ')}><ArrowDownToLine size={16}/><span>{tr('백업','Backup','バックアップ')}</span></button><button onClick={downloadCatalogs} disabled={!Object.keys(catalogs).length} title={tr('언어 사전 백업','Back up language catalogs','言語辞書のバックアップ')}><ArrowDownToLine size={16}/><span>{tr('사전','Catalogs','辞書')}</span></button></div></header>
     <div className="workspace collection-workspace"><main className={current?'detail-main':'collection-main'}>
     <div className="topline collection-heading"><div>
       {current&&<button className="back-button" onClick={backToCollection}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>}
@@ -190,6 +190,6 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
         <div className="filter-dialog-actions"><button onClick={()=>{setDraftElements([]);setDraftWeapons([])}}>{tr('초기화','Reset','リセット')}</button><button className="primary" onClick={()=>{setElementFilter(draftElements);setWeaponFilter(draftWeapons);filterDialog.current?.close()}}>{tr('확인','Apply','確認')}</button></div>
       </div>
     </dialog>
-    </main></div><footer className="app-footer">{tr('GENSHIN ARTIFACT VIEWER','GENSHIN ARTIFACT VIEWER','原神聖遺物ビューア')} <span>{tr('브라우저 로컬 저장 · HoYoLAB 데이터','Browser local storage · HoYoLAB data','ブラウザ内保存 · HoYoLABデータ')}</span></footer></div>
+    </main></div><footer className="app-footer">TeyTey <span>{tr('브라우저 로컬 저장 · HoYoLAB 데이터','Browser local storage · HoYoLAB data','ブラウザ内保存 · HoYoLABデータ')}</span></footer></div>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
