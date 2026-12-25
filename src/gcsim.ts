@@ -1,6 +1,7 @@
 import type {Character, Property} from './data'
 import catalog from './gcsimCatalog.json' with { type: 'json' }
 import type {SimulationOptions} from './dps'
+import type {TalentLevels} from './talents'
 
 export const ENGINE_COMMIT = 'f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b'
 export const ITERATIONS = 32
@@ -45,13 +46,13 @@ const actionFor=(key:string)=>{
   if(key==='neuvillette')return 'charge'
   return 'attack'
 }
-export function buildCombatConfig(character:Character,options:SimulationOptions,iterations=ITERATIONS){
+function characterConfig(character:Character,talents:TalentLevels,fullEnergy:boolean){
   const profile=getCombatCharacter(character),weapon=character.weapon
   if(!profile||!weapon||!canRunEngine(character))throw new Error('Missing character, weapon or artifact data for gcsim.')
   const key=profile.key, weaponKey=weapons.get(weapon.id)!
   const level=Math.min(100,Math.max(1,Math.round(character.level))),weaponLevel=Math.min(90,Math.max(1,Math.round(weapon.level)))
   const talent=(n:number)=>Math.min(10,Math.max(1,Math.round(n)))
-  const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations};`, `target lvl=${Math.round(options.enemyLevel)} resist=${options.resistance/100};`,`${key} char lvl=${level}/${getLevelCap(level)} cons=${Math.min(6,Math.max(0,Math.round(character.actived_constellation_num)))} talent=${talent(options.normalLevel)},${talent(options.skillLevel)},${talent(options.burstLevel)}${options.fullEnergy?'':' +params=[start_energy=0]'};`,`${key} add weapon="${weaponKey}" refine=${Math.min(5,Math.max(1,Math.round(weapon.affix_level)))} lvl=${weaponLevel}/${getLevelCap(weaponLevel,weapon.promote_level)};`]
+  const lines=[`${key} char lvl=${level}/${getLevelCap(level)} cons=${Math.min(6,Math.max(0,Math.round(character.actived_constellation_num)))} talent=${talent(talents.normalLevel)},${talent(talents.skillLevel)},${talent(talents.burstLevel)}${fullEnergy?'':' +params=[start_energy=0]'};`,`${key} add weapon="${weaponKey}" refine=${Math.min(5,Math.max(1,Math.round(weapon.affix_level)))} lvl=${weaponLevel}/${getLevelCap(weaponLevel,weapon.promote_level)};`]
   const stats=new Map<string,number>()
   const addStat=(name:string,value:number)=>stats.set(name,(stats.get(name)??0)+value)
   for(const artifact of character.artifacts??[])for(const property of [artifact.main,...(artifact.subs??[])]){
@@ -69,19 +70,42 @@ export function buildCombatConfig(character:Character,options:SimulationOptions,
     else if(id===15050&&count>=2)addStat('er',.2)
   }
   if(stats.size)lines.push(`${key} add stats ${[...stats].map(([name,value])=>`${name}=${Number(value.toFixed(6))}`).join(' ')};`)
-  const filler=options.useNormals?`if .${key}.${actionFor(key)}.ready { ${key} ${actionFor(key)}; } else { sleep(12); }`:'sleep(12);'
+  return {key,cost:profile.cost??0,lines}
+}
+function autoActions(key:string,useNormals:boolean){
+  const filler=useNormals?`if .${key}.${actionFor(key)}.ready { ${key} ${actionFor(key)}; } else { sleep(12); }`:'sleep(12);'
   const skillCondition=key==='kinich'?`.${key}.skill.ready && (!.${key}.nightsoul.state || .${key}.nightsoul.points >= 20)`:`.${key}.skill.ready`
-  lines.push(`active ${key};`,`while 1 { if .${key}.burst.ready { ${key} burst; } else if ${skillCondition} { ${key} skill; } else { ${filler} } }`)
-  return lines.join('\n')
+  return `if .${key}.burst.ready { ${key} burst; } else if ${skillCondition} { ${key} skill; } else { ${filler} }`
+}
+export function buildCombatConfig(character:Character,options:SimulationOptions,iterations=ITERATIONS){
+  const {key,lines}=characterConfig(character,options,options.fullEnergy)
+  return [`options duration=${Math.round(options.duration)} iteration=${iterations};`, `target lvl=${Math.round(options.enemyLevel)} resist=${options.resistance/100};`,...lines,`active ${key};`,`while 1 { ${autoActions(key,options.useNormals)} }`].join('\n')
+}
+
+export type PartyMemberOptions={character:Character;talents:TalentLevels;fieldTime:number}
+export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>
+export const MAX_PARTY_SIZE=4
+export const DEFAULT_FIELD_TIME=4
+export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS){
+  if(members.length<2||members.length>MAX_PARTY_SIZE)throw new Error('Party simulation requires 2 to 4 characters.')
+  const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
+  if(new Set(configs.map(c=>c.key)).size!==members.length)throw new Error('Party characters must be unique.')
+  const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, `target lvl=${Math.round(options.enemyLevel)} resist=${options.resistance/100};`,...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,'while 1 {']
+  configs.forEach(({key},index)=>{
+    const fieldTime=members[index].fieldTime
+    if(!Number.isFinite(fieldTime)||fieldTime<1||fieldTime>20)throw new Error('Field time must be between 1 and 20 seconds.')
+    lines.push(`  if !.${key}.onfield { ${key} swap; }`,`  let end${index} = f() + ${Math.round(fieldTime*60)};`,`  while f() < end${index} { ${autoActions(key,options.useNormals)} }`)
+  })
+  return [...lines,'}'].join('\n')
 }
 
 export type SourceDamage={name:string;damage:number;hits:number}
 export type EngineResult={total:number;dps:number;duration:number;iterations:number;castCounts:{N:number;E:number;Q:number};sources:SourceDamage[];timeline:{time:number;damage:number;energy:number}[];events:{time:number;action:'E'|'Q';energy:number}[];energy:number;cost:number;unsupportedSets:number[];partialSets:number[];unsupportedWeapon:boolean;engine:'gcsim'|'fallback'}
 export type EngineProgress={completed:number;total:number}
-export function runEngine(character:Character, options:SimulationOptions,onProgress?:(progress:EngineProgress)=>void, signal?:AbortSignal):Promise<EngineResult>{
-  const config=buildCombatConfig(character,options)
-  const profile=getCombatCharacter(character)!
-  const coverage=getEquipmentCoverage(character)
+export type PartyMemberResult={key:string;damage:number;dps:number;fieldTime:number;castCounts:EngineResult['castCounts'];sources:SourceDamage[];reactions:{name:string;count:number}[]}
+export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q';energy:number;cost:number}[];reactions:{name:string;count:number}[]}
+type EngineRequest={config:string;iterations:number;fullEnergy:boolean;duration:number} & ({mode:'single';cost:number}|{mode:'party';members:{key:string;cost:number}[]})
+function runWorker<T>(request:EngineRequest,onProgress?:(progress:EngineProgress)=>void,signal?:AbortSignal):Promise<T>{
   return new Promise((resolve,reject)=>{
     if(signal?.aborted){reject(new DOMException('Aborted','AbortError'));return}
     const worker = new Worker(new URL(`${import.meta.env.BASE_URL}gcsim/worker.js`,document.baseURI))
@@ -90,10 +114,20 @@ export function runEngine(character:Character, options:SimulationOptions,onProgr
     signal?.addEventListener('abort',abort,{once:true})
     worker.onerror=event=>{stop();reject(new Error(event.message||'gcsim worker failed'))}
     worker.onmessage=({data})=>{
-      if(data.type==='progress')onProgress?.({completed:data.completed,total:ITERATIONS})
+      if(data.type==='progress')onProgress?.({completed:data.completed,total:request.iterations})
       else if(data.type==='error'){stop();reject(new Error(data.message))}
-      else if(data.type==='result'){stop();resolve({...data.result,...coverage,engine:'gcsim'})}
+      else if(data.type==='result'){stop();resolve(data.result)}
     }
-    worker.postMessage({config,iterations:ITERATIONS,cost:profile.cost??0,fullEnergy:options.fullEnergy,duration:Math.round(options.duration)})
+    worker.postMessage(request)
   })
+}
+export async function runEngine(character:Character, options:SimulationOptions,onProgress?:(progress:EngineProgress)=>void, signal?:AbortSignal):Promise<EngineResult>{
+  const config=buildCombatConfig(character,options)
+  const result=await runWorker<Omit<EngineResult,'engine'|'unsupportedWeapon'|'unsupportedSets'|'partialSets'>>({mode:'single',config,iterations:ITERATIONS,cost:getCombatCharacter(character)?.cost??0,fullEnergy:options.fullEnergy,duration:Math.round(options.duration)},onProgress,signal)
+  return {...result,...getEquipmentCoverage(character),engine:'gcsim'}
+}
+export function runPartyEngine(members:readonly PartyMemberOptions[],options:PartySimulationOptions,onProgress?:(progress:EngineProgress)=>void,signal?:AbortSignal):Promise<PartyResult>{
+  const config=buildPartyCombatConfig(members,options)
+  const profiles=members.map(({character})=>getCombatCharacter(character)!)
+  return runWorker<PartyResult>({mode:'party',config,iterations:ITERATIONS,members:profiles.map(({key,cost})=>({key,cost:cost??0})),fullEnergy:options.fullEnergy,duration:Math.round(options.duration)},onProgress,signal)
 }

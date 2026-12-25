@@ -65,6 +65,52 @@ function summarize(statistics, sample, request) {
   };
 }
 
+function summarizeParty(statistics, sample, request) {
+  const duration = statistics.duration.mean;
+  const profiles = sample.character_details ?? [];
+  const states = profiles.map(profile => {
+    const cost = request.members.find(member => member.key === profile.name)?.cost ?? 0;
+    return {key:profile.name,cost,energy:request.fullEnergy?cost:0};
+  });
+  const reactions = new Map();
+  const members = states.map(({key}, index) => {
+    const actions = statistics.character_actions?.[index]?.sources ?? {};
+    const means = statistics.source_dps?.[index]?.sources ?? {};
+    const hits = statistics.source_damage_instances?.[index]?.sources ?? {};
+    const memberReactions = Object.entries(statistics.source_reactions?.[index]?.sources ?? {})
+      .map(([name,value])=>({name,count:value.mean})).filter(reaction=>reaction.count>0);
+    for (const {name,count} of memberReactions) reactions.set(name,(reactions.get(name)??0)+count);
+    const dps = statistics.character_dps?.[index]?.mean ?? 0;
+    return {
+      key,dps,damage:dps*duration,fieldTime:statistics.field_time?.[index]?.mean??0,
+      castCounts:{N:(actions.attack?.mean??0)+(actions.charge?.mean??0)+(actions.aim?.mean??0)+(actions.high_plunge?.mean??0)+(actions.low_plunge?.mean??0),E:actions.skill?.mean??0,Q:actions.burst?.mean??0},
+      sources:Object.entries(means).map(([name,value])=>({name,damage:value.mean*duration,hits:hits[name]?.mean??0})).sort((a,b)=>b.damage-a.damage),
+      reactions:memberReactions,
+    };
+  });
+  const events = [];
+  for (const log of sample.logs ?? []) {
+    const state=states[log.char_index];
+    const time=log.frame/60;
+    if (!state || time<0 || time>duration) continue;
+    if (log.event==='energy') {
+      state.cost=log.logs.max_energy??state.cost;
+      state.energy=log.logs.post_recovery??log.logs.post_drain??state.energy;
+    } else if (log.event==='action' && ['swap','skill','burst'].includes(log.logs.action)) {
+      events.push({time,key:state.key,action:log.logs.action==='swap'?'swap':log.logs.action==='skill'?'E':'Q',energy:state.energy,cost:state.cost});
+    }
+  }
+  const timeline=[{time:0,damage:0}];
+  const bucketSize=(statistics.damage_buckets?.bucket_size??30)/60;
+  let damage=0;
+  for (const [index,bucket] of (statistics.damage_buckets?.buckets??[]).entries()) {
+    damage+=bucket.mean;
+    timeline.push({time:Math.min(duration,(index+1)*bucketSize),damage});
+  }
+  if (timeline.at(-1).time<duration)timeline.push({time:duration,damage:statistics.total_damage.mean});
+  return {total:statistics.total_damage.mean,dps:statistics.dps.mean,duration,iterations:statistics.iterations,members,timeline,events,reactions:[...reactions].map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count)};
+}
+
 self.onmessage=async ({data:request})=>{
   try {
     await loadEngine();
@@ -79,7 +125,8 @@ self.onmessage=async ({data:request})=>{
     const output=assertSuccess(flush());
     const result=assertSuccess(output.result);
     const example=assertSuccess(sample(request.config,result.statistics.p50_seed??'42'));
-    postMessage({type:'result',result:summarize(result.statistics,example,request)});
+    const summary=request.mode==='party'?summarizeParty(result.statistics,example,request):summarize(result.statistics,example,request);
+    postMessage({type:'result',result:summary});
   } catch(error) {
     postMessage({type:'error',message:error instanceof Error?error.message:String(error)});
   }
