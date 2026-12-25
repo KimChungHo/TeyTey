@@ -8,6 +8,7 @@ import { artifactValue, describeWeights, propertyValue, propertyWeight, totalArt
 import {label,hasLocalizedLabel,elementNames,slotNames,initialLanguage,localeIndex,type LocalizedText,type Language,type CatalogGroup} from './localization'
 import { DpsSimulator } from './DpsSimulator'
 import { canSimulate, simulationMode } from './dps'
+import { talentFields } from './talents'
 import './style.css'
 
 const elements: Record<string, [string,string]> = { Pyro:['불','#f5a171'], Hydro:['물','#63c4e9'], Electro:['번개','#c69aea'], Cryo:['얼음','#a0dae4'], Anemo:['바람','#83d8bc'], Geo:['바위','#eac67f'], Dendro:['풀','#b6d77a'] }
@@ -57,6 +58,20 @@ function Build({character:c}:{character:Character}) {
   for(const a of c.artifacts ?? []) { const key=a.set.id ?? 0; sets.set(key,(sets.get(key) ?? 0)+1) }
   return <motion.div initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:.2}} className="build" style={{'--element': color(c.element)} as React.CSSProperties}>
     <section className="hero"><div className="hero-portrait"><img src={c.icon} alt={characterName} crossOrigin="anonymous"/></div><div className="hero-info"><div className="element-label"><span className="dot"/>{tr(elementName(c.element)+' 원소',elementName(c.element),elementName(c.element)+'元素')}</div><h1>{characterName}</h1><div className="hero-meta"><span className="stars">{stars(c.rarity)}</span><span>Lv. {c.level}</span><span>{tr('C','C','命ノ星座 ')}{c.actived_constellation_num}</span></div><div className="constellations">{Array.from({length:6},(_,i)=><Sparkles key={i} size={18} className={i<c.actived_constellation_num?'active':''}/>)}</div></div><div className="hero-total"><small>{tr('전체 성유물 밸류','Total artifact value','聖遺物合計スコア')}</small><strong>{totalArtifactValue(c,catalogs).toFixed(1)}</strong><span>{c.artifacts?.length ?? 0} / 5 {tr('장착','equipped','装備中')}</span></div></section>
+    <section className="card talent-card">
+      <div className="talent-heading">
+        <h2 className="section-title"><Sparkles size={17}/>{tr('특성 레벨','Talent levels','天賦レベル')}</h2>
+        {c.talents&&<small>{tr('운명의 자리 보너스 제외','Before constellation bonuses','命ノ星座ボーナス適用前')}</small>}
+      </div>
+      <div className="talent-level-grid">
+        {talentFields.map(({key,label,abbreviation})=><div className="talent-level" key={key}>
+          <span className="talent-key">{abbreviation}</span>
+          <span>{tr(...label)}</span>
+          <strong>{c.talents?`Lv. ${c.talents[key]}`:'—'}</strong>
+        </div>)}
+      </div>
+      {!c.talents&&<p className="muted talent-unavailable">{tr('특성 정보가 없습니다. TeyTey Sync에서 다시 조회해 주세요.','Talent data unavailable. Sync again with TeyTey Sync.','天賦情報がありません。TeyTey Syncで再同期してください。')}</p>}
+    </section>
     <div className="overview">
       <section className="card stats"><div className="section-title"><Shield size={17}/>{tr('캐릭터 스탯','Character stats','キャラクターステータス')}</div><div className="stat-grid">{(expanded?allStats:core).map(p=><div className="stat-row" key={p.property_type}><span>{name('properties',p.property_type)}</span><strong>{format(p)}</strong></div>)}</div><button className="text-btn" onClick={()=>setExpanded(!expanded)}>{expanded?tr('기본 보기','Show less','基本表示'):tr('전체 상세 스탯','All stats','全ステータス')} <ChevronDown size={15} className={expanded?'rotate':''}/></button></section>
       <div className="side-info"><section className="card weapon"><div className="section-title"><Swords size={17}/>{tr('장착 무기','Equipped weapon','装備中の武器')}</div>{c.weapon ? <><div className="weapon-body"><div className="weapon-icon" data-rarity={c.weapon.rarity}><img src={c.weapon.icon} alt="" crossOrigin="anonymous"/></div><div><div className="stars">{stars(c.weapon.rarity)}</div><h2>{name('weapons',c.weapon.id)}</h2><div className="weapon-meta">Lv. {c.weapon.level} <span>R{c.weapon.affix_level}</span></div></div></div><div className="stat-grid">{[c.weapon.main,c.weapon.sub].filter(Boolean).map((p,i)=><div className="stat-row" key={i}><span>{name('properties',p?.property_type)}</span><strong>{format(p)}</strong></div>)}</div></>:<p className="muted">{tr('무기 정보 없음','Weapon unavailable','武器情報なし')}</p>}</section>
