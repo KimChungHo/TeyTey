@@ -78,6 +78,7 @@ function characterConfig(character:Character,talents:TalentLevels,fullEnergy:boo
 }
 function autoActions(key:string,useNormals:boolean){
   const filler=useNormals?`if .${key}.${actionFor(key)}.ready { ${key} ${actionFor(key)}; } else { sleep(12); }`:'sleep(12);'
+  if(key==='mavuika')return `${mavuikaRotation(useNormals)} else { ${filler} }`
   if(key==='kachina'||key==='anastasya'){
     const skillCondition=key==='kachina'?'.kachina.skill.ready && !.kachina.nightsoul.state':'.anastasya.skill.ready'
     return `if ${skillCondition} { ${key} skill; } else if .${key}.burst.ready { ${key} burst; } else { ${filler} }`
@@ -85,12 +86,20 @@ function autoActions(key:string,useNormals:boolean){
   const skillCondition=key==='kinich'?`.${key}.skill.ready && (!.${key}.nightsoul.state || .${key}.nightsoul.points >= 20)`:`.${key}.skill.ready`
   return `if .${key}.burst.ready { ${key} burst; } else if ${skillCondition} { ${key} skill; } else { ${filler} }`
 }
+function mavuikaRotation(useNormals:boolean){
+  const charge=useNormals?'if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); }':'sleep(12);'
+  return `if .mavuika.skill.ready && !.mavuika.nightsoul.state { mavuika skill[hold=1]; } else if .mavuika.fightingspirit >= 200 && .mavuika.burst.ready { mavuika burst; } else if .mavuika.nightsoul.state { ${charge} }`
+}
+// The rotating Flamestrider hitbox misses targets at the center if they are too small.
+function targetConfig(options:Pick<SimulationOptions,'enemyLevel'|'resistance'>,hasMavuika:boolean){
+  return `target lvl=${Math.round(options.enemyLevel)} resist=${options.resistance/100}${hasMavuika?' radius=2':''};`
+}
 export function buildCombatConfig(character:Character,options:SimulationOptions,iterations=ITERATIONS){
   const {key,lines}=characterConfig(character,options,options.fullEnergy)
-  return [`options duration=${Math.round(options.duration)} iteration=${iterations};`, `target lvl=${Math.round(options.enemyLevel)} resist=${options.resistance/100};`,...lines,`active ${key};`,`while 1 { ${autoActions(key,options.useNormals)} }`].join('\n')
+  return [`options duration=${Math.round(options.duration)} iteration=${iterations};`, targetConfig(options,key==='mavuika'),...lines,`active ${key};`,`while 1 { ${autoActions(key,options.useNormals)} }`].join('\n')
 }
 
-export type PartyMemberOptions={character:Character;talents:TalentLevels;fieldTime:number}
+export type PartyMemberOptions={character:Character;talents:TalentLevels;fieldTime?:number}
 export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>
 export const MAX_PARTY_SIZE=4
 export const DEFAULT_FIELD_TIME=4
@@ -98,12 +107,17 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
   if(members.length<2||members.length>MAX_PARTY_SIZE)throw new Error('Party simulation requires 2 to 4 characters.')
   const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
   if(new Set(configs.map(c=>c.key)).size!==members.length)throw new Error('Party characters must be unique.')
-  const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, `target lvl=${Math.round(options.enemyLevel)} resist=${options.resistance/100};`,...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,'while 1 {']
+  const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,'while 1 {']
   configs.forEach(({key},index)=>{
-    const fieldTime=members[index].fieldTime
-    if(!Number.isFinite(fieldTime)||fieldTime<1||fieldTime>20)throw new Error('Field time must be between 1 and 20 seconds.')
     if(key==='anastasya')lines.push('  while .anastasya.sealed { sleep(12); }')
-    lines.push(`  if !.${key}.onfield { ${key} swap; }`,`  let end${index} = f() + ${Math.round(fieldTime*60)};`,`  while f() < end${index} { ${autoActions(key,options.useNormals)} }`)
+    lines.push(`  if !.${key}.onfield { ${key} swap; }`)
+    if(key==='mavuika'){
+      lines.push(`  ${mavuikaRotation(options.useNormals)}`,`  while .mavuika.nightsoul.state { ${mavuikaRotation(options.useNormals)} }`)
+      return
+    }
+    const fieldTime=members[index].fieldTime??DEFAULT_FIELD_TIME
+    if(!Number.isFinite(fieldTime)||fieldTime<1||fieldTime>20)throw new Error('Field time must be between 1 and 20 seconds.')
+    lines.push(`  let end${index} = f() + ${Math.round(fieldTime*60)};`,`  while f() < end${index} { ${autoActions(key,options.useNormals)} }`)
   })
   return [...lines,'}'].join('\n')
 }
