@@ -10,8 +10,15 @@ function assertSuccess(value) {
 
 async function loadEngine() {
   const response = await fetch('engine.wasm.gz');
-  if (!response.ok || !response.body) throw new Error('Cannot load the combat engine.');
-  const bytes = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  if (!response.ok) throw new Error('Cannot load the combat engine.');
+  let bytes = await response.arrayBuffer();
+  const header = new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 4));
+  // Fetch already decodes HTTP Content-Encoding, while some static hosts serve the raw gzip file.
+  if (header[0] === 0x1f && header[1] === 0x8b) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    bytes = await new Response(stream).arrayBuffer();
+  }
+  if (!WebAssembly.validate(bytes)) throw new Error('Invalid combat engine (WASM) response.');
   const go = new Go();
   const { instance } = await WebAssembly.instantiate(bytes, go.importObject);
   void go.run(instance);
