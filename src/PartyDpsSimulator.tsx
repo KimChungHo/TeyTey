@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles} from 'lucide-react'
 import type {Character} from './data'
 import type {CatalogGroup,LocalizedText} from './localization'
-import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
+import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
 
 type Props={characters:Character[];tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
@@ -32,7 +32,7 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
   useEffect(()=>()=>currentRun.current?.abort(),[])
   const invalidate=()=>{setResult(null);setError('')}
   function updateOption<K extends keyof PartySimulationOptions>(key:K,value:PartySimulationOptions[K]){setOptions(previous=>({...previous,[key]:value}));invalidate()}
-  function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'anastasyaRole'|'mavuikaRole'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
+  function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'combatRole'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
   function updateTalent(index:number,key:keyof TalentLevels,value:number){updateMember(index,{talents:{...members[index].talents,[key]:integer(value,1,10)}})}
   async function measure(){
     if(running||currentRun.current)return
@@ -66,18 +66,17 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
       <fieldset className="dps-fieldset" disabled={running}>
         <div className="party-settings-grid">
           {members.map((member,index)=>{
-            const {character,talents,anastasyaRole='sub',mavuikaRole='main'}=member
-            const isMavuika=character.id===MAVUIKA_ID
-            const canSelectRole=isMavuika||character.id===ANASTASYA_ID
-            const combatRole=isMavuika?mavuikaRole:anastasyaRole
+            const {character,talents}=member
+            const combatRole=getPartyMemberRole(member)
+            const skillFormRole=character.id===MAVUIKA_ID||character.id===ANASTASYA_ID
             const original=initialTalentLevels(character)
             const modified=talentFields.some(({key})=>original[key]!==talents[key])
-            const note=getCharacterSimulationNote(character.id,anastasyaRole)
+            const note=getCharacterSimulationNote(character.id,combatRole)
             return <article className="party-combat-member" key={character.id} style={{'--element':color(character.element)} as React.CSSProperties}>
               <div className="party-member-header"><div className="party-member-avatar" data-rarity={character.rarity}>{character.icon?<img src={character.icon} alt=""/>:<Sparkles size={26}/>}<span>{index+1}</span></div><div><h3>{name('characters',character.id)}</h3><small>Lv. {character.level} · C{character.actived_constellation_num}</small><p>{name('weapons',character.weapon?.id)} · R{character.weapon?.affix_level??'—'}</p></div></div>
-              {canSelectRole&&<label className="party-role-control">{tr('딜 역할','Combat role','戦闘ロール')}<select value={combatRole} onChange={e=>{const role=e.target.value==='main'?'main':'sub';updateMember(index,isMavuika?{mavuikaRole:role}:{anastasyaRole:role})}}>
-                <option value="sub">{tr('서브딜 (E 짧게 누르기)','Sub DPS (tap E)','サブDPS（E短押し）')}</option>
-                <option value="main">{tr('메인딜 (E 홀드)','Main DPS (hold E)','メインDPS（E長押し）')}</option>
+              {combatRole&&<label className="party-role-control">{tr('딜 역할','Combat role','戦闘ロール')}<select value={combatRole} onChange={e=>updateMember(index,{combatRole:e.target.value==='main'?'main':'sub'})}>
+                <option value="sub">{skillFormRole?tr('서브딜 (E 짧게 누르기)','Sub DPS (tap E)','サブDPS（E短押し）'):tr('서브딜','Sub DPS','サブDPS')}</option>
+                <option value="main">{skillFormRole?tr('메인딜 (E 홀드)','Main DPS (hold E)','メインDPS（E長押し）'):tr('메인딜','Main DPS','メインDPS')}</option>
               </select></label>}
               {note&&<small className="dps-warning">{tr(...note)}</small>}
               <div className="party-attack-pattern">
@@ -90,7 +89,7 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
           })}
         </div>
       </fieldset>
-      <p className="party-rotation-note">{tr('스킬, 공격 콤보와 강화 상태를 확인해 캐릭터별 공격 패턴이 끝나면 다음 파티원으로 자동 교대합니다. E/Q는 사용 가능할 때 발동하며 일부 강공격은 스태미나에 따라 생략됩니다.','Automatically swap to the next party member after each character’s skill and attack sequence or enhanced state ends. E/Q are cast when ready, and some charged attacks depend on stamina.','スキル・攻撃コンボ・強化状態に応じて行動が終わると次のキャラクターに自動交代します。E/Qは使用可能時に発動し、一部の重撃はスタミナによって省略されます。')}</p>
+      <p className="party-rotation-note">{tr('캐릭터와 돌파 조건에 따라 딜 역할을 선택할 수 있습니다. 스킬, 공격 콤보와 강화 상태를 확인해 공격 패턴이 끝나면 자동 교대합니다. E/Q는 사용 가능할 때 발동하며 일부 강공격은 스태미나에 따라 생략됩니다.','Combat roles are selectable depending on the character and their constellations. The next party member takes over after the skill and attack sequence or enhanced state ends. E/Q are cast when ready, and some charged attacks depend on stamina.','キャラクターと命ノ星座に応じて戦闘ロールを選択できます。スキル・攻撃コンボ・強化状態に応じて行動が終わると自動交代します。E/Qは使用可能時に発動し、一部の重撃はスタミナによって省略されます。')}</p>
     </section>
     <section className="card"><h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
       <fieldset className="dps-fieldset" disabled={running}>
