@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles} from 'lucide-react'
 import type {Character} from './data'
 import type {CatalogGroup,LocalizedText} from './localization'
-import {DEFAULT_FIELD_TIME,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
+import {ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
 
 type Props={characters:Character[];tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
@@ -22,7 +22,7 @@ const average=(value:number)=>Number.isInteger(value)?String(value):value.toFixe
 const format=(value:number)=>Math.round(value).toLocaleString()
 
 export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props){
-  const [members,setMembers]=useState<PartyMemberOptions[]>(()=>characters.map(character=>({character,talents:{...initialTalentLevels(character)},fieldTime:character.id===10000106?undefined:DEFAULT_FIELD_TIME})))
+  const [members,setMembers]=useState<PartyMemberOptions[]>(()=>characters.map(character=>({character,talents:{...initialTalentLevels(character)}})))
   const [options,setOptions]=useState<PartySimulationOptions>({duration:60,enemyLevel:90,resistance:10,fullEnergy:true,useNormals:true})
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
@@ -32,8 +32,8 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
   useEffect(()=>()=>currentRun.current?.abort(),[])
   const invalidate=()=>{setResult(null);setError('')}
   function updateOption<K extends keyof PartySimulationOptions>(key:K,value:PartySimulationOptions[K]){setOptions(previous=>({...previous,[key]:value}));invalidate()}
-  function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'fieldTime'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
-  function updateTalent(index:number,key:keyof TalentLevels,value:number){updateMember(index,{talents:{...members[index].talents,[key]:integer(value,1,10)}})}
+  function updateMember(index:number,talents:TalentLevels){setMembers(previous=>previous.map((member,i)=>i===index?{...member,talents}:member));invalidate()}
+  function updateTalent(index:number,key:keyof TalentLevels,value:number){updateMember(index,{...members[index].talents,[key]:integer(value,1,10)})}
   async function measure(){
     if(running||currentRun.current)return
     setResult(null);setError('');setProgress(0)
@@ -47,8 +47,6 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
   const charactersByKey=new Map(characters.map(character=>[getCombatCharacter(character)?.key,character]))
   const memberName=(key:string)=>name('characters',charactersByKey.get(key)?.id)
   const memberColor=(key:string)=>color(charactersByKey.get(key)?.element??'')
-  const hasMavuika=members.some(member=>member.character.id===10000106)
-  const rotationDuration=members.reduce((sum,member)=>sum+(member.fieldTime??0),0)
   const reactionName=(key:string)=>reactionLabels[key]?tr(...reactionLabels[key]):key
   const coverageWarnings=characters.flatMap(character=>{
     const coverage=getEquipmentCoverage(character)
@@ -68,21 +66,20 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
       <fieldset className="dps-fieldset" disabled={running}>
         <div className="party-settings-grid">
           {members.map((member,index)=>{
-            const {character,talents,fieldTime}=member
+            const {character,talents}=member
             const original=initialTalentLevels(character)
             const modified=talentFields.some(({key})=>original[key]!==talents[key])
             return <article className="party-combat-member" key={character.id} style={{'--element':color(character.element)} as React.CSSProperties}>
               <div className="party-member-header"><div className="party-member-avatar" data-rarity={character.rarity}>{character.icon?<img src={character.icon} alt=""/>:<Sparkles size={26}/>}<span>{index+1}</span></div><div><h3>{name('characters',character.id)}</h3><small>Lv. {character.level} · C{character.actived_constellation_num}</small><p>{name('weapons',character.weapon?.id)} · R{character.weapon?.affix_level??'—'}</p></div></div>
               {getCharacterSimulationNote(character.id)&&<small className="dps-warning">{tr(...getCharacterSimulationNote(character.id)!)}</small>}
-              {character.id===10000106?<small>{tr('E 홀드 → 사용 가능 시 Q → 오토바이 종료까지 강공격','Hold E → Q when ready → charge until Flamestrider ends','E長押し → 使用可能時にQ → バイク終了まで重撃')}</small>:<label className="party-field-time">{tr('전투 시간 (초)','On-field time (s)','出場時間（秒）')}<input type="number" min={1} max={20} step={1} value={fieldTime} onChange={e=>updateMember(index,{fieldTime:integer(Number(e.target.value),1,20)})}/></label>}
+              {character.id===10000106&&<small>{tr('E 홀드 → 사용 가능 시 Q → 오토바이 종료까지 강공격','Hold E → Q when ready → charge until Flamestrider ends','E長押し → 使用可能時にQ → バイク終了まで重撃')}</small>}
               <div className="party-member-talents">{talentFields.map(({key,label,abbreviation})=><label key={key} title={tr(...label)}>{abbreviation}<input aria-label={name('characters',character.id)+' '+tr(...label)} type="number" min={1} max={10} value={talents[key]} onChange={e=>updateTalent(index,key,Number(e.target.value))}/></label>)}</div>
-              <div className="party-talent-footer"><small>{modified?tr('수동 설정','Manual levels','手動設定'):character.talents?tr('동기화 특성','Synced talents','同期天賦'):tr('기본 특성 8','Default talents 8','初期天賦8')}</small><button type="button" className="talent-reset" disabled={!modified} onClick={()=>updateMember(index,{talents:{...original}})}>{tr('복원','Restore','復元')}</button></div>
+              <div className="party-talent-footer"><small>{modified?tr('수동 설정','Manual levels','手動設定'):character.talents?tr('동기화 특성','Synced talents','同期天賦'):tr('기본 특성 8','Default talents 8','初期天賦8')}</small><button type="button" className="talent-reset" disabled={!modified} onClick={()=>updateMember(index,{...original})}>{tr('복원','Restore','復元')}</button></div>
             </article>
           })}
         </div>
       </fieldset>
-      <p className="party-rotation-note">{tr('설정한 순서대로 캐릭터별 공격 패턴을 수행합니다.','Characters execute their attack patterns in the selected order.','選択順に各キャラクターの攻撃パターンを実行します。')} {!hasMavuika&&<strong>{tr('목표 사이클','Target cycle','目標サイクル')} {rotationDuration}s</strong>}</p>
-      <small>{tr('교대 및 공격 모션에 따라 실제 사이클 시간은 달라집니다.','Actual cycle duration varies with swaps and attack animations.','交代や攻撃モーションにより実際のサイクル時間は変動します。')}</small>
+      <p className="party-rotation-note">{tr('스킬, 공격 콤보와 강화 상태를 확인해 캐릭터별 공격 패턴이 끝나면 다음 파티원으로 자동 교대합니다.','Automatically swap to the next party member after each character’s skill and attack sequence or enhanced state ends.','スキル・攻撃コンボ・強化状態に応じて行動が終わると次のキャラクターに自動交代します。')}</p>
     </section>
     <section className="card"><h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
       <fieldset className="dps-fieldset" disabled={running}>

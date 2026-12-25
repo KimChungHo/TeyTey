@@ -90,6 +90,161 @@ function mavuikaRotation(useNormals:boolean){
   const charge=useNormals?'if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); }':'sleep(12);'
   return `if .mavuika.skill.ready && !.mavuika.nightsoul.state { mavuika skill[hold=1]; } else if .mavuika.burst.ready { mavuika burst; } else if .mavuika.nightsoul.state { ${charge} }`
 }
+
+// A party turn consists of an opening, a character's active damage window or
+// attack sequence, and any remaining setup actions before the next swap.
+const normalAttackWindows:Record<string,string>={
+  noelle:'noelle-burst',
+  skirk:'seven-phase-flash', varka:'sturm-und-drang', alyosha:'alyosha-burst',
+}
+
+function partyActions(key:string,useNormals:boolean){
+  const action=(name:string)=>`${key} ${name};`
+  const ready=(name:string)=>`.${key}.${name}.ready`
+  const cast=(name:string,params='',after='')=>`if ${ready(name)} { ${action(name+params)} ${after} }`
+  const E=cast('skill'),Q=cast('burst')
+  const N=action('attack'),C=action('charge')
+  const attack=useNormals?`if ${ready('attack')} { ${N} } else { sleep(12); }`:'sleep(12);'
+  const normals=(count:number)=>N.repeat(count)
+  const combo=(count:number)=>`${normals(count)} if .stam >= 50 && ${ready('charge')} { ${C} }`
+  const attacks=(sequence:string)=>useNormals?sequence:''
+  const window=(condition:string,body=attack)=>`while ${condition} { ${body} }`
+  const status=(name:string)=>`.${key}.status.${name} > 0`
+  const nightsoul=`.${key}.nightsoul.state`
+  const active=(name:string,body=attack)=>attacks(window(status(name),body))
+  const repeat=(count:number,body:string)=>`for let i = 0; i < ${count}; i = i + 1 { ${body} }`
+
+  switch(key){
+    case 'mavuika':
+      return `${mavuikaRotation(useNormals)} ${window(nightsoul,mavuikaRotation(useNormals))}`
+    case 'kinich':
+      return `${E} ${Q} ${attacks(window(nightsoul,`if .kinich.nightsoul.duration > 60 && .kinich.nightsoul.points >= 20 && ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`
+    case 'chasca':
+      return `${Q} ${E} ${attacks(window(nightsoul,action('aim')))}`
+    case 'mualani':
+      return `${E} ${attacks(window(nightsoul,`if .mualani.momentum >= 3 { ${N} } else { ${action('walk')} }`))} ${Q}`
+    case 'ifa':
+      return `${Q} ${E} ${attacks(window(nightsoul))}`
+    case 'xilonen':
+      return `${cast('skill','',attacks(normals(2)))} ${Q}`
+    case 'iansan':
+      return `${cast('skill','',attacks(N))} ${Q}`
+    case 'kachina':
+      return `if !${nightsoul} { ${E} } ${Q}`
+    case 'wanderer':
+      return `if ${ready('skill')} { ${action('skill')} ${window('.wanderer.skydweller-points > 0')} if ${ready('burst')} { ${action('burst')} } else { ${cast('low_plunge')} } } else { ${Q} }`
+    case 'hutao':
+      return `${E} ${attacks(window(`${status('paramita')} && (!${ready('burst')} || .hutao.status.paramita > 60)`,combo(1)))} ${Q}`
+    case 'clorinde':
+      return `${Q} ${E} ${attacks(window(status('clorinde-night-watch'),`if .clorinde.bolratio >= 1 && ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`
+    case 'cyno':
+      return `${E} ${Q} ${attacks(window(status('cyno-q'),`if ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`
+    case 'raidenshogun':
+      return `${E} ${Q} ${active('raidenburst',combo(3))}`
+    case 'razor':
+      return `${E} ${Q} ${attacks(window(status('razor-q'),`if ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`
+    case 'kaveh':
+      return `${E} ${Q} ${attacks(window(status('kaveh-q'),`if ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`
+    case 'xiao':
+      return `${E} ${E} ${Q} ${active('xiaoburst',action('jump')+action('high_plunge'))}`
+    case 'gaming': {
+      const plunge=cast('skill','',action('low_plunge'))
+      return `${plunge} ${Q} ${window(status('gaming-q'),`if ${ready('skill')} { ${action('skill')} ${action('low_plunge')} } else { ${attack} }`)}`
+    }
+    case 'varesa': {
+      const plunge=cast('skill','',attacks(action('charge')+action('high_plunge')))
+      return `${plunge} ${Q} ${plunge} ${Q}`
+    }
+    case 'neuvillette':
+      return `${E} ${Q} ${attacks(`if .neuvillette.droplets >= 3 { ${window('.neuvillette.droplets >= 3',C)} } else { ${C} }`)}`
+    case 'alhaitham':
+      return `${cast('burst','',attacks(normals(2)))} ${E} ${attacks(window('.alhaitham.mirrors > 0'))}`
+    case 'arlecchino':
+      return `${Q} ${cast('skill','',attacks(C))} ${attacks(`for let i = 0; i < 24 && .arlecchino.bolratio >= 0.3; i = i + 1 { ${N} }`)}`
+    case 'aratakiitto':
+      return `${Q} ${E} ${active('itto-q',`${normals(4)} ${repeat(3,`if ${ready('charge')} && .stam >= 50 { ${C} }`)} ${E}`)}`
+    case 'eula':
+      return `${E} ${cast('burst','',attacks(`${normals(4)} ${cast('skill','[hold=1]')} ${window('.status.eula-q > 0')}`))}`
+    case 'dehya':
+      return `${E} ${Q} ${window(status('dehya-burst'),'sleep(12);')}`
+    case 'freminet':
+      return `${Q} ${E} ${attacks(window(status('freminet-stalking'),`${normals(4)} ${E}`))}`
+    case 'flins':
+      return `${E} ${Q} ${attacks(window(status('manifest-flame'),`if ${ready('burst')} { ${action('burst')} } else { ${attack} }`))}`
+    case 'zibai':
+      return `${E} ${Q} ${attacks(window(status('zibai-skill'),`if .zibai.radiance >= 70 && ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`
+    case 'diluc':
+      return `${Q} ${cast('skill','',attacks(normals(2)))} ${cast('skill','',attacks(normals(2)))} ${E}`
+    case 'tartaglia':
+      return `${Q} ${E} ${attacks(`if ${status('tartagliamelee')} { ${repeat(4,combo(3))} }`)}`
+    case 'keqing':
+      return `${E} ${Q} ${E} ${attacks(repeat(3,combo(1)))}`
+    case 'kamisatoayaka':
+      return `${action('dash')} ${E} ${Q} ${attacks(repeat(2,combo(2)))}`
+    case 'navia':
+      return `${Q} ${cast('skill','',attacks(normals(3)))} ${cast('skill','',attacks(normals(3)))}`
+    case 'tighnari':
+      return `${cast('skill','',attacks(action('aim[hold=2]').repeat(3)))} ${Q}`
+    case 'lyney':
+      return `${attacks(action('aim[hold=2]').repeat(2))} ${Q} ${E}`
+    case 'ganyu':
+      return `${E} ${Q} ${attacks(action('aim').repeat(3))}`
+    case 'kamisatoayato':
+      return `${Q} ${E} ${active('soukaikanka')}`
+    case 'yoimiya':
+      return `${E} ${active('yoimiyaskill')} ${Q}`
+    case 'wriothesley':
+      return `${E} ${active('wriothesley-e',combo(3))} ${Q}`
+    case 'yanfei':
+      return `${E} ${Q} ${attacks(`if ${status('yanfei-q')} { ${window(status('yanfei-q'),combo(3))} } else { ${repeat(2,combo(3))} }`)}`
+    case 'sangonomiyakokomi':
+      return `${E} ${cast('burst','',attacks(window('.status.kokomiburst > 0')))}`
+    case 'klee':
+      return `${E} if ${ready('burst')} { ${action('burst')} ${attacks(window('.status.kleeq > 0',combo(2)))} } else { ${attacks(repeat(2,combo(2)))} }`
+    case 'sethos':
+      return `${E} if ${ready('burst')} { ${action('burst')} ${active('sethos-burst')} } else { ${attacks(action('aim[hold=2]').repeat(2))} }`
+    case 'sandrone':
+      return `${E} ${Q} ${attacks(C)}`
+    case 'shikanoinheizou':
+      return `${attacks(combo(2))} ${Q} ${E}`
+    case 'ningguang':
+      return `${E} ${Q} ${attacks(repeat(2,combo(2)))} ${E}`
+    case 'nilou':
+      return `${E} ${cast('skill')} ${cast('skill')} ${cast('skill')} ${Q}`
+    case 'durin':
+      return `${E} ${E} ${Q}`
+    case 'yaemiko':
+      return `${E} ${E} ${E} ${cast('burst','',E.repeat(3))}`
+    case 'fischl':
+      return `if !(${status('oz-active')}) { if ${ready('skill')} { ${action('skill')} } else { ${Q} } }`
+    case 'kujousara':
+      return `${cast('skill','',attacks(action('aim')))} ${Q}`
+    case 'faruzan':
+      return `${E} ${attacks(action('aim'))} ${Q}`
+    case 'kaedeharakazuha':
+      return `${cast('skill','',action('high_plunge'))} ${Q}`
+    case 'xianyun':
+      return `${cast('skill','',action('high_plunge'))} ${Q}`
+    case 'zhongli':
+      return `${cast('skill','[hold=1]')} ${Q}`
+    case 'diona':
+      return `${cast('skill','[hold=1]')} ${Q}`
+    case 'yunjin':
+      return `${cast('skill','[hold=1]')} ${Q}`
+    case 'anastasya':
+      return `${E} ${Q}`
+    case 'yumemizukimizuki':
+      return `${Q} ${E} ${window(status('dreamdrifter-state'),'sleep(12);')}`
+    case 'yaoyao':
+      return `${E} ${cast('burst','',`sleep(12); ${window(status('yaoyaoburst'),attack)}`)}`
+  }
+
+  const normalWindow=normalAttackWindows[key]
+  if(normalWindow)return `${E} ${Q} ${active(normalWindow)}`
+  // Off-field damage dealers, healers and buffers finish after casting their
+  // available abilities. A normal attack fills a turn with neither available.
+  return `if ${ready('skill')} || ${ready('burst')} { ${E} ${Q} } else { ${useNormals?attack:'sleep(12);'} }`
+}
 // The rotating Flamestrider hitbox misses targets at the center if they are too small.
 function targetConfig(options:Pick<SimulationOptions,'enemyLevel'|'resistance'>,hasMavuika:boolean){
   return `target lvl=${Math.round(options.enemyLevel)} resist=${options.resistance/100}${hasMavuika?' radius=2':''};`
@@ -99,26 +254,19 @@ export function buildCombatConfig(character:Character,options:SimulationOptions,
   return [`options duration=${Math.round(options.duration)} iteration=${iterations};`, targetConfig(options,key==='mavuika'),...lines,`active ${key};`,`while 1 { ${autoActions(key,options.useNormals)} }`].join('\n')
 }
 
-export type PartyMemberOptions={character:Character;talents:TalentLevels;fieldTime?:number}
+export type PartyMemberOptions={character:Character;talents:TalentLevels}
 export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>
 export const MAX_PARTY_SIZE=4
-export const DEFAULT_FIELD_TIME=4
 export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS){
   if(members.length<2||members.length>MAX_PARTY_SIZE)throw new Error('Party simulation requires 2 to 4 characters.')
   const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
   if(new Set(configs.map(c=>c.key)).size!==members.length)throw new Error('Party characters must be unique.')
-  const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,'while 1 {']
-  configs.forEach(({key},index)=>{
-    if(key==='anastasya')lines.push('  while .anastasya.sealed { sleep(12); }')
-    lines.push(`  if !.${key}.onfield { ${key} swap; }`)
-    if(key==='mavuika'){
-      lines.push(`  ${mavuikaRotation(options.useNormals)}`,`  while .mavuika.nightsoul.state { ${mavuikaRotation(options.useNormals)} }`)
-      return
-    }
-    const fieldTime=members[index].fieldTime??DEFAULT_FIELD_TIME
-    if(!Number.isFinite(fieldTime)||fieldTime<1||fieldTime>20)throw new Error('Field time must be between 1 and 20 seconds.')
-    lines.push(`  let end${index} = f() + ${Math.round(fieldTime*60)};`,`  while f() < end${index} { ${autoActions(key,options.useNormals)} }`)
+  const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,'while 1 {','  let cycleStart = f();']
+  configs.forEach(({key})=>{
+    const turn=`if !.${key}.onfield { ${key} swap; } ${partyActions(key,options.useNormals)}`
+    lines.push(key==='anastasya'?`  if !.anastasya.sealed { ${turn} }`:`  ${turn}`)
   })
+  lines.push('  if f() == cycleStart { sleep(12); }')
   return [...lines,'}'].join('\n')
 }
 
