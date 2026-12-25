@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, createContext, useContext } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, Flame, Gem, Search, Shield, Sparkles, Swords, WandSparkles, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeft, ChevronDown, Flame, Gem, Search, Shield, SlidersHorizontal, Sparkles, Swords, WandSparkles, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import { toPng } from 'html-to-image'
 import { format, receiveFromExtension, saveSnapshot, saveCatalogs, loadStoredData, useViewer, type Artifact, type Character } from './data'
@@ -15,6 +15,18 @@ function useLabels(){
   const catalogs=useViewer(state=>state.catalogs)
   const tr=(...names:LocalizedText)=>names[localeIndex[language]]
   return {language,catalogs,tr,name:(group:CatalogGroup,id:number|undefined)=>label(catalogs,language,group,id),slots:slotNames.map(names=>tr(...names)),elementName:(key:string)=>elementNames[key]?tr(...elementNames[key]):key}
+}
+const weaponTypes: Record<number,LocalizedText> = {
+  1:['한손검','Sword','片手剣'],
+  11:['양손검','Claymore','両手剣'],
+  12:['활','Bow','弓'],
+  13:['장병기','Polearm','長柄武器'],
+  10:['법구','Catalyst','法器'],
+}
+const weaponTypeByIdPrefix: Record<number,number> = {11:1,12:11,13:13,14:10,15:12}
+function characterWeaponType(character:Character) {
+  const weapon=character.weapon
+  return weapon ? weapon.type ?? weaponTypeByIdPrefix[Math.floor(weapon.id/1000)] : undefined
 }
 const stars = (n:number) => '★'.repeat(Math.max(0, Math.min(5,n)))
 const color = (element:string) => elements[element]?.[1] ?? '#c5b6eb'
@@ -63,7 +75,32 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const {data,selected,select}=useViewer()
   const {tr,name,catalogs,language,elementName}=useLabels()
   const [query,setQuery]=useState('')
-  const [element,setElement]=useState('')
+  const [elementFilter,setElementFilter]=useState<string[]>([])
+  const [weaponFilter,setWeaponFilter]=useState<number[]>([])
+  const [draftElements,setDraftElements]=useState<string[]>([])
+  const [draftWeapons,setDraftWeapons]=useState<number[]>([])
+  const [detailOpen,setDetailOpen]=useState(false)
+  const collectionScroll=useRef(0)
+  const filterDialog=useRef<HTMLDialogElement>(null)
+  function openFilters(){
+    setDraftElements([...elementFilter])
+    setDraftWeapons([...weaponFilter])
+    filterDialog.current?.showModal()
+  }
+  function resetFilters(){
+    setElementFilter([])
+    setWeaponFilter([])
+  }
+  function openCharacter(id:number){
+    collectionScroll.current=window.scrollY
+    select(id)
+    setDetailOpen(true)
+    window.scrollTo(0,0)
+  }
+  function backToCollection(){
+    setDetailOpen(false)
+    requestAnimationFrame(()=>window.scrollTo(0,collectionScroll.current))
+  }
   const [sort,setSort]=useState('level')
   const [status,setStatus]=useState<LocalizedText>(['저장된 데이터를 확인하는 중…','Checking saved data…','保存されたデータを確認中…'])
   const [ready,setReady]=useState(false)
@@ -84,13 +121,18 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     try {
       const value=JSON.parse(await file.text())
       if(value?.type==='genshin-catalogs'){await saveCatalogs(value.catalogs);setStatus(['언어 사전 가져오기 완료','Language catalogs imported','言語辞書のインポート完了']);return}
-      await saveSnapshot(value);setStatus(['JSON 가져오기 완료','JSON imported','JSONのインポート完了']);setQuery('');setElement('')
+      await saveSnapshot(value);setStatus(['JSON 가져오기 완료','JSON imported','JSONのインポート完了']);setQuery('');resetFilters();setDetailOpen(false)
     }
     catch(e){setStatus(['가져오기 실패 · '+(e instanceof Error?e.message:'파일을 확인하세요.'),'Import failed · '+(e instanceof Error?e.message:'Check the file.'),'インポートに失敗しました · '+(e instanceof Error?e.message:'ファイルを確認してください。')])}
     finally{if(input.current) input.current.value=''}
   }
-  const chars=(data?.characters ?? []).filter(c=>(!element||c.element===element)&&name('characters',c.id).toLowerCase().includes(query.toLowerCase())).sort((a,b)=>sort==='name'?name('characters',a.id).localeCompare(name('characters',b.id),language):sort==='value'?totalArtifactValue(b,catalogs)-totalArtifactValue(a,catalogs):b.level-a.level || b.rarity-a.rarity)
-  const current=chars.find(c=>c.id===selected) ?? chars[0]
+  const chars=(data?.characters ?? []).filter(c=>
+    (!elementFilter.length||elementFilter.includes(c.element)) &&
+    (!weaponFilter.length||weaponFilter.includes(characterWeaponType(c) ?? -1)) &&
+    name('characters',c.id).toLowerCase().includes(query.trim().toLowerCase())
+  ).sort((a,b)=>sort==='name'?name('characters',a.id).localeCompare(name('characters',b.id),language):sort==='value'?totalArtifactValue(b,catalogs)-totalArtifactValue(a,catalogs):sort==='levelAsc'?a.level-b.level||b.rarity-a.rarity:b.level-a.level||b.rarity-a.rarity)
+  const current=detailOpen?data?.characters.find(c=>c.id===selected):undefined
+  const filterCount=elementFilter.length+weaponFilter.length
   function downloadFile(value:unknown,filename:string) {
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}))
     const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
@@ -104,14 +146,50 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   }
   return <div className="app">
     <header><div className="brand"><div className="brand-icon"><WandSparkles size={23}/></div><div><strong>{tr('원신 장비 뷰어','Genshin Gear Viewer','原神装備ビューア')}</strong><small>{tr('GENSHIN · BUILD ARCHIVE','GENSHIN · BUILD ARCHIVE','原神 · ビルドアーカイブ')}</small></div></div><div className="header-actions"><select aria-label={tr('언어','Language','言語')} value={language} onChange={e=>{setLanguage(e.target.value as Language);setQuery('')}}><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select><span className="sync"><i/>{data ? tr('로컬 저장됨','Saved locally','ローカル保存済み'):tr('대기 중','Waiting','待機中')}</span><input ref={input} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/><button onClick={()=>input.current?.click()} className="primary"><ArrowUpFromLine size={16}/> {tr('가져오기','Import','インポート')}</button><button onClick={download} disabled={!data} title={tr('JSON 백업','JSON backup','JSONバックアップ')}><ArrowDownToLine size={16}/><span>{tr('백업','Backup','バックアップ')}</span></button><button onClick={downloadCatalogs} disabled={!Object.keys(catalogs).length} title={tr('언어 사전 백업','Back up language catalogs','言語辞書のバックアップ')}><ArrowDownToLine size={16}/><span>{tr('사전','Catalogs','辞書')}</span></button></div></header>
-    <div className="workspace"><aside><div className="aside-head"><h2>{tr('캐릭터','Characters','キャラクター')} <span>{data?.characters.length ?? 0}</span></h2><small>{tr('내 보유 캐릭터','My characters','所持キャラクター')}</small></div><div className="search"><Search size={17}/><input placeholder={tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button onClick={()=>setQuery('')} title={tr('검색 초기화','Clear search','検索をクリア')}><X size={14}/></button>}</div>
-      <div className="filters"><button className={!element?'chosen':''} onClick={()=>setElement('')}>{tr('전체','All','すべて')}</button>{Object.entries(elements).map(([key,[label,tint]])=><button key={key} title={elementName(key)} className={element===key?'chosen':''} style={{'--tint':tint} as React.CSSProperties} onClick={()=>setElement(key)}>{elementName(key)}</button>)}</div>
-      <div className="list-label"><small>{chars.length}{tr('명',' characters','人')}</small><select value={sort} onChange={e=>setSort(e.target.value)} aria-label={tr('캐릭터 정렬','Sort characters','キャラクターの並べ替え')}><option value="level">{tr('레벨순','Level','レベル順')}</option><option value="name">{tr('이름순','Name','名前順')}</option><option value="value">{tr('성유물 밸류순','Artifact value','聖遺物スコア順')}</option></select></div>
-      <div className="roster">{chars.map(c=><button key={c.id} className={'roster-item '+(current?.id===c.id?'selected':'')} onClick={()=>select(c.id)} style={{'--element':color(c.element)} as React.CSSProperties}><div className="avatar" data-rarity={c.rarity}><img src={c.icon} alt="" loading="lazy"/><span>Lv.{c.level}</span></div><div className="roster-text"><b>{name('characters',c.id)}</b><small><span className="dot"/> {tr('C','C','凸')}{c.actived_constellation_num}</small></div></button>)}{ready&&!chars.length&&<p className="muted">{tr('캐릭터가 없습니다.','No characters.','キャラクターがいません。')}</p>}</div>
-    </aside><main><div className="topline"><div><span className="eyebrow">{tr('CHARACTER BUILDS','CHARACTER BUILDS','キャラクタービルド')}</span><h2>{tr('내 캐릭터 빌드','My character builds','マイキャラクタービルド')}</h2><p>{data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>{current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card','カードを保存')}</button>}</div><div role="status" className="notice">{tr(...status)}</div>
+    <div className="workspace collection-workspace"><main className={current?'detail-main':'collection-main'}>
+    <div className="topline collection-heading"><div>
+      {current&&<button className="back-button" onClick={backToCollection}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>}
+      <h2>{current?name('characters',current.id):tr('모든 캐릭터','All characters','全キャラクター')} {!current&&data&&<span className="collection-count">{data.characters.length}</span>}</h2>
+      <p>{data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
+      {current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card','カードを保存')}</button>}
+    </div><div role="status" className="notice">{tr(...status)}</div>
     {data && data.characters.some(c=>!hasLocalizedLabel(catalogs,language,'characters',c.id) || (c.weapon&&!hasLocalizedLabel(catalogs,language,'weapons',c.weapon.id)) || c.artifacts?.some(a=>!hasLocalizedLabel(catalogs,language,'artifacts',a.id)||!hasLocalizedLabel(catalogs,language,'sets',a.set.id))) && <div className="notice warning">{tr('일부 항목의 번역이 없습니다. 확장 프로그램에서 다시 동기화하거나 언어 사전 JSON을 가져오세요.','Some items are missing translations. Sync again from the extension or import a language catalog JSON file.','一部の項目に翻訳がありません。拡張機能から再同期するか、言語辞書JSONをインポートしてください。')}</div>}
     {data && (data.report.missing.length>0||data.report.issues.length>0) && <div className="notice warning">{tr('일부 데이터 확인 필요','Some data needs review','一部のデータを確認してください')} · {tr('누락','Missing','未取得')} {data.report.missing.length} · {tr('오류','Issues','要確認')} {data.report.issues.length}</div>}
-    {current?<div ref={card} className="capture"><Build key={current.id} character={current}/></div>:<div className="blank"><div className="blank-icon"><Flame size={38}/></div><h2>{data?tr('검색 결과가 없습니다','No search results','検索結果がありません'):tr('캐릭터 정보를 가져오세요','Import character data','キャラクターデータをインポート')}</h2><p>{data?tr('검색어나 원소 필터를 변경하세요.','Change the search or element filter.','検索条件または元素フィルターを変更してください。'):tr('호요랩 원신 전적에서 확장 프로그램을 실행하거나 저장한 JSON을 선택하세요.','Run the extension on the HoYoLAB Battle Chronicle or select a saved JSON file.','HoYoLABの原神戦績で拡張機能を実行するか、保存済みのJSONを選択してください。')}</p>{!data&&<button className="primary" onClick={()=>input.current?.click()}><ArrowUpFromLine size={18}/> JSON {tr('가져오기','Import','インポート')}</button>}</div>}
+    {current?<div ref={card} className="capture"><Build key={current.id} character={current}/></div>:data?<section className="collection-panel">
+      <div className="collection-toolbar">
+        <div className="search collection-search"><Search size={18}/><input aria-label={tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')} placeholder={tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')} value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button onClick={()=>setQuery('')} title={tr('검색 초기화','Clear search','検索をクリア')}><X size={15}/></button>}</div>
+        <div className="collection-controls">
+          <select value={sort} onChange={e=>setSort(e.target.value)} aria-label={tr('캐릭터 정렬','Sort characters','キャラクターの並べ替え')}>
+            <option value="level">{tr('레벨 내림차순','Level descending','レベル降順')}</option>
+            <option value="levelAsc">{tr('레벨 오름차순','Level ascending','レベル昇順')}</option>
+            <option value="name">{tr('이름순','Name','名前順')}</option>
+            <option value="value">{tr('성유물 밸류순','Artifact value','聖遺物スコア順')}</option>
+          </select>
+          <button onClick={openFilters} className={filterCount?'filter-active':''}><SlidersHorizontal size={17}/>{tr('필터','Filters','フィルター')}{filterCount>0&&<span className="filter-count">{filterCount}</span>}</button>
+        </div>
+      </div>
+      <div className="collection-summary"><span>{chars.length} / {data.characters.length} {tr('명','characters','人')}</span>
+        {filterCount>0&&<div className="active-filters">{elementFilter.map(key=><span key={key} style={{color:color(key)}}>{elementName(key)}</span>)}{weaponFilter.map(key=><span key={key}>{tr(...weaponTypes[key])}</span>)}<button onClick={resetFilters}>{tr('필터 초기화','Clear filters','フィルターをクリア')}</button></div>}
+      </div>
+      {chars.length>0?<div className="character-grid">{chars.map(c=><button key={c.id} className="character-card" onClick={()=>openCharacter(c.id)} style={{'--element':color(c.element)} as React.CSSProperties} aria-label={name('characters',c.id)+' · Lv.'+c.level}>
+        <div className="character-portrait" data-rarity={c.rarity}>
+          {c.icon?<img src={c.icon} alt="" loading="lazy"/>:<div className="missing-portrait"><Sparkles size={38}/></div>}
+          <span className="character-element"><span className="dot"/>{elementName(c.element)}</span>
+          <span className="character-constellation">{tr('C','C','凸')}{c.actived_constellation_num}</span>
+          <span className="character-stars">{stars(c.rarity)}</span>
+        </div>
+        <div className="character-level">Lv. {c.level}</div>
+        <strong className="character-name">{name('characters',c.id)}</strong>
+      </button>)}</div>:<div className="blank"><Search size={32}/><h2>{tr('검색 결과가 없습니다','No search results','検索結果がありません')}</h2><p>{tr('검색어나 필터를 변경하세요.','Change the search or filters.','検索条件またはフィルターを変更してください。')}</p><button onClick={()=>{setQuery('');resetFilters()}}>{tr('전체 보기','Show all','すべて表示')}</button></div>}
+    </section>:<div className="blank"><div className="blank-icon"><Flame size={38}/></div><h2>{ready?tr('캐릭터 정보를 가져오세요','Import character data','キャラクターデータをインポート'):tr('데이터를 불러오는 중','Loading data','データを読み込み中')}</h2><p>{tr('호요랩 원신 전적에서 확장 프로그램을 실행하거나 저장한 JSON을 선택하세요.','Run the extension on the HoYoLAB Battle Chronicle or select a saved JSON file.','HoYoLABの原神戦績で拡張機能を実行するか、保存済みのJSONを選択してください。')}</p><button className="primary" onClick={()=>input.current?.click()}><ArrowUpFromLine size={18}/> JSON {tr('가져오기','Import','インポート')}</button></div>}
+    <dialog ref={filterDialog} className="filter-dialog" aria-labelledby="filter-title" onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
+      <div className="filter-dialog-body">
+        <div className="filter-dialog-heading"><h2 id="filter-title">{tr('필터','Filters','フィルター')}</h2><button onClick={()=>filterDialog.current?.close()} aria-label={tr('닫기','Close','閉じる')}><X size={20}/></button></div>
+        <fieldset><legend>{tr('원소','Element','元素')}</legend><div className="filter-options">{Object.keys(elements).map(key=><label key={key} style={{'--option-color':color(key)} as React.CSSProperties}><input type="checkbox" checked={draftElements.includes(key)} onChange={e=>setDraftElements(list=>e.target.checked?[...list,key]:list.filter(item=>item!==key))}/><span className="option-dot"/>{elementName(key)}</label>)}</div></fieldset>
+        <fieldset><legend>{tr('무기','Weapon','武器')}</legend><div className="filter-options">{[1,11,12,13,10].map(key=><label key={key}><input type="checkbox" checked={draftWeapons.includes(key)} onChange={e=>setDraftWeapons(list=>e.target.checked?[...list,key]:list.filter(item=>item!==key))}/>{tr(...weaponTypes[key])}</label>)}</div></fieldset>
+        <div className="filter-dialog-actions"><button onClick={()=>{setDraftElements([]);setDraftWeapons([])}}>{tr('초기화','Reset','リセット')}</button><button className="primary" onClick={()=>{setElementFilter(draftElements);setWeaponFilter(draftWeapons);filterDialog.current?.close()}}>{tr('확인','Apply','確認')}</button></div>
+      </div>
+    </dialog>
     </main></div><footer className="app-footer">{tr('GENSHIN ARTIFACT VIEWER','GENSHIN ARTIFACT VIEWER','原神聖遺物ビューア')} <span>{tr('브라우저 로컬 저장 · HoYoLAB 데이터','Browser local storage · HoYoLAB data','ブラウザ内保存 · HoYoLABデータ')}</span></footer></div>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
