@@ -88,7 +88,7 @@ function autoActions(key:string,useNormals:boolean){
 }
 function mavuikaRotation(useNormals:boolean){
   const charge=useNormals?'if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); }':'sleep(12);'
-  return `if .mavuika.skill.ready && !.mavuika.nightsoul.state { mavuika skill[hold=1]; } else if .mavuika.fightingspirit >= 200 && .mavuika.burst.ready { mavuika burst; } else if .mavuika.nightsoul.state { ${charge} }`
+  return `if .mavuika.skill.ready && !.mavuika.nightsoul.state { mavuika skill[hold=1]; } else if .mavuika.burst.ready { mavuika burst; } else if .mavuika.nightsoul.state { ${charge} }`
 }
 // The rotating Flamestrider hitbox misses targets at the center if they are too small.
 function targetConfig(options:Pick<SimulationOptions,'enemyLevel'|'resistance'>,hasMavuika:boolean){
