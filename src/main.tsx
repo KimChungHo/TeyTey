@@ -7,7 +7,7 @@ import { format, receiveFromExtension, saveSnapshot, saveCatalogs, loadStoredDat
 import { artifactValue, describeWeights, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
 import {label,hasLocalizedLabel,elementNames,slotNames,initialLanguage,localeIndex,type LocalizedText,type Language,type CatalogGroup} from './localization'
 import { DpsSimulator } from './DpsSimulator'
-import { canSimulate } from './dps'
+import { canSimulate, simulationMode } from './dps'
 import './style.css'
 
 const elements: Record<string, [string,string]> = { Pyro:['불','#f5a171'], Hydro:['물','#63c4e9'], Electro:['번개','#c69aea'], Cryo:['얼음','#a0dae4'], Anemo:['바람','#83d8bc'], Geo:['바위','#eac67f'], Dendro:['풀','#b6d77a'] }
@@ -257,7 +257,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
                 <span className="party-element"><span className="dot"/>{elementName(c.element)}</span>
                 {selected&&<span className="party-selection-order">{position+1}</span>}
               </div>
-              <strong>{name('characters',c.id)}</strong><small>Lv. {c.level} · {canSimulate(c)?tr('지원','Supported','対応'):tr('준비 중','Pending','準備中')}</small>
+              <strong>{name('characters',c.id)}</strong><small>Lv. {c.level} · {simulationMode(c)==='gcsim'?tr('정밀 계산','Simulation','シミュレーション'):simulationMode(c)==='fallback'?tr('기본 계산','Basic calculation','基本計算'):tr('데이터 누락','Unavailable','未対応')}</small>
             </button>
           })}
           {!partyCandidates.length&&<p className="party-empty">{ownedCharacters.length?tr('검색 결과가 없습니다.','No search results.','検索結果がありません。'):tr('캐릭터 데이터를 먼저 가져오세요.','Please import character data first.','キャラクターデータを先にインポートしてください。')}</p>}
