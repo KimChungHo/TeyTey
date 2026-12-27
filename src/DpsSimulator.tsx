@@ -11,7 +11,7 @@ type Props={character:Character;tr:(...names:LocalizedText)=>string;name:(group:
 export function DpsSimulator({character:c,tr,name,onEdit,onBack}:Props){
   const mode=simulationMode(c)
   const defaultTalents=initialTalentLevels(c)
-  const [options,setOptions]=useState<SimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,...defaultTalents,fullEnergy:true,useNormals:true,particlesPerSkill:supplementalParticles(c)}))
+  const [options,setOptions]=useState<SimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,...defaultTalents,fullEnergy:false,useNormals:true,particlesPerSkill:supplementalParticles(c)}))
   const [result,setResult]=useState<EngineResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
