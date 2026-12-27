@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import type {Character, Property} from './data'
 import catalog from './gcsimCatalog.json' with { type: 'json' }
 import type {SimulationOptions} from './dps'

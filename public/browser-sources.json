@@ -1,0 +1,14 @@
+{
+  "dexie@4.4.7": "https://github.com/dexie/Dexie.js/tree/da6b2b820f5514dd0ac73d773f7e99d4aeafc0a9",
+  "framer-motion@15.0.3": "https://github.com/motiondivision/motion/tree/98447b3b9c455f06ab9d3fbe3694f6ba55b2adeb",
+  "html-to-image@2.3.3": "https://github.com/bubkoo/html-to-image/tree/3fa1d6dcaebdb373098d16efffabfbf10a116406",
+  "lucide-react@1.96.0": "https://github.com/lucide-icons/lucide/tree/92e9f3192b35c5ef10375626234e68bf29afde52",
+  "motion@15.0.3": "https://github.com/motiondivision/motion/tree/98447b3b9c455f06ab9d3fbe3694f6ba55b2adeb",
+  "motion-dom@15.0.3": "https://github.com/motiondivision/motion/tree/98447b3b9c455f06ab9d3fbe3694f6ba55b2adeb",
+  "motion-utils@15.0.0": "https://github.com/motiondivision/motion/tree/0b8435c46c2df9ce778405c86a4d04466a5f98e0",
+  "react@19.3.1": "https://github.com/facebook/react/tree/61aa00df822d0eb76d0362eb8b6fdd3527693efe",
+  "react-dom@19.3.1": "https://github.com/facebook/react/tree/61aa00df822d0eb76d0362eb8b6fdd3527693efe",
+  "scheduler@0.28.0": "https://github.com/facebook/react/tree/61aa00df822d0eb76d0362eb8b6fdd3527693efe",
+  "zod@4.6.7": "https://github.com/colinhacks/zod/tree/b500a2ee95134f81d74da7911d7378dd2853d042",
+  "zustand@5.1.1": "https://github.com/pmndrs/zustand/tree/599b8d288c51ce2b395bbeb27f2f6f53bef2fbc9"
+}

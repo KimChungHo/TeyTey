@@ -1,4 +1,6 @@
-/* TeyTey's message adapter for the gcsim WASM executable. */
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+ * TeyTey's message adapter for the gcsim WASM executable.
+ */
 importScripts('wasm_exec.js');
 
 function assertSuccess(value) {

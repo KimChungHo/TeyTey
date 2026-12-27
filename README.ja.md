@@ -72,3 +72,11 @@ HoYoLABで最新のキャラクター情報を確認し、拡張機能でデー�
 - [genshin-dbゲームデータ](https://github.com/theBowja/genshin-db)
 
 TeyTeyは非公式のファンプロジェクトであり、HoYoverseとは提携していません。
+
+## ライセンスとソースコード
+
+TeyTey は [AGPL-3.0-or-later](LICENSE) で提供されています。ライセンスの条件に従って利用、改変、再配布でき、無保証で提供されます。
+
+- [公開版の完全な対応ソースをダウンロード](https://teytey.app/source/teytey-source.tar.gz)
+- [ソースからビルドする方法](SOURCE_BUILD.md)
+- [著作権とサードパーティーのライセンス](NOTICE.md)

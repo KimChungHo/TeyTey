@@ -72,3 +72,11 @@ TeyTey Sync로 데이터를 동기화하거나 기존 JSON 파일을 가져와 �
 - [genshin-db 게임 데이터](https://github.com/theBowja/genshin-db)
 
 TeyTey는 비공식 팬 프로젝트이며 HoYoverse와 제휴되어 있지 않습니다.
+
+## 라이선스 및 소스 코드
+
+TeyTey 전체는 [AGPL-3.0-or-later](LICENSE)로 배포됩니다. 라이선스 조건에 따라 이용, 수정 및 재배포할 수 있으며 보증은 제공되지 않습니다.
+
+- [배포 버전의 전체 대응 소스 다운로드](https://teytey.app/source/teytey-source.tar.gz)
+- [소스에서 빌드하는 방법](SOURCE_BUILD.md)
+- [저작권 및 외부 소프트웨어 라이선스](NOTICE.md)

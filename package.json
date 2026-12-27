@@ -4,11 +4,13 @@
   "description": "원신 캐릭터 및 장비 정보를 표시하는 웹 뷰어",
   "private": true,
   "type": "module",
-  "license": "ISC",
+  "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "package:release": "node scripts/package-release.mjs",
+    "build:engine": "node scripts/package-release.mjs --rebuild-engine"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
