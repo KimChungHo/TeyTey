@@ -1,0 +1,74 @@
+[한국어](README.md) | **English** | [日本語](README.ja.md)
+
+# TeyTey
+
+TeyTey is a web tool for viewing your Genshin Impact characters and equipment imported from HoYoLAB, reviewing your builds, and analyzing party DPS (damage per second).
+
+**[Open TeyTey](https://teytey.app/)**
+
+## Getting started
+
+### Import your data from HoYoLAB
+
+**TeyTey Sync is coming soon to the Chrome Web Store.**
+
+1. Install the TeyTey Sync browser extension.
+2. Sign in to HoYoLAB and open the character list in your Genshin Impact Battle Chronicle.
+3. Select **Fetch & sync characters** in the extension.
+4. Once TeyTey opens, you can view your synced characters and equipment.
+
+If you already have a JSON export from TeyTey Sync or a TeyTey backup, select **Import** at the top of the website and choose your file.
+
+## Features
+
+- **Character collection** — Search your characters by name, filter by element or weapon type, and sort by level, name, or artifact value.
+- **Character details** — View levels, constellations, talents, detailed stats, equipped weapons and refinement ranks, and artifact sets and stats.
+- **Artifact evaluation** — See individual artifact scores and total artifact value based on character-specific effective substat weights.
+- **DPS analysis** — Simulate combat with an individual character or a party of up to four using your imported equipment.
+- **Build cards** — Select **Save card** on a character's details page to download a PNG of the build.
+- **Backup and restore** — Save your character data as a JSON file and import it again later.
+- **Multilingual support** — Switch between Korean, English, and Japanese at the top of the website.
+
+## How to run a DPS simulation
+
+1. Select **DPS Analysis** above the character list.
+2. Choose one to four characters. Drag party members to change their rotation order.
+3. Select **Confirm**, then set the combat conditions, including duration, enemy level and resistance, and talent levels.
+4. Select **Run DPS simulation** or **Run party DPS simulation** to view the results.
+
+Results include average DPS, total damage, and cumulative damage over time. Party simulations also show each character's damage share, elemental reactions, and swap history.
+
+Party simulations require characters supported by gcsim. Some characters are available for solo simulations only. Results are based on automatic rotations against a single enemy and may differ from actual gameplay. Some character and equipment effects are partially supported or approximated.
+
+## Data storage and privacy
+
+- Your latest imported character data and language catalogs are saved in your current browser.
+- Your data will be available when you return. After changing equipment, sync again with TeyTey Sync to update it.
+- Select **Backup** to download a JSON file you can import on another device or browser.
+- Clearing the website's stored data removes your saved data from that browser.
+- The default TeyTey viewer processes game data in your browser without storing it on a developer server.
+
+See the [Privacy Policy](https://teytey.app/privacy.html) for details.
+
+## Frequently asked questions
+
+**Why is my character list empty?**
+
+Sync your characters with TeyTey Sync or import an existing JSON file.
+
+**Why are some character or equipment names missing translations?**
+
+Sync again with the extension or import a language catalog JSON file.
+
+**Why haven't my equipment changes appeared?**
+
+Check your latest character information on HoYoLAB and fetch the data again using the extension.
+
+## Feedback and credits
+
+- [Report a TeyTey issue or suggest a feature](https://github.com/KimChungHo/TeyTey/issues)
+- TeyTey Sync browser extension (coming soon to the Chrome Web Store)
+- [gcsim combat simulation engine](https://github.com/genshinsim/gcsim) and [engine license and modifications](public/gcsim/NOTICE.md)
+- [genshin-db game data](https://github.com/theBowja/genshin-db)
+
+TeyTey is an unofficial fan project and is not affiliated with HoYoverse.
