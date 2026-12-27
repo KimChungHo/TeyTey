@@ -648,12 +648,17 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
         ["E → Q → Q 상태 동안 평타와 E 반복","E → Q → repeat normal attacks and E during burst","E → Q → 爆発中に通常攻撃とEを繰り返す"],
         skillThenBurst,
       )
-    case 'raidenshogun':
+    case 'raidenshogun': {
+      // Raiden's E lasts 25 seconds (1500 frames). The engine requires a normal attack before each charge.
+      const chargedAttack=`if ${status('raidenburst')} && .stam >= 25 && ${ready('attack')} { ${N} ${cast('charge')} } else { ${attack} }`
+      const waitForBurst=window(`f() < raidenSkillStart + 1500 && !${ready('burst')}`)
+      const waitForSkill=window(`!${ready('skill')}`,useNormals?chargedAttack:attack)
       return rotation(
-        `${E} ${Q} ${active('raidenburst',combo(3))}`,
-        ["E → Q → Q 상태 동안 평타 3회 + 강공격 반복","E → Q → repeat 3 normals + charged attack during burst","E → Q → 爆発中に通常3回＋重撃を繰り返す"],
-        skillThenBurst,
+        `${window(`!${ready('skill')}`,'sleep(12);')} ${action('skill')} let raidenSkillStart = f(); ${waitForBurst} if ${ready('burst')} { ${action('burst')} ${attacks(chargedAttack)} ${waitForSkill} } ${E}`,
+        ["E → 지속 시간 동안 평타, Q 사용 가능 시 Q → 강공격 → E 쿨타임 종료 시 E 재사용 → 교대","E → normals during its duration, Q when ready → charged attacks → recast E when ready → swap","E → 持続中に通常攻撃、Q使用可能時にQ → 重撃 → Eのクールタイム終了時に再使用 → 交代"],
+        ["E → 지속 시간 동안 대기, Q 사용 가능 시 Q → E 재사용 가능 시 E → 교대","E → wait during its duration, Q when ready → recast E when ready → swap","E → 持続中に待機、Q使用可能時にQ → E再使用可能時にE → 交代"],
       )
+    }
     case 'razor':
       return rotation(
         `${E} ${Q} ${attacks(window(status('razor-q'),`if ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`,
