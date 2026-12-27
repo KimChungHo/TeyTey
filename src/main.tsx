@@ -103,6 +103,9 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const [party,setParty]=useState<(number|null)[]>([])
   const [draftParty,setDraftParty]=useState<(number|null)[]>([])
   const [partyQuery,setPartyQuery]=useState('')
+  const [partyDrag,setPartyDrag]=useState<{from:number,to:number|null}|null>(null)
+  const partyPointer=useRef<{id:number,from:number,x:number,y:number,moved:boolean}|null>(null)
+  const suppressPartyClick=useRef(false)
   const collectionScroll=useRef(0)
   const filterDialog=useRef<HTMLDialogElement>(null)
   const partyDialog=useRef<HTMLDialogElement>(null)
@@ -116,6 +119,9 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   }
   function openPartySelection(){
     setDraftParty(Array.from({length:MAX_PARTY_SIZE},(_,index)=>ownedCharacters.some(c=>c.id===party[index])?party[index]:null))
+    partyPointer.current=null
+    suppressPartyClick.current=false
+    setPartyDrag(null)
     setPartyQuery('')
     partyDialog.current?.showModal()
   }
@@ -128,6 +134,41 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
       const emptySlot=valid.indexOf(null)
       return candidate&&emptySlot!==-1&&canJoinParty(candidate,members)?valid.map((member,index)=>index===emptySlot?id:member):valid
     })
+  }
+  function getPartyDropSlot(x:number,y:number){
+    const slot=document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-party-slot]')
+    return slot&&partyDialog.current?.contains(slot)?Number(slot.dataset.partySlot):null
+  }
+  function startPartyDrag(event:React.PointerEvent<HTMLButtonElement>,index:number){
+    if(!event.isPrimary||event.button!==0)return
+    suppressPartyClick.current=false
+    partyPointer.current={id:event.pointerId,from:index,x:event.clientX,y:event.clientY,moved:false}
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  function movePartyDrag(event:React.PointerEvent<HTMLButtonElement>){
+    const pointer=partyPointer.current
+    if(!pointer||pointer.id!==event.pointerId)return
+    if(!pointer.moved&&Math.hypot(event.clientX-pointer.x,event.clientY-pointer.y)<6)return
+    pointer.moved=true
+    suppressPartyClick.current=true
+    setPartyDrag({from:pointer.from,to:getPartyDropSlot(event.clientX,event.clientY)})
+  }
+  function finishPartyDrag(event:React.PointerEvent<HTMLButtonElement>){
+    const pointer=partyPointer.current
+    if(!pointer||pointer.id!==event.pointerId)return
+    if(pointer.moved){
+      const target=getPartyDropSlot(event.clientX,event.clientY)
+      if(target!==null&&target!==pointer.from){
+        setDraftParty(previous=>previous.map((member,index)=>index===pointer.from?previous[target]:index===target?previous[pointer.from]:member))
+      }
+    }
+    partyPointer.current=null
+    setPartyDrag(null)
+  }
+  function cancelPartyDrag(event:React.PointerEvent<HTMLButtonElement>){
+    if(partyPointer.current?.id!==event.pointerId)return
+    partyPointer.current=null
+    setPartyDrag(null)
   }
   function confirmParty(){
     if(!partyMembers.length||partyMembers.length>MAX_PARTY_SIZE||partyMembers.length>1&&!partyMembers.every(canRunEngine))return
@@ -260,14 +301,15 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
           <div className="party-slots">
             {Array.from({length:MAX_PARTY_SIZE},(_,index)=>{
               const member=partySlots[index]
-              return member?<button key={index} className="party-slot filled" onClick={()=>togglePartyMember(member.id)} aria-label={`${index+1}. ${name('characters',member.id)} · ${tr('선택 해제','Remove','選択解除')}`}>
+              const dragClass=partyDrag?.from===index?' dragging':partyDrag?.to===index?' drop-target':''
+              return member?<button key={index} data-party-slot={index} className={'party-slot filled'+dragClass} onPointerDown={event=>startPartyDrag(event,index)} onPointerMove={movePartyDrag} onPointerUp={finishPartyDrag} onPointerCancel={cancelPartyDrag} onLostPointerCapture={cancelPartyDrag} onDragStart={event=>event.preventDefault()} onClick={event=>{if(event.detail&&suppressPartyClick.current){suppressPartyClick.current=false;return}togglePartyMember(member.id)}} aria-label={`${index+1}. ${name('characters',member.id)} · ${tr('선택 해제','Remove','選択解除')}`}>
                 <span className="party-slot-order">{index+1}</span>
-                <div className="party-slot-avatar" data-rarity={member.rarity}>{member.icon?<img src={member.icon} alt=""/>:<Sparkles size={24}/>}</div>
+                <div className="party-slot-avatar" data-rarity={member.rarity}>{member.icon?<img src={member.icon} alt="" draggable={false}/>:<Sparkles size={24}/>}</div>
                 <span>{name('characters',member.id)}</span><X size={14} className="party-slot-remove"/>
-              </button>:<div key={index} className="party-slot" aria-label={`${index+1}. ${tr('빈 자리','Empty slot','空き枠')}`}><span className="party-slot-order">{index+1}</span><Plus size={22}/><small>{tr('빈 자리','Empty slot','空き枠')}</small></div>
+              </button>:<div key={index} data-party-slot={index} className={'party-slot'+dragClass} aria-label={`${index+1}. ${tr('빈 자리','Empty slot','空き枠')}`}><span className="party-slot-order">{index+1}</span><Plus size={22}/><small>{tr('빈 자리','Empty slot','空き枠')}</small></div>
             })}
           </div>
-          <p className="party-order-note"><Repeat2 size={15}/>{tr('빈 자리는 건너뛰며, 새로 선택한 캐릭터는 앞쪽 빈 자리에 배치됩니다. 마지막 캐릭터 이후 첫 캐릭터로 교대합니다.','Empty slots are skipped, and new selections fill the first empty slot. After the last character, the rotation returns to the first.','空き枠はスキップし、新しく選択したキャラクターは最初の空き枠に配置されます。最後のキャラクターから最初に戻ります。')}</p>
+          <p className="party-order-note"><Repeat2 size={15}/>{tr('캐릭터를 드래그하여 자리를 바꿀 수 있습니다. 빈 자리는 건너뛰며 마지막 캐릭터 이후 첫 캐릭터로 교대합니다.','Drag characters to swap slots. Empty slots are skipped, and the rotation returns to the first character after the last.','キャラクターをドラッグして位置を入れ替えられます。空き枠はスキップし、最後のキャラクターから最初に戻ります。')}</p>
           <small>{tr('파티 측정은 gcsim 지원 캐릭터로 구성할 수 있습니다. 단일 전용 캐릭터는 혼자 선택하세요.','Party simulation requires gcsim-supported characters. Select single-only characters individually.','パーティ測定はgcsim対応キャラクターのみです。単体専用キャラクターは1人で選択してください。')}</small>
         </div>
         <div className="party-roster-heading">
