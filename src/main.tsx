@@ -338,6 +338,6 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
         <div className="party-dialog-actions"><button onClick={()=>partyDialog.current?.close()}>{tr('취소','Cancel','キャンセル')}</button><button className="primary" disabled={!partyMembers.length} onClick={confirmParty}>{tr('확인','Confirm','確認')}</button></div>
       </div>
     </dialog>
-    </main></div><footer className="app-footer">TeyTey <span>{tr('브라우저 로컬 저장 · HoYoLAB 데이터','Browser local storage · HoYoLAB data','ブラウザ内保存 · HoYoLABデータ')}</span><a className="privacy-link" href={import.meta.env.BASE_URL+'licenses.html'} target="_blank" rel="noreferrer">{tr('오픈소스 · 소스 다운로드','Open source · Source download','オープンソース · ソースダウンロード')} (AGPL v3+)</a><a className="privacy-link" href={import.meta.env.BASE_URL+'privacy.html'} target="_blank" rel="noreferrer">{tr('개인정보처리방침','Privacy policy','プライバシーポリシー')}</a></footer></div>
+    </main></div><footer className="app-footer">TeyTey<a className="privacy-link" href={import.meta.env.BASE_URL+'licenses.html'} target="_blank" rel="noreferrer">{tr('오픈소스 · 소스 다운로드','Open source · Source download','オープンソース · ソースダウンロード')} (AGPL v3+)</a><a className="privacy-link" href={import.meta.env.BASE_URL+'privacy.html'} target="_blank" rel="noreferrer">{tr('개인정보처리방침','Privacy policy','プライバシーポリシー')}</a></footer></div>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
