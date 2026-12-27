@@ -23,7 +23,7 @@ const format=(value:number)=>Math.round(value).toLocaleString()
 
 export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props){
   const [members,setMembers]=useState<PartyMemberOptions[]>(()=>characters.map(character=>({character,talents:{...initialTalentLevels(character)}})))
-  const [options,setOptions]=useState<PartySimulationOptions>({duration:60,enemyLevel:90,resistance:10,fullEnergy:true,useNormals:true})
+  const [options,setOptions]=useState<PartySimulationOptions>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true})
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
