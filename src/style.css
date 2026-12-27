@@ -82,6 +82,8 @@
 .party-slot.drop-target{border:1px solid #f0c58e;background:#354050;box-shadow:inset 0 0 0 2px #e9bc83}
 .party-slot-avatar{display:grid;place-items:center;width:44px;height:44px;overflow:hidden;border-radius:8px}
 .party-slot-avatar img{width:100%;height:100%;object-fit:contain}
+.party-slot.dragging .party-slot-avatar{visibility:hidden}
+.party-slot-avatar.party-drag-avatar{position:fixed;z-index:2;transform:translate(-50%,-50%);width:54px;height:54px;pointer-events:none;border:1px solid #e9bc83;box-shadow:0 5px 16px #070b12b0}
 .party-slot.filled span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 .party-slot-remove{position:absolute;top:6px;right:6px;color:#d1b28c}
 .party-roster-heading{border-top:1px solid #3a485c;padding-top:16px}

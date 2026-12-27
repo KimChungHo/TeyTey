@@ -103,7 +103,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const [party,setParty]=useState<(number|null)[]>([])
   const [draftParty,setDraftParty]=useState<(number|null)[]>([])
   const [partyQuery,setPartyQuery]=useState('')
-  const [partyDrag,setPartyDrag]=useState<{from:number,to:number|null}|null>(null)
+  const [partyDrag,setPartyDrag]=useState<{from:number,to:number|null,x:number,y:number}|null>(null)
   const partyPointer=useRef<{id:number,from:number,x:number,y:number,moved:boolean}|null>(null)
   const suppressPartyClick=useRef(false)
   const collectionScroll=useRef(0)
@@ -111,6 +111,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const partyDialog=useRef<HTMLDialogElement>(null)
   const ownedCharacters=[...(data?.characters ?? [])].sort((a,b)=>b.level-a.level||b.rarity-a.rarity)
   const partySlots=draftParty.map(id=>ownedCharacters.find(c=>c.id===id))
+  const draggedMember=partyDrag?partySlots[partyDrag.from]:undefined
   const partyMembers=partySlots.filter((c):c is Character=>!!c)
   const confirmedMembers=party.map(id=>ownedCharacters.find(c=>c.id===id)).filter((c):c is Character=>!!c)
   const partyCandidates=ownedCharacters.filter(c=>name('characters',c.id).toLowerCase().includes(partyQuery.trim().toLowerCase())).sort((a,b)=>Number(canRunEngine(b))-Number(canRunEngine(a))||Number(canSimulate(b))-Number(canSimulate(a)))
@@ -151,7 +152,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     if(!pointer.moved&&Math.hypot(event.clientX-pointer.x,event.clientY-pointer.y)<6)return
     pointer.moved=true
     suppressPartyClick.current=true
-    setPartyDrag({from:pointer.from,to:getPartyDropSlot(event.clientX,event.clientY)})
+    setPartyDrag({from:pointer.from,to:getPartyDropSlot(event.clientX,event.clientY),x:event.clientX,y:event.clientY})
   }
   function finishPartyDrag(event:React.PointerEvent<HTMLButtonElement>){
     const pointer=partyPointer.current
@@ -309,6 +310,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
               </button>:<div key={index} data-party-slot={index} className={'party-slot'+dragClass} aria-label={`${index+1}. ${tr('빈 자리','Empty slot','空き枠')}`}><span className="party-slot-order">{index+1}</span><Plus size={22}/><small>{tr('빈 자리','Empty slot','空き枠')}</small></div>
             })}
           </div>
+          {partyDrag&&draggedMember&&<div className="party-slot-avatar party-drag-avatar" data-rarity={draggedMember.rarity} style={{left:partyDrag.x,top:partyDrag.y}} aria-hidden="true">{draggedMember.icon?<img src={draggedMember.icon} alt="" draggable={false}/>:<Sparkles size={24}/>}</div>}
           <p className="party-order-note"><Repeat2 size={15}/>{tr('캐릭터를 드래그하여 자리를 바꿀 수 있습니다. 빈 자리는 건너뛰며 마지막 캐릭터 이후 첫 캐릭터로 교대합니다.','Drag characters to swap slots. Empty slots are skipped, and the rotation returns to the first character after the last.','キャラクターをドラッグして位置を入れ替えられます。空き枠はスキップし、最後のキャラクターから最初に戻ります。')}</p>
           <small>{tr('파티 측정은 gcsim 지원 캐릭터로 구성할 수 있습니다. 단일 전용 캐릭터는 혼자 선택하세요.','Party simulation requires gcsim-supported characters. Select single-only characters individually.','パーティ測定はgcsim対応キャラクターのみです。単体専用キャラクターは1人で選択してください。')}</small>
         </div>
