@@ -1,6 +1,6 @@
 {
   "name": "genshin-info-viewer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "원신 캐릭터 및 장비 정보를 표시하는 웹 뷰어",
   "private": true,
   "type": "module",
