@@ -250,7 +250,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
       {current&&<button className="back-button" onClick={backToCollection}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>}
       <div className="collection-title-row">
         <h2>{current?name('characters',current.id):tr('모든 캐릭터','All characters','全キャラクター')} {!current&&data&&<span className="collection-count">{data.characters.length}</span>}</h2>
-        {!current&&<button type="button" className="dps-menu-item" onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button>}
+        {!current&&<button type="button" className="primary dps-menu-item" onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button>}
       </div>
       <p>{data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
       {current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card','カードを保存')}</button>}
