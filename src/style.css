@@ -11,6 +11,9 @@
 .collection-main,.detail-main{width:100%;max-width:1320px;margin:0 auto;padding:32px 36px 48px}
 .detail-main{max-width:1200px}
 .collection-heading{margin-bottom:18px}
+.collection-main .collection-heading>div{width:100%}
+.collection-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.collection-title-row .dps-menu-item{flex-shrink:0}
 .collection-heading h2{font-size:30px;display:flex;align-items:center;gap:12px}
 .collection-count{font-size:14px;font-weight:700;color:#e9bc83;background:#e9bc8312;border:1px solid #e9bc8340;border-radius:8px;padding:4px 10px;letter-spacing:0}
 .back-button{padding:8px 12px;margin-bottom:12px}
@@ -59,10 +62,9 @@
 @media(max-width:600px){.collection-main,.detail-main{padding:18px 12px}.collection-heading h2{font-size:24px}.collection-panel{padding:14px}.collection-toolbar{flex-wrap:wrap;gap:10px}.collection-search{width:100%}.collection-controls{width:100%;justify-content:space-between}.character-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:17px 10px}.character-element,.character-constellation{top:5px;font-size:10px;padding:3px 4px}.character-element{left:5px}.character-constellation{right:5px}.character-name{font-size:12px}.filter-dialog-body{padding:18px}.filter-options label{padding:10px 8px;font-size:12px}}
 @media(max-width:360px){.character-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-.header-menu{display:flex;align-items:center;flex:1;margin:0 24px}
 .dps-menu-item{white-space:nowrap;font-weight:700}
-@media(max-width:1000px){header{height:auto;min-height:75px;flex-wrap:wrap;padding:10px 20px;gap:10px}.header-menu{flex:none;margin:0}.header-actions{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}}
-@media(max-width:760px){header{min-height:65px;padding:10px 14px}.header-menu{margin-left:auto}.header-actions{margin-left:0;width:100%}}
+@media(max-width:1000px){header{height:auto;min-height:75px;flex-wrap:wrap;padding:10px 20px;gap:10px}.header-actions{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}}
+@media(max-width:760px){header{min-height:65px;padding:10px 14px}.header-actions{margin-left:0;width:100%}}
 
 .party-dialog{position:fixed;inset:0;margin:auto;padding:0;width:min(760px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid #3f4e63;border-radius:18px;background:#202b3a;color:#edf0f5;box-shadow:0 20px 75px #070b12b0}
 .party-dialog::backdrop{background:#070c15b8;backdrop-filter:blur(4px)}
