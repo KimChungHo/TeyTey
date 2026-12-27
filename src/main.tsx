@@ -100,37 +100,39 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const [draftWeapons,setDraftWeapons]=useState<number[]>([])
   const [detailOpen,setDetailOpen]=useState(false)
   const [analysisOpen,setAnalysisOpen]=useState(false)
-  const [party,setParty]=useState<number[]>([])
-  const [draftParty,setDraftParty]=useState<number[]>([])
+  const [party,setParty]=useState<(number|null)[]>([])
+  const [draftParty,setDraftParty]=useState<(number|null)[]>([])
   const [partyQuery,setPartyQuery]=useState('')
   const collectionScroll=useRef(0)
   const filterDialog=useRef<HTMLDialogElement>(null)
   const partyDialog=useRef<HTMLDialogElement>(null)
   const ownedCharacters=[...(data?.characters ?? [])].sort((a,b)=>b.level-a.level||b.rarity-a.rarity)
-  const partyMembers=draftParty.map(id=>ownedCharacters.find(c=>c.id===id)).filter((c):c is Character=>!!c)
+  const partySlots=draftParty.map(id=>ownedCharacters.find(c=>c.id===id))
+  const partyMembers=partySlots.filter((c):c is Character=>!!c)
   const confirmedMembers=party.map(id=>ownedCharacters.find(c=>c.id===id)).filter((c):c is Character=>!!c)
   const partyCandidates=ownedCharacters.filter(c=>name('characters',c.id).toLowerCase().includes(partyQuery.trim().toLowerCase())).sort((a,b)=>Number(canRunEngine(b))-Number(canRunEngine(a))||Number(canSimulate(b))-Number(canSimulate(a)))
   function canJoinParty(character:Character,members:Character[]){
     return canSimulate(character)&&members.length<MAX_PARTY_SIZE&&(!members.length||canRunEngine(character)&&members.every(canRunEngine))
   }
   function openPartySelection(){
-    setDraftParty(party.filter(id=>ownedCharacters.some(c=>c.id===id)))
+    setDraftParty(Array.from({length:MAX_PARTY_SIZE},(_,index)=>ownedCharacters.some(c=>c.id===party[index])?party[index]:null))
     setPartyQuery('')
     partyDialog.current?.showModal()
   }
   function togglePartyMember(id:number){
     setDraftParty(previous=>{
-      const valid=previous.filter(member=>ownedCharacters.some(c=>c.id===member))
-      if(valid.includes(id))return valid.filter(member=>member!==id)
+      const valid=previous.map(member=>ownedCharacters.some(c=>c.id===member)?member:null)
+      if(valid.includes(id))return valid.map(member=>member===id?null:member)
       const candidate=ownedCharacters.find(c=>c.id===id)
-      const members=valid.map(member=>ownedCharacters.find(c=>c.id===member)!)
-      return candidate&&canJoinParty(candidate,members)?[...valid,id]:valid
+      const members=valid.map(member=>ownedCharacters.find(c=>c.id===member)).filter((c):c is Character=>!!c)
+      const emptySlot=valid.indexOf(null)
+      return candidate&&emptySlot!==-1&&canJoinParty(candidate,members)?valid.map((member,index)=>index===emptySlot?id:member):valid
     })
   }
   function confirmParty(){
     if(!partyMembers.length||partyMembers.length>MAX_PARTY_SIZE||partyMembers.length>1&&!partyMembers.every(canRunEngine))return
     if(!analysisOpen&&!detailOpen)collectionScroll.current=window.scrollY
-    setParty(partyMembers.map(c=>c.id))
+    setParty(partySlots.map(c=>c?.id??null))
     partyDialog.current?.close()
     setDetailOpen(false)
     setAnalysisOpen(true)
@@ -250,14 +252,14 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     <dialog ref={partyDialog} className="party-dialog" aria-labelledby="party-title" onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
       <div className="party-dialog-body">
         <div className="party-dialog-heading">
-          <div><h2 id="party-title">{tr('DPS 파티 선택','Select DPS party','DPSパーティ選択')}</h2><p>{tr('최대 4명을 선택하세요. 선택한 순서대로 전투하고 교대합니다.','Select up to four characters. They fight and swap in selection order.','最大4人を選択してください。選択順に戦闘・交代します。')}</p></div>
+          <div><h2 id="party-title">{tr('DPS 파티 선택','Select DPS party','DPSパーティ選択')}</h2><p>{tr('최대 4명을 선택하세요. 로테이션 번호 순서대로 전투하고 교대합니다.','Select up to four characters. They fight and swap in rotation order.','最大4人を選択してください。ローテーション番号順に戦闘・交代します。')}</p></div>
           <button onClick={()=>partyDialog.current?.close()} aria-label={tr('닫기','Close','閉じる')}><X size={20}/></button>
         </div>
         <div className="party-summary">
           <div className="party-section-title"><strong>{tr('로테이션 순서','Rotation order','ローテーション順')}</strong><span aria-live="polite">{partyMembers.length} / {MAX_PARTY_SIZE}</span></div>
           <div className="party-slots">
             {Array.from({length:MAX_PARTY_SIZE},(_,index)=>{
-              const member=partyMembers[index]
+              const member=partySlots[index]
               return member?<button key={index} className="party-slot filled" onClick={()=>togglePartyMember(member.id)} aria-label={`${index+1}. ${name('characters',member.id)} · ${tr('선택 해제','Remove','選択解除')}`}>
                 <span className="party-slot-order">{index+1}</span>
                 <div className="party-slot-avatar" data-rarity={member.rarity}>{member.icon?<img src={member.icon} alt=""/>:<Sparkles size={24}/>}</div>
@@ -265,7 +267,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
               </button>:<div key={index} className="party-slot" aria-label={`${index+1}. ${tr('빈 자리','Empty slot','空き枠')}`}><span className="party-slot-order">{index+1}</span><Plus size={22}/><small>{tr('빈 자리','Empty slot','空き枠')}</small></div>
             })}
           </div>
-          <p className="party-order-note"><Repeat2 size={15}/>{tr('마지막 캐릭터 이후 첫 캐릭터로 교대합니다. 선택 해제 후 다시 선택하여 순서를 변경할 수 있습니다.','After the last character, the rotation returns to the first. Deselect and reselect to change order.','最後のキャラクターから最初に戻ります。選択解除・再選択で順序を変更できます。')}</p>
+          <p className="party-order-note"><Repeat2 size={15}/>{tr('빈 자리는 건너뛰며, 새로 선택한 캐릭터는 앞쪽 빈 자리에 배치됩니다. 마지막 캐릭터 이후 첫 캐릭터로 교대합니다.','Empty slots are skipped, and new selections fill the first empty slot. After the last character, the rotation returns to the first.','空き枠はスキップし、新しく選択したキャラクターは最初の空き枠に配置されます。最後のキャラクターから最初に戻ります。')}</p>
           <small>{tr('파티 측정은 gcsim 지원 캐릭터로 구성할 수 있습니다. 단일 전용 캐릭터는 혼자 선택하세요.','Party simulation requires gcsim-supported characters. Select single-only characters individually.','パーティ測定はgcsim対応キャラクターのみです。単体専用キャラクターは1人で選択してください。')}</small>
         </div>
         <div className="party-roster-heading">
@@ -274,7 +276,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
         </div>
         <div className="party-roster">
           {partyCandidates.map(c=>{
-            const position=partyMembers.findIndex(member=>member.id===c.id)
+            const position=partySlots.findIndex(member=>member?.id===c.id)
             const selected=position!==-1
             return <button key={c.id} className={'party-character'+(selected?' selected':'')} style={{'--element':color(c.element)} as React.CSSProperties} aria-pressed={selected} disabled={!selected&&!canJoinParty(c,partyMembers)} onClick={()=>togglePartyMember(c.id)}>
               <div className="character-portrait" data-rarity={c.rarity}>
