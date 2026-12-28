@@ -7,8 +7,8 @@ import {ENGINE_COMMIT,ITERATIONS,getCharacterSimulationNote,type EngineResult} f
 import {supplementalParticles} from './supplementalDps'
 import {initialTalentLevels,talentFields} from './talents'
 
-type Props={character:Character;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;onEdit:()=>void;onBack:()=>void}
-export function DpsSimulator({character:c,tr,name,onEdit,onBack}:Props){
+type Props={character:Character;demoMode?:boolean;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;onEdit:()=>void;onBack:()=>void}
+export function DpsSimulator({character:c,demoMode,tr,name,onEdit,onBack}:Props){
   const mode=simulationMode(c)
   const defaultTalents=initialTalentLevels(c)
   const [options,setOptions]=useState<SimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,...defaultTalents,fullEnergy:false,useNormals:true,particlesPerSkill:supplementalParticles(c)}))
@@ -54,7 +54,7 @@ export function DpsSimulator({character:c,tr,name,onEdit,onBack}:Props){
           <div className="talent-heading">
             <h3>{tr('기본 특성 레벨','Base talent levels','基本天賦レベル')}</h3>
             <button type="button" className="talent-reset" onClick={resetTalents} disabled={!talentsModified}>
-              {c.talents?tr('동기화 값 복원','Restore synced levels','同期値に戻す'):tr('기본값 복원','Restore defaults','初期値に戻す')}
+              {demoMode?tr('체험 값 복원','Restore demo levels','体験値に戻す'):c.talents?tr('동기화 값 복원','Restore synced levels','同期値に戻す'):tr('기본값 복원','Restore defaults','初期値に戻す')}
             </button>
           </div>
           <div className="dps-inputs dps-talent-inputs">
@@ -64,7 +64,7 @@ export function DpsSimulator({character:c,tr,name,onEdit,onBack}:Props){
             </label>)}
           </div>
           <small className="dps-talent-source" aria-live="polite">
-            {talentsModified?tr('수동 설정값을 사용합니다.','Using manually edited levels.','手動設定値を使用します。'):c.talents?tr('동기화한 특성 레벨을 사용합니다.','Using synced talent levels.','同期した天賦レベルを使用します。'):tr('특성 데이터가 없어 기본 8로 설정했습니다.','Talent data is unavailable; levels default to 8.','天賦データがないため初期値8です。')}
+            {talentsModified?tr('수동 설정값을 사용합니다.','Using manually edited levels.','手動設定値を使用します。'):demoMode?tr('체험 모드의 특성 레벨 1을 사용합니다.','Using demo talent levels of 1.','体験モードの天賦レベル1を使用します。'):c.talents?tr('동기화한 특성 레벨을 사용합니다.','Using synced talent levels.','同期した天賦レベルを使用します。'):tr('특성 데이터가 없어 기본 8로 설정했습니다.','Talent data is unavailable; levels default to 8.','天賦データがないため初期値8です。')}
             {' '}{tr('운명의 자리 보너스는 계산 시 자동 반영됩니다.','Constellation bonuses are applied during calculation.','命ノ星座ボーナスは計算時に自動反映されます。')}
           </small>
         </div>

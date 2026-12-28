@@ -11,6 +11,7 @@ import { PartyDpsSimulator } from './PartyDpsSimulator'
 import { canSimulate, simulationMode } from './dps'
 import { canRunEngine, MAX_PARTY_SIZE } from './gcsim'
 import { talentFields } from './talents'
+import { demoSnapshot } from './demoData'
 import './style.css'
 
 const elements: Record<string, [string,string]> = { Pyro:['불','#f5a171'], Hydro:['물','#63c4e9'], Electro:['번개','#c69aea'], Cryo:['얼음','#a0dae4'], Anemo:['바람','#83d8bc'], Geo:['바위','#eac67f'], Dendro:['풀','#b6d77a'] }
@@ -78,7 +79,7 @@ function Build({character:c}:{character:Character}) {
     </section>
     <div className="overview">
       <section className="card stats"><div className="section-title"><Shield size={17}/>{tr('캐릭터 스탯','Character stats','キャラクターステータス')}</div><div className="stat-grid">{(expanded?allStats:core).map(p=><div className="stat-row" key={p.property_type}><span>{name('properties',p.property_type)}</span><strong>{format(p)}</strong></div>)}</div><button className="text-btn" onClick={()=>setExpanded(!expanded)}>{expanded?tr('기본 보기','Show less','基本表示'):tr('전체 상세 스탯','All stats','全ステータス')} <ChevronDown size={15} className={expanded?'rotate':''}/></button></section>
-      <div className="side-info"><section className="card weapon"><div className="section-title"><Swords size={17}/>{tr('장착 무기','Equipped weapon','装備中の武器')}</div>{c.weapon ? <><div className="weapon-body"><div className="weapon-icon" data-rarity={c.weapon.rarity}><img src={c.weapon.icon} alt="" crossOrigin="anonymous"/></div><div><div className="stars">{stars(c.weapon.rarity)}</div><h2>{name('weapons',c.weapon.id)}</h2><div className="weapon-meta">Lv. {c.weapon.level} <span>R{c.weapon.affix_level}</span></div></div></div><div className="stat-grid">{[c.weapon.main,c.weapon.sub].filter(Boolean).map((p,i)=><div className="stat-row" key={i}><span>{name('properties',p?.property_type)}</span><strong>{format(p)}</strong></div>)}</div></>:<p className="muted">{tr('무기 정보 없음','Weapon unavailable','武器情報なし')}</p>}</section>
+      <div className="side-info"><section className="card weapon"><div className="section-title"><Swords size={17}/>{tr('장착 무기','Equipped weapon','装備中の武器')}</div>{c.weapon ? <><div className="weapon-body"><div className="weapon-icon" data-rarity={c.weapon.rarity}>{c.weapon.icon?<img src={c.weapon.icon} alt="" crossOrigin="anonymous"/>:<Swords size={28}/>}</div><div><div className="stars">{stars(c.weapon.rarity)}</div><h2>{name('weapons',c.weapon.id)}</h2><div className="weapon-meta">Lv. {c.weapon.level} <span>R{c.weapon.affix_level}</span></div></div></div><div className="stat-grid">{[c.weapon.main,c.weapon.sub].filter(Boolean).map((p,i)=><div className="stat-row" key={i}><span>{name('properties',p?.property_type)}</span><strong>{format(p)}</strong></div>)}</div></>:<p className="muted">{tr('무기 정보 없음','Weapon unavailable','武器情報なし')}</p>}</section>
       <section className="card sets"><div className="section-title"><Gem size={17}/>{tr('성유물 세트','Artifact sets','聖遺物セット')}</div>{[...sets].sort((a,b)=>b[1]-a[1]).map(([id,count])=><div className="set-row" key={id}><span>{id?name('sets',id):tr('기타','Other','その他')}</span><b className={count>=2?'activated':''}>{count>=4?tr('4세트','4-piece','4セット'):count>=2?tr('2세트','2-piece','2セット'):tr(count+'개',count+' piece',count+'個')}</b></div>)}{!sets.size&&<p className="muted">{tr('장착한 성유물이 없습니다.','No equipped artifacts.','装備中の聖遺物はありません。')}</p>}</section></div>
     </div>
     <div className="artifact-heading"><div className="section-title"><Gem size={18}/>{tr('장착 성유물','Equipped artifacts','装備中の聖遺物')}</div><small title={describeWeights(profile,language)}>{profile.label} {tr('기준 · 최대 강화 1회 = 10점','· Maximum enhancement roll = 10 points','基準 · 強化1回の最大値 = 10点')}</small></div>
@@ -93,8 +94,12 @@ function App() {
   return <LanguageContext.Provider value={language}><Viewer setLanguage={setLanguage}/></LanguageContext.Provider>
 }
 function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
-  const {data,selected,select}=useViewer()
+  const {data:personalData,selected:personalSelected,select}=useViewer()
   const {tr,name,catalogs,language,elementName}=useLabels()
+  const [demoMode,setDemoMode]=useState(false)
+  const [demoSelected,setDemoSelected]=useState<number|null>(null)
+  const data=demoMode?demoSnapshot:personalData
+  const selected=demoMode?demoSelected:personalSelected
   const [query,setQuery]=useState('')
   const [elementFilter,setElementFilter]=useState<string[]>([])
   const [weaponFilter,setWeaponFilter]=useState<number[]>([])
@@ -193,7 +198,8 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   }
   function openCharacter(id:number){
     collectionScroll.current=window.scrollY
-    select(id)
+    if(demoMode)setDemoSelected(id)
+    else select(id)
     setDetailOpen(true)
     window.scrollTo(0,0)
   }
@@ -213,16 +219,30 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
         const received=await receiveFromExtension()
         setStatus(received?['호요랩 데이터 동기화 완료','HoYoLAB data synced','HoYoLABデータの同期完了']:existing?['저장된 데이터','Saved data','保存されたデータ']:['호요랩 확장 프로그램에서 가져오거나 JSON 파일을 선택하세요.','Import from the HoYoLAB extension or select a JSON file.','HoYoLAB拡張機能からインポートするか、JSONファイルを選択してください。'])
       } catch(e){setStatus([e instanceof Error?e.message:'데이터를 불러올 수 없습니다.',e instanceof Error?e.message:'Unable to load data.',e instanceof Error?e.message:'データを読み込めませんでした。'])}
-      finally{setReady(true)}
+      finally{
+        if(!useViewer.getState().data)setDemoMode(true)
+        setReady(true)
+      }
     }
     void init()
   },[])
+  function resetCollection(){
+    setQuery('');resetFilters();setDetailOpen(false);setAnalysisOpen(false);setParty([]);setDraftParty([])
+    setDemoSelected(null)
+    collectionScroll.current=0
+    window.scrollTo(0,0)
+  }
+  function switchDemo(enabled:boolean){
+    resetCollection()
+    setDemoMode(enabled)
+    setStatus(enabled?['체험용 데이터를 표시합니다.','Showing sample data.','体験用データを表示しています。']:personalData?['저장된 데이터','Saved data','保存されたデータ']:['캐릭터 데이터를 가져오세요.','Import character data.','キャラクターデータをインポートしてください。'])
+  }
   async function importFile(file?:File) {
     if(!file)return
     try {
       const value=JSON.parse(await file.text())
       if(value?.type==='genshin-catalogs'){await saveCatalogs(value.catalogs);setStatus(['언어 사전 가져오기 완료','Language catalogs imported','言語辞書のインポート完了']);return}
-      await saveSnapshot(value);setStatus(['JSON 가져오기 완료','JSON imported','JSONのインポート完了']);setQuery('');resetFilters();setDetailOpen(false);setAnalysisOpen(false);setParty([]);setDraftParty([])
+      await saveSnapshot(value);switchDemo(false);setStatus(['JSON 가져오기 완료','JSON imported','JSONのインポート完了'])
     }
     catch(e){setStatus(['가져오기 실패 · '+(e instanceof Error?e.message:'파일을 확인하세요.'),'Import failed · '+(e instanceof Error?e.message:'Check the file.'),'インポートに失敗しました · '+(e instanceof Error?e.message:'ファイルを確認してください。')])}
     finally{if(input.current) input.current.value=''}
@@ -238,23 +258,27 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}))
     const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
-  function download() { if(data) downloadFile(data,'genshin-'+Date.now()+'.json') }
+  function download() { if(data) downloadFile(data,(demoMode?'teytey-demo-':'genshin-')+Date.now()+'.json') }
   async function saveImage(){
     if(!card.current||!current)return
-    try{const url=await toPng(card.current,{pixelRatio:2,backgroundColor:'#151d29'});const a=document.createElement('a');a.href=url;a.download=name('characters',current.id)+'.png';a.click();setStatus(['빌드 이미지 저장 완료','Build image saved','ビルド画像を保存しました'])}
+    try{const url=await toPng(card.current,{pixelRatio:2,backgroundColor:'#151d29'});const a=document.createElement('a');a.href=url;a.download=(demoMode?'teytey-demo-':'')+name('characters',current.id)+'.png';a.click();setStatus(['빌드 이미지 저장 완료','Build image saved','ビルド画像を保存しました'])}
     catch{setStatus(['이미지를 저장하지 못했습니다. 이미지 서버 연결을 확인하세요.','Could not save the image. Check the image server connection.','画像を保存できませんでした。画像サーバーへの接続を確認してください。'])}
   }
   return <div className="app">
     <header><div className="brand"><div className="brand-icon"><WandSparkles size={23}/></div><div><strong>TeyTey</strong><small>{tr('원신 · 캐릭터 아카이브','GENSHIN · CHARACTER ARCHIVE','原神 · キャラクターアーカイブ')}</small></div></div><div className="header-actions"><select aria-label={tr('언어','Language','言語')} value={language} onChange={e=>{setLanguage(e.target.value as Language);setQuery('')}}><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select><input ref={input} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/><button onClick={()=>input.current?.click()} className="primary"><ArrowUpFromLine size={16}/> {tr('가져오기','Import','インポート')}</button><button onClick={download} disabled={!data} title={tr('JSON 백업','JSON backup','JSONバックアップ')}><ArrowDownToLine size={16}/><span>{tr('백업','Backup','バックアップ')}</span></button></div></header>
     <div className="workspace collection-workspace"><main className={analysisOpen?'collection-main dps-main':current?'detail-main':'collection-main'}>
-    {analysisOpen?(confirmedMembers.length>1 ? <PartyDpsSimulator key={`${confirmedMembers.map(c=>`${c.id}:${c.element}`).join(',')}:${data?.exportedAt}`} characters={confirmedMembers} tr={tr} name={name} color={color} onEdit={openPartySelection} onBack={backToCollection}/> : confirmedMembers[0] ? <DpsSimulator key={`${confirmedMembers[0].id}:${confirmedMembers[0].element}:${data?.exportedAt}`} character={confirmedMembers[0]} tr={tr} name={name} onEdit={openPartySelection} onBack={backToCollection}/> : null):<>
+    {ready&&<div className={'demo-banner'+(demoMode?' active':'')}>
+      <div>{demoMode?<><strong><Sparkles size={17}/>{tr('체험 모드','Demo mode','体験モード')}</strong><p>{tr('샘플 빌드 · Lv. 90 · 0돌 · 특성 Lv. 1 · 성유물 +20. 장비와 스탯은 체험용 예시입니다.','Sample builds · Lv. 90 · C0 · Talents Lv. 1 · Artifacts +20. Gear and stats are illustrative.','サンプルビルド · Lv. 90 · 無凸 · 天賦 Lv. 1 · 聖遺物 +20。装備とステータスは体験用の例です。')}</p></>:<p>{tr('캐릭터 데이터 없이도 테이테이의 기능을 체험할 수 있습니다.','Try TeyTey without importing character data.','キャラクターデータなしでTeyTeyを体験できます。')}</p>}</div>
+      <button type="button" className={demoMode?'':'primary'} onClick={()=>switchDemo(!demoMode)}>{demoMode?tr(personalData?'내 데이터로 돌아가기':'체험 종료',personalData?'Return to my data':'Exit demo',personalData?'自分のデータに戻る':'体験を終了'):tr('체험 모드 시작','Try demo','体験モードを開始')}</button>
+    </div>}
+    {analysisOpen?(confirmedMembers.length>1 ? <PartyDpsSimulator key={`${confirmedMembers.map(c=>`${c.id}:${c.element}`).join(',')}:${data?.exportedAt}`} characters={confirmedMembers} demoMode={demoMode} tr={tr} name={name} color={color} onEdit={openPartySelection} onBack={backToCollection}/> : confirmedMembers[0] ? <DpsSimulator key={`${confirmedMembers[0].id}:${confirmedMembers[0].element}:${data?.exportedAt}`} character={confirmedMembers[0]} demoMode={demoMode} tr={tr} name={name} onEdit={openPartySelection} onBack={backToCollection}/> : null):<>
     <div className="topline collection-heading"><div>
       {current&&<button className="back-button" onClick={backToCollection}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>}
       <div className="collection-title-row">
         <h2>{current?name('characters',current.id):tr('모든 캐릭터','All characters','全キャラクター')} {!current&&data&&<span className="collection-count">{data.characters.length}</span>}</h2>
         {!current&&<button type="button" className="primary dps-menu-item" onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button>}
       </div>
-      <p>{data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
+      <p>{demoMode?tr('추천 장비로 구성한 샘플 캐릭터','Sample characters with recommended gear','おすすめ装備のサンプルキャラクター'):data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
       {current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card','カードを保存')}</button>}
     </div><div role="status" className="notice">{tr(...status)}</div>
     {data && data.characters.some(c=>!hasLocalizedLabel(catalogs,language,'characters',c.id) || (c.weapon&&!hasLocalizedLabel(catalogs,language,'weapons',c.weapon.id)) || c.artifacts?.some(a=>!hasLocalizedLabel(catalogs,language,'artifacts',a.id)||!hasLocalizedLabel(catalogs,language,'sets',a.set.id))) && <div className="notice warning">{tr('일부 항목의 번역이 없습니다. 확장 프로그램에서 다시 동기화하거나 언어 사전 JSON을 가져오세요.','Some items are missing translations. Sync again from the extension or import a language catalog JSON file.','一部の項目に翻訳がありません。拡張機能から再同期するか、言語辞書JSONをインポートしてください。')}</div>}
@@ -319,7 +343,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
           <small>{tr('파티 측정은 gcsim 지원 캐릭터로 구성할 수 있습니다. 단일 전용 캐릭터는 혼자 선택하세요.','Party simulation requires gcsim-supported characters. Select single-only characters individually.','パーティ測定はgcsim対応キャラクターのみです。単体専用キャラクターは1人で選択してください。')}</small>
         </div>
         <div className="party-roster-heading">
-          <strong>{tr('보유 캐릭터','Owned characters','所持キャラクター')} <small>{ownedCharacters.length}</small></strong>
+          <strong>{demoMode?tr('샘플 캐릭터','Sample characters','サンプルキャラクター'):tr('보유 캐릭터','Owned characters','所持キャラクター')} <small>{ownedCharacters.length}</small></strong>
           <div className="search party-search"><Search size={17}/><input aria-label={tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')} placeholder={tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')} value={partyQuery} onChange={e=>setPartyQuery(e.target.value)}/>{partyQuery&&<button onClick={()=>setPartyQuery('')} aria-label={tr('검색 초기화','Clear search','検索をクリア')}><X size={15}/></button>}</div>
         </div>
         <div className="party-roster">

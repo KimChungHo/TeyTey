@@ -7,7 +7,7 @@ import type {CatalogGroup,LocalizedText} from './localization'
 import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
 
-type Props={characters:Character[];tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
+type Props={characters:Character[];demoMode?:boolean;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
 const reactionLabels:Record<string,LocalizedText>={
   vaporize:['증발','Vaporize','蒸発'],melt:['융해','Melt','溶解'],overload:['과부하','Overloaded','過負荷'],overloaded:['과부하','Overloaded','過負荷'],
   superconduct:['초전도','Superconduct','超電導'],'electro-charged':['감전','Electro-Charged','感電'],electrocharged:['감전','Electro-Charged','感電'],
@@ -23,7 +23,7 @@ const integer=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,Ma
 const average=(value:number)=>Number.isInteger(value)?String(value):value.toFixed(1)
 const format=(value:number)=>Math.round(value).toLocaleString()
 
-export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props){
+export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBack}:Props){
   const [members,setMembers]=useState<PartyMemberOptions[]>(()=>characters.map(character=>({character,talents:{...initialTalentLevels(character)}})))
   const [options,setOptions]=useState<PartySimulationOptions>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true})
   const [result,setResult]=useState<PartyResult|null>(null)
@@ -45,7 +45,7 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
     try{
       const url=await toPng(partyCard.current,{pixelRatio:2,backgroundColor:'#101620'})
       const link=document.createElement('a')
-      link.href=url;link.download=`TeyTey-party-${Date.now()}.png`;link.click()
+      link.href=url;link.download=`TeyTey-${demoMode?'demo-':''}party-${Date.now()}.png`;link.click()
       setCardStatus(['파티 카드 저장 완료','Party card saved','パーティカードを保存しました'])
     }catch{
       setCardStatus(['파티 카드 저장에 실패했습니다. 이미지 서버 연결을 확인하세요.','Could not save the party card. Check the image server connection.','パーティカードを保存できませんでした。画像サーバーへの接続を確認してください。'])
@@ -110,7 +110,7 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
                 <p>{tr(...getPartyAttackPattern(character,options.useNormals,combatRole))}</p>
               </div>
               <div className="party-member-talents">{talentFields.map(({key,label,abbreviation})=><label key={key} title={tr(...label)}>{abbreviation}<input aria-label={name('characters',character.id)+' '+tr(...label)} type="number" min={1} max={10} value={talents[key]} onChange={e=>updateTalent(index,key,Number(e.target.value))}/></label>)}</div>
-              <div className="party-talent-footer"><small>{modified?tr('수동 설정','Manual levels','手動設定'):character.talents?tr('동기화 특성','Synced talents','同期天賦'):tr('기본 특성 8','Default talents 8','初期天賦8')}</small><button type="button" className="talent-reset" disabled={!modified} onClick={()=>updateMember(index,{talents:{...original}})}>{tr('복원','Restore','復元')}</button></div>
+              <div className="party-talent-footer"><small>{modified?tr('수동 설정','Manual levels','手動設定'):demoMode?tr('체험 특성','Demo talents','体験天賦'):character.talents?tr('동기화 특성','Synced talents','同期天賦'):tr('기본 특성 8','Default talents 8','初期天賦8')}</small><button type="button" className="talent-reset" disabled={!modified} onClick={()=>updateMember(index,{talents:{...original}})}>{tr('복원','Restore','復元')}</button></div>
             </article>
           })}
         </div>
