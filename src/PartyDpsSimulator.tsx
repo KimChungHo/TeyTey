@@ -1,5 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles} from 'lucide-react'
+import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles} from 'lucide-react'
+import {toPng} from 'html-to-image'
+import {PartyCard} from './PartyCard'
 import type {Character} from './data'
 import type {CatalogGroup,LocalizedText} from './localization'
 import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
@@ -27,6 +29,9 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
+  const [savingCard,setSavingCard]=useState(false)
+  const [cardStatus,setCardStatus]=useState<LocalizedText|null>(null)
+  const partyCard=useRef<HTMLDivElement>(null)
   const currentRun=useRef<AbortController|null>(null)
   const running=progress!==null
   useEffect(()=>()=>currentRun.current?.abort(),[])
@@ -34,6 +39,18 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
   function updateOption<K extends keyof PartySimulationOptions>(key:K,value:PartySimulationOptions[K]){setOptions(previous=>({...previous,[key]:value}));invalidate()}
   function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'combatRole'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
   function updateTalent(index:number,key:keyof TalentLevels,value:number){updateMember(index,{talents:{...members[index].talents,[key]:integer(value,1,10)}})}
+  async function savePartyCard(){
+    if(!partyCard.current||savingCard)return
+    setSavingCard(true);setCardStatus(null)
+    try{
+      const url=await toPng(partyCard.current,{pixelRatio:2,backgroundColor:'#101620'})
+      const link=document.createElement('a')
+      link.href=url;link.download=`TeyTey-party-${Date.now()}.png`;link.click()
+      setCardStatus(['파티 카드 저장 완료','Party card saved','パーティカードを保存しました'])
+    }catch{
+      setCardStatus(['파티 카드 저장에 실패했습니다. 이미지 서버 연결을 확인하세요.','Could not save the party card. Check the image server connection.','パーティカードを保存できませんでした。画像サーバーへの接続を確認してください。'])
+    }finally{setSavingCard(false)}
+  }
   async function measure(){
     if(running||currentRun.current)return
     setResult(null);setError('');setProgress(0)
@@ -59,7 +76,9 @@ export function PartyDpsSimulator({characters,tr,name,color,onEdit,onBack}:Props
   return <div className="dps-page">
     <div className="dps-heading"><button className="back-button" onClick={onBack}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button><h1>{tr('파티 DPS','Party DPS','パーティDPS')}</h1><p>{tr('선택 순서에 따라 교대하며 스킬, 원소 반응, 파티 버프와 원소 공명을 계산합니다.','Calculate skills, elemental reactions, party buffs and resonance with ordered character swaps.','選択順に交代し、スキル・元素反応・パーティバフ・元素共鳴を計算します。')}</p></div>
     <section className="card">
-      <div className="dps-panel-heading"><h2 className="section-title"><Repeat2 size={18}/>{tr('딜 사이클','Rotation','ローテーション')} <span className="dps-count">{members.length} / 4</span></h2><button onClick={onEdit}>{tr('파티 변경','Change party','パーティ変更')}</button></div>
+      <div className="dps-panel-heading"><h2 className="section-title"><Repeat2 size={18}/>{tr('딜 사이클','Rotation','ローテーション')} <span className="dps-count">{members.length} / 4</span></h2><div className="party-card-actions"><button onClick={()=>void savePartyCard()} disabled={savingCard}><ArrowDownToLine size={16}/>{savingCard?tr('저장 중…','Saving…','保存中…'):tr('파티 카드 저장','Save party card','パーティカードを保存')}</button><button onClick={onEdit}>{tr('파티 변경','Change party','パーティ変更')}</button></div></div>
+      {cardStatus&&<p className="notice" role="status">{tr(...cardStatus)}</p>}
+      <PartyCard members={members} tr={tr} name={name} color={color} captureRef={partyCard}/>
       <div className="party-rotation-summary" aria-label={tr('로테이션 순서','Rotation order','ローテーション順')}>
         {members.map(({character},index)=><React.Fragment key={character.id}><span style={{'--member-color':color(character.element)} as React.CSSProperties}><b>{index+1}</b>{name('characters',character.id)}</span>{index<members.length-1&&<ArrowRight size={16}/>}</React.Fragment>)}<Repeat2 size={17}/>
       </div>
