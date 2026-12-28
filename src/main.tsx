@@ -43,7 +43,9 @@ function ArtifactCard({artifact, slot, profile}:{artifact?:Artifact,slot:number,
     <div className="artifact-top"><div className="artifact-icon" data-rarity={artifact.rarity}><img src={artifact.icon} alt="" crossOrigin="anonymous"/><span>+{artifact.level}</span></div>
       <div><small>{slots[slot-1]}</small><h3>{name('artifacts',artifact.id)}</h3><div className="stars">{stars(artifact.rarity)}</div></div></div>
     <div className="main-stat"><small>{artifact.main?name('properties',artifact.main.property_type):tr('주옵션','Main stat','メイン効果')}</small><strong>{format(artifact.main)}</strong></div>
-    <div className="substats">{artifact.subs?.map((p,i)=><div key={i} className={propertyWeight(p,profile)>0?'crit':''} title={tr('가중치','Weight','重み')+' ×'+propertyWeight(p,profile).toFixed(1)+' · '+tr('밸류','Value','スコア')+' '+propertyValue(p,profile).toFixed(1)}><span>{name('properties',p.property_type)}</span><b>{format(p)}</b></div>)}
+    <div className="substats">{artifact.subs?.map((p,i)=><div key={i} className={propertyWeight(p,profile)>0?'crit':''} title={tr('가중치','Weight','重み')+' ×'+propertyWeight(p,profile).toFixed(1)+' · '+tr('밸류','Value','スコア')+' '+propertyValue(p,profile).toFixed(1)}>
+      <span className="substat-label"><span className="substat-roll-slot">{p.times !== undefined && Number.isInteger(p.times) && p.times > 0 && <span className="substat-roll" title={tr('강화 횟수','Enhancement count','強化回数')}>{p.times}</span>}</span><span>{name('properties',p.property_type)}</span></span><b>{format(p)}</b>
+    </div>)}
       {!artifact.subs?.length && <small>{artifact.subs ? tr('부옵션 없음','No substats','サブ効果なし'):tr('부옵션 정보 없음','Substats unavailable','サブ効果情報なし')}</small>}</div>
     <footer><span>{artifact.set.id?name('sets',artifact.set.id):tr('세트 정보 없음','Set unavailable','セット情報なし')}</span><b>{tr('밸류','Value','スコア')} {artifactValue(artifact,profile).toFixed(1)}</b></footer>
   </article>
