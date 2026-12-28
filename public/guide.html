@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="원신 캐릭터 뷰어 TeyTey의 체험 모드, 호요랩 연동, 성유물 밸류 계산 원리, 단일 및 파티 DPS 측정 방법을 알아보세요.">
+  <title>TeyTey 소개 및 사용 가이드</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="guide.css">
+  <link rel="canonical" href="https://teytey.app/guide.html">
+  <link rel="alternate" hreflang="ko" href="https://teytey.app/guide.html">
+  <link rel="alternate" hreflang="en" href="https://teytey.app/guide.en.html">
+  <link rel="alternate" hreflang="ja" href="https://teytey.app/guide.ja.html">
+  <link rel="alternate" hreflang="x-default" href="https://teytey.app/guide.en.html">
+  <noscript><style>.language-select { display: none; }</style></noscript>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="favicon.png" alt="">TeyTey</a>
+      <nav class="header-nav" aria-label="페이지 탐색">
+        <a href="./">캐릭터 뷰어</a>
+        <div class="language-select">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+          <select aria-label="언어" onchange="location.assign(this.value)">
+            <option value="guide.html" lang="ko" selected>한국어</option>
+            <option value="guide.en.html" lang="en">English</option>
+            <option value="guide.ja.html" lang="ja">日本語</option>
+          </select>
+        </div>
+        <noscript><div class="language-fallback"><a href="guide.html" lang="ko" hreflang="ko" aria-current="page">한국어</a><a href="guide.en.html" lang="en" hreflang="en">English</a><a href="guide.ja.html" lang="ja" hreflang="ja">日本語</a></div></noscript>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <section class="hero" id="about" aria-labelledby="page-title">
+      <h1 id="page-title">TeyTey 소개 및 사용 가이드</h1>
+      <p>TeyTey(테이테이)는 원신의 보유 캐릭터와 장비를 한눈에 살펴보고, 성유물이 각 캐릭터에게 얼마나 유효한지 평가하며, 현재 빌드로 어떤 피해량을 낼 수 있는지 분석하기 위해 개발한 웹 도구입니다.</p>
+      <p>캐릭터별 세팅을 살펴보거나 최대 4인 파티의 전투를 시뮬레이션할 수 있습니다. 게임 데이터는 기본 뷰어에서 브라우저 내부로 가져와 처리합니다.</p>
+      <div class="hero-actions"><a class="button" href="./">TeyTey 시작하기 →</a><a href="#getting-started">사용 방법 보기</a></div>
+    </section>
+    <div class="guide-layout">
+      <nav class="contents" aria-label="가이드 목차">
+        <h2>목차</h2>
+        <ul>
+          <li><a href="#about">서비스 소개</a></li>
+          <li><a href="#getting-started">시작하기 및 데이터 연동</a></li>
+          <li><a href="#character-build">캐릭터 빌드 조회</a></li>
+          <li><a href="#artifact-value">성유물 밸류 계산</a></li>
+          <li><a href="#dps">DPS 측정 방법</a></li>
+          <li><a href="#results">결과 해석 및 계산 한계</a></li>
+          <li><a href="#storage">데이터 저장 및 공유</a></li>
+          <li><a href="#faq">자주 묻는 질문</a></li>
+        </ul>
+      </nav>
+      <div class="guide-sections">
+        <section class="guide-section" id="getting-started">
+          <h2>시작하기 및 데이터 연동</h2>
+          <h3>체험 모드</h3>
+          <p>처음 방문했을 때 저장된 캐릭터 데이터가 없다면 체험 모드가 자동으로 시작됩니다. 일곱 원소를 포함한 샘플 캐릭터 14명은 모두 Lv. 90, 0돌, 기본 특성 Lv. 1이며 추천 무기와 5성 +20 성유물을 장착하고 있습니다.</p>
+          <p>목록에서 캐릭터를 선택하거나 DPS 측정을 실행해 보세요. 헤더의 체험 모드 버튼으로 언제든 다시 들어갈 수 있으며, 체험 종료 버튼으로 내 데이터 화면으로 돌아갈 수 있습니다.</p>
+          <h3>HoYoLAB 데이터 연동</h3>
+          <ol>
+            <li><a href="https://github.com/KimChungHo/TeyTey-Sync">TeyTey Sync 확장 프로그램</a>을 설치합니다.</li>
+            <li>HoYoLAB에 로그인한 뒤 원신 전적의 캐릭터 목록 페이지를 엽니다.</li>
+            <li>TeyTey Sync의 조회 및 뷰어 연동 기능을 실행합니다.</li>
+            <li>TeyTey가 열리면 동기화된 캐릭터와 장비를 확인합니다.</li>
+          </ol>
+          <p>이미 내보낸 JSON 파일이나 백업 파일이 있다면 상단의 <strong>가져오기</strong> 버튼으로 불러올 수 있습니다. 체험 모드에서 개인 데이터를 가져오면 자신의 캐릭터 목록으로 전환됩니다.</p>
+        </section>
+        <section class="guide-section" id="character-build">
+          <h2>캐릭터 빌드 조회</h2>
+          <p>캐릭터 목록에서 이름 검색, 원소와 무기 종류 필터, 레벨·이름·성유물 밸류 정렬을 사용할 수 있습니다. 캐릭터를 선택하면 운명의 자리, 특성 레벨, 공격력·HP·치명타 등 상세 스탯과 장착 장비가 표시됩니다.</p>
+          <ul>
+            <li><strong>무기</strong> — 레벨, 재련 단계, 기초 공격력과 부옵션을 확인합니다.</li>
+            <li><strong>성유물</strong> — 장착 부위, 주옵션, 부옵션, 강화 횟수와 세트 구성을 확인합니다.</li>
+            <li><strong>유효 부옵션</strong> — 선택한 캐릭터의 평가 기준과 각 성유물 점수를 확인합니다.</li>
+          </ul>
+          <p>장비가 캐릭터의 역할에 어울리는지 살펴볼 때 특성 레벨, 세트 효과, 필요한 능력치도 함께 확인하면 빌드의 장점을 더 잘 이해할 수 있습니다.</p>
+        </section>
+        <section class="guide-section" id="artifact-value">
+          <h2>성유물 밸류 계산 원리</h2>
+          <p>테이테이는 캐릭터별 추천 부옵션에 가중치를 적용해 성유물을 평가합니다. 캐릭터마다 중요한 능력치가 다르므로 HP, 공격력, 치명타, 원소 마스터리, 원소 충전 효율 등을 각자의 평가 기준에 맞게 비교합니다.</p>
+          <div class="formula">부옵션 점수 = 부옵션 수치 ÷ 5성 최대 강화 수치 × 캐릭터별 가중치 × 10</div>
+          <p>추천 순위 상위 두 종류의 가중치는 1.0, 다음 두 종류는 0.8, 그 이후는 0.6입니다. 치명타 확률과 치명타 피해가 모두 추천 옵션이면 둘 중 더 높은 가중치를 동일하게 적용합니다. 평가 대상에 없는 부옵션의 가중치는 0입니다.</p>
+          <h3>계산 예시</h3>
+          <div class="table-scroll"><table>
+            <thead><tr><th scope="col">부옵션</th><th scope="col">최대 강화 수치</th><th scope="col">예시 가중치</th><th scope="col">점수</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">치명타 확률 7.8%</th><td>3.89%</td><td>1.0</td><td>20.1</td></tr>
+              <tr><th scope="row">원소 충전 효율 11.7%</th><td>6.48%</td><td>0.8</td><td>14.4</td></tr>
+            </tbody>
+          </table></div>
+          <p>한 성유물의 모든 부옵션 점수를 더해 소수점 첫째 자리로 반올림하고, 장착한 각 성유물의 점수를 합산하면 전체 성유물 밸류가 됩니다.</p>
+          <p class="note">밸류는 부옵션의 성장 가치를 비교하는 지표입니다. 최종 빌드를 평가할 때는 주옵션, 세트 효과, 치명타 비율, 필요한 원소 충전 효율과 DPS 결과까지 함께 고려하세요.</p>
+        </section>
+        <section class="guide-section" id="dps">
+          <h2>단일 및 파티 DPS 측정 방법</h2>
+          <p>DPS는 초당 평균 피해량을 뜻합니다. 테이테이는 현재 장착한 무기와 성유물, 캐릭터 및 특성 정보를 바탕으로 설정한 전투 시간 동안의 피해량을 계산합니다.</p>
+          <ol>
+            <li>캐릭터 목록 상단의 <strong>DPS 측정</strong>을 누릅니다.</li>
+            <li>단일 측정은 한 명, 파티 측정은 최대 네 명을 선택합니다. 선택한 파티원은 드래그해 로테이션 순서를 변경할 수 있습니다.</li>
+            <li>확인을 누른 뒤 측정 시간, 적 레벨, 내성, 특성 레벨을 설정합니다.</li>
+            <li>원소 에너지 충전 상태와 스킬 사이 일반·강공격 사용 여부를 설정합니다. 파티 측정에서는 지원하는 캐릭터의 전투 역할도 선택할 수 있습니다.</li>
+            <li><strong>DPS 측정 시작</strong> 또는 <strong>파티 DPS 측정 시작</strong>을 눌러 결과를 확인합니다.</li>
+          </ol>
+          <p>특성은 가져온 기본 특성 레벨로 설정되고, 정보가 없는 경우 기본값은 8입니다. 체험 모드는 기본값 1로 시작합니다. 특성은 수동 수정 후 복원할 수 있으며 운명의 자리로 인한 보너스는 계산 과정에서 적용됩니다.</p>
+          <p>파티 계산은 모든 파티원이 gcsim에서 지원되는 경우 사용할 수 있습니다. 일부 캐릭터는 단일 측정용 기본 계산만 지원합니다.</p>
+        </section>
+        <section class="guide-section" id="results">
+          <h2>결과 해석 및 계산 기준</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th scope="col">결과 항목</th><th scope="col">확인할 내용</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">평균 DPS / 총 피해량</th><td>전투 시간 동안의 초당 평균 피해량 및 전체 누적 피해량</td></tr>
+              <tr><th scope="row">누적 피해량 그래프</th><td>피해량이 증가하는 구간과 전투 흐름</td></tr>
+              <tr><th scope="row">피해원별 피해량</th><td>일반 공격, 원소 스킬, 원소폭발 등 피해원의 비중</td></tr>
+              <tr><th scope="row">파티원별 피해 및 반응</th><td>캐릭터별 피해 기여도, 원소 반응, 교대와 스킬 사용 기록</td></tr>
+            </tbody>
+          </table></div>
+          <p>장비나 특성 변경의 영향을 비교할 때는 측정 시간, 적 레벨, 내성, 파티 구성과 역할을 동일하게 설정한 뒤 결과를 비교하세요.</p>
+          <h3>계산 기준과 지원 범위</h3>
+          <p>지원하는 캐릭터의 전투에는 <a href="https://github.com/genshinsim/gcsim">gcsim</a> 엔진을 사용합니다. 캐릭터와 무기의 레벨, 운명의 자리, 재련, 성유물 옵션과 세트 효과를 반영하며, 파티 계산에서는 원소 반응, 에너지 입자 배분, 버프 및 원소 공명도 처리합니다.</p>
+          <p>gcsim 계산은 단일 적을 대상으로 32회 시뮬레이션한 평균입니다. 외부 원소 부착, 적의 공격 및 적이 떨어뜨리는 원소 입자는 제외되며 자동 로테이션, 일부 장비 효과와 캐릭터 상태는 근사하거나 지원 범위에 제한이 있습니다. 일부 미지원 캐릭터는 특성 계수와 쿨타임에 기반한 별도의 단일 계산을 사용합니다.</p>
+          <p class="note">실제 전투에서는 적의 이동, 공격 패턴, 플레이어의 조작과 파티 조합 등에 따라 결과가 달라질 수 있습니다. 현재 시뮬레이터 화면의 지원 범위와 안내도 참고하세요.</p>
+        </section>
+        <section class="guide-section" id="storage">
+          <h2>데이터 저장 및 공유</h2>
+          <ul>
+            <li>캐릭터 상세 화면의 <strong>카드 저장</strong>으로 빌드 PNG를 저장할 수 있습니다.</li>
+            <li>파티 화면의 <strong>파티 카드 저장</strong>으로 구성과 전투 분석 정보를 이미지로 저장할 수 있습니다.</li>
+            <li>헤더의 <strong>백업</strong> 버튼으로 JSON을 내려받고 다른 브라우저에서 가져올 수 있습니다.</li>
+            <li>개인 데이터와 언어 사전은 현재 브라우저에 저장되며, 사이트 데이터를 삭제하면 지워집니다. 게임에서 장비를 변경한 경우 다시 연동해 갱신할 수 있습니다.</li>
+          </ul>
+          <p>기본 뷰어는 게임 데이터를 현재 기기에서 처리합니다. 자세한 처리 방식은 <a href="privacy.html#ko">개인정보처리방침</a>을 확인하세요.</p>
+        </section>
+        <section class="guide-section" id="faq">
+          <h2>자주 묻는 질문</h2>
+          <h3>캐릭터 이름이나 장비 번역이 누락되었어요.</h3>
+          <p>TeyTey Sync에서 다시 조회하거나 언어 사전 JSON 파일을 가져와 주세요.</p>
+          <h3>게임에서 장비를 바꿨는데 반영되지 않아요.</h3>
+          <p>HoYoLAB 캐릭터 목록에서 최신 장비가 표시되는지 확인한 뒤 다시 연동해 주세요.</p>
+          <h3>파티에 특정 캐릭터를 추가할 수 없어요.</h3>
+          <p>파티 측정은 gcsim에서 지원되는 캐릭터로 구성해야 합니다. 단일 전용으로 표시된 캐릭터는 혼자 선택하여 측정할 수 있습니다.</p>
+          <h3>오류를 제보하거나 기능을 제안하고 싶어요.</h3>
+          <p><a href="https://github.com/KimChungHo/TeyTey/issues">TeyTey GitHub 이슈</a>에 이용 중인 기능, 재현 방법과 필요한 경우 오류 메시지를 남겨 주세요. 확장 프로그램 문제는 <a href="https://github.com/KimChungHo/TeyTey-Sync/issues">TeyTey Sync 이슈</a>에서 접수합니다.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <nav class="footer-links" aria-label="서비스 링크"><a href="./">캐릭터 뷰어</a><a href="privacy.html#ko">개인정보처리방침</a><a href="licenses.html">오픈소스 및 라이선스</a><a href="https://github.com/KimChungHo/TeyTey/issues">문의 및 오류 제보</a></nav>
+      <p>TeyTey는 KimChungHo가 운영하는 비공식 팬 프로젝트이며 HoYoverse와 제휴되어 있지 않습니다.</p>
+    </div>
+  </footer>
+</body>
+</html>

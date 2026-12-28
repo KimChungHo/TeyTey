@@ -8,6 +8,9 @@
 .language-select{position:relative;display:flex;align-items:center;color:#e4e9f2}
 .language-select svg{position:absolute;left:9px;pointer-events:none}
 .header-actions .language-select select{padding-left:31px}
+.header-guide{display:inline-flex;align-items:center;white-space:nowrap;color:#e9bc83;text-decoration:underline;text-underline-offset:3px;padding:7px 4px;font-size:12px;font-weight:600}
+.header-guide:hover{color:#f7d3a7}
+.header-guide:focus-visible{outline:2px solid #e7bc83;outline-offset:2px;border-radius:4px}
 
 /* Owned character collection */
 .collection-workspace{display:block;max-width:1440px}

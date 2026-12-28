@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Learn how to use TeyTey, a Genshin Impact character viewer with a demo mode, HoYoLAB sync, artifact scoring, and single-character and party DPS simulations.">
+  <title>About TeyTey &amp; User Guide</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="guide.css">
+  <link rel="canonical" href="https://teytey.app/guide.en.html">
+  <link rel="alternate" hreflang="ko" href="https://teytey.app/guide.html">
+  <link rel="alternate" hreflang="en" href="https://teytey.app/guide.en.html">
+  <link rel="alternate" hreflang="ja" href="https://teytey.app/guide.ja.html">
+  <link rel="alternate" hreflang="x-default" href="https://teytey.app/guide.en.html">
+  <noscript><style>.language-select { display: none; }</style></noscript>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="favicon.png" alt="">TeyTey</a>
+      <nav class="header-nav" aria-label="Page navigation">
+        <a href="./">Character viewer</a>
+        <div class="language-select">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+          <select aria-label="Language" onchange="location.assign(this.value)">
+            <option value="guide.html" lang="ko">한국어</option>
+            <option value="guide.en.html" lang="en" selected>English</option>
+            <option value="guide.ja.html" lang="ja">日本語</option>
+          </select>
+        </div>
+        <noscript><div class="language-fallback"><a href="guide.html" lang="ko" hreflang="ko">한국어</a><a href="guide.en.html" lang="en" hreflang="en" aria-current="page">English</a><a href="guide.ja.html" lang="ja" hreflang="ja">日本語</a></div></noscript>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <section class="hero" id="about" aria-labelledby="page-title">
+      <h1 id="page-title">About TeyTey &amp; User Guide</h1>
+      <p>TeyTey is a web tool built to help Genshin Impact players review their characters and equipment in one place, evaluate how useful artifact substats are for each character, and estimate the damage their current builds can deal.</p>
+      <p>Inspect individual builds or simulate combat with a party of up to four characters. The default viewer imports and processes game data within your browser.</p>
+      <div class="hero-actions"><a class="button" href="./">Open TeyTey →</a><a href="#getting-started">How to use TeyTey</a></div>
+    </section>
+    <div class="guide-layout">
+      <nav class="contents" aria-label="Guide contents">
+        <h2>Contents</h2>
+        <ul>
+          <li><a href="#about">About TeyTey</a></li>
+          <li><a href="#getting-started">Getting started and syncing</a></li>
+          <li><a href="#character-build">Viewing character builds</a></li>
+          <li><a href="#artifact-value">Artifact scoring</a></li>
+          <li><a href="#dps">Running DPS simulations</a></li>
+          <li><a href="#results">Results and limitations</a></li>
+          <li><a href="#storage">Saving and sharing data</a></li>
+          <li><a href="#faq">Frequently asked questions</a></li>
+        </ul>
+      </nav>
+      <div class="guide-sections">
+        <section class="guide-section" id="getting-started">
+          <h2>Getting started and syncing</h2>
+          <h3>Demo mode</h3>
+          <p>On your first visit without saved character data, TeyTey opens in Demo mode. The 14 sample characters cover all seven elements. Each is Lv. 90, C0, with base talents at Lv. 1, a recommended weapon, and five-star +20 artifacts.</p>
+          <p>Select a character from the list or run a DPS simulation. The Demo mode button in the header lets you open the samples at any time. Select Exit demo or Return to my data to return to your own collection.</p>
+          <h3>Syncing HoYoLAB data</h3>
+          <ol>
+            <li>Install the <a href="https://github.com/KimChungHo/TeyTey-Sync">TeyTey Sync browser extension</a>.</li>
+            <li>Sign in to HoYoLAB and open the character list in your Genshin Impact Battle Chronicle.</li>
+            <li>Use the Fetch &amp; sync characters feature in TeyTey Sync.</li>
+            <li>When TeyTey opens, review the synced characters and equipment.</li>
+          </ol>
+          <p>If you already have an exported JSON or backup file, select <strong>Import</strong> in the header. Importing your own data during Demo mode switches to your personal character collection.</p>
+        </section>
+        <section class="guide-section" id="character-build">
+          <h2>Viewing character builds</h2>
+          <p>The character list supports name searches, element and weapon-type filters, and sorting by level, name, or artifact value. Selecting a character opens a detailed view of their constellation, talent levels, HP, ATK, CRIT stats, and equipped gear.</p>
+          <ul>
+            <li><strong>Weapon</strong> — review its level, refinement, base ATK, and secondary stat.</li>
+            <li><strong>Artifacts</strong> — check the slot, main stat, substats, enhancement counts, and set composition.</li>
+            <li><strong>Effective substats</strong> — review the selected character's scoring criteria and individual artifact scores.</li>
+          </ul>
+          <p>When evaluating equipment for a character's role, consider their talent levels, set effects, and required stats together to understand the build's strengths.</p>
+        </section>
+        <section class="guide-section" id="artifact-value">
+          <h2>How artifact value is calculated</h2>
+          <p>TeyTey evaluates artifacts by weighting recommended substats for each character. Different characters prioritize different attributes, so the calculation considers HP, ATK, CRIT, Elemental Mastery, Energy Recharge, and other relevant stats according to their own scoring profile.</p>
+          <div class="formula">Substat score = substat value ÷ maximum five-star roll × character weight × 10</div>
+          <p>The first two recommended substats receive a weight of 1.0, the next two receive 0.8, and the remaining recommended substats receive 0.6. When both CRIT Rate and CRIT DMG are recommended, both use the higher of their two weights. Substats outside the profile contribute a weight of zero.</p>
+          <h3>Example calculation</h3>
+          <div class="table-scroll"><table>
+            <thead><tr><th scope="col">Substat</th><th scope="col">Maximum roll</th><th scope="col">Example weight</th><th scope="col">Score</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">CRIT Rate 7.8%</th><td>3.89%</td><td>1.0</td><td>20.1</td></tr>
+              <tr><th scope="row">Energy Recharge 11.7%</th><td>6.48%</td><td>0.8</td><td>14.4</td></tr>
+            </tbody>
+          </table></div>
+          <p>The substat scores of an artifact are added and rounded to one decimal place. The sum of the equipped artifacts' scores is the character's total artifact value.</p>
+          <p class="note">Artifact value helps compare substat investment. When choosing a complete build, also consider main stats, set effects, CRIT balance, Energy Recharge requirements, and the results of DPS simulations.</p>
+        </section>
+        <section class="guide-section" id="dps">
+          <h2>Running single-character and party DPS simulations</h2>
+          <p>DPS means average damage per second. TeyTey uses the equipped weapon and artifacts along with character and talent information to calculate damage over the chosen combat duration.</p>
+          <ol>
+            <li>Select <strong>DPS Analysis</strong> at the top of the character list.</li>
+            <li>Select one character for a single-character simulation or up to four for a party. Drag party members to change their rotation order.</li>
+            <li>Confirm your selection, then set the duration, enemy level, resistance, and talent levels.</li>
+            <li>Choose whether to start with full energy and use normal or charged attacks between skills. In party mode you can also select combat roles for supported characters.</li>
+            <li>Select <strong>Run DPS simulation</strong> or <strong>Run party DPS simulation</strong> to see the results.</li>
+          </ol>
+          <p>Base talent levels default to the imported levels, or Lv. 8 when talent data is unavailable. Demo mode starts at Lv. 1. You can edit and restore those levels, and constellation-related talent bonuses are applied during calculation.</p>
+          <p>Party simulations require all selected characters to be supported by gcsim. Some characters have a basic single-character calculation only.</p>
+        </section>
+        <section class="guide-section" id="results">
+          <h2>Interpreting results and calculation assumptions</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th scope="col">Result</th><th scope="col">What to look for</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Average DPS / total damage</th><td>Average damage per second and total accumulated damage over the combat duration</td></tr>
+              <tr><th scope="row">Cumulative damage chart</th><td>When damage increases and how combat progresses</td></tr>
+              <tr><th scope="row">Damage by source</th><td>The contribution of normal attacks, skills, bursts, and other damage sources</td></tr>
+              <tr><th scope="row">Party members and reactions</th><td>Individual damage contributions, elemental reactions, swaps, and cast logs</td></tr>
+            </tbody>
+          </table></div>
+          <p>When comparing changes to gear or talent levels, keep the duration, enemy level, resistance, party composition, and combat roles consistent between simulations.</p>
+          <h3>Calculation assumptions and coverage</h3>
+          <p>Combat for supported characters uses the <a href="https://github.com/genshinsim/gcsim">gcsim</a> engine. It accounts for character and weapon levels, constellations, refinements, artifact stats, and set effects. Party simulations also calculate elemental reactions, energy distribution, buffs, and elemental resonance.</p>
+          <p>gcsim results average 32 simulations against a single target. They exclude external elemental auras, enemy attacks, and particles dropped by enemies. Automatic rotations, certain equipment effects, and character states may be approximated or have limited support. Some characters unavailable in gcsim use a separate single-character calculation based on talent multipliers and cooldowns.</p>
+          <p class="note">Actual combat can vary with enemy movement, attack patterns, player input, and party composition. Check the simulator's displayed calculation assumptions and coverage notes for your selected characters.</p>
+        </section>
+        <section class="guide-section" id="storage">
+          <h2>Saving and sharing data</h2>
+          <ul>
+            <li>Select <strong>Save card</strong> in the character detail view to download a PNG of the build.</li>
+            <li>Select <strong>Save party card</strong> to export an image of your team and combat analysis.</li>
+            <li>Select <strong>Backup</strong> in the header to download a JSON file you can import in another browser.</li>
+            <li>Your personal character data and language catalogs are stored in the current browser. Clearing the site's data removes them. Sync again after changing gear in the game to refresh your collection.</li>
+          </ul>
+          <p>The default viewer processes game data on your device. See the <a href="privacy.html#en">privacy policy</a> for more details.</p>
+        </section>
+        <section class="guide-section" id="faq">
+          <h2>Frequently asked questions</h2>
+          <h3>Some character or equipment names are missing translations.</h3>
+          <p>Sync again with TeyTey Sync or import a language catalog JSON file.</p>
+          <h3>My new equipment is missing from TeyTey.</h3>
+          <p>Check that the latest equipment appears in your HoYoLAB character list, then run the sync again.</p>
+          <h3>I cannot add a specific character to a party.</h3>
+          <p>Party simulations require gcsim-supported characters. Select characters marked Single only individually to run their simulations.</p>
+          <h3>How can I report a bug or suggest a feature?</h3>
+          <p>Open an issue on the <a href="https://github.com/KimChungHo/TeyTey/issues">TeyTey GitHub repository</a> with the feature you were using, steps to reproduce, and any relevant error messages. For extension issues, visit <a href="https://github.com/KimChungHo/TeyTey-Sync/issues">TeyTey Sync issues</a>.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <nav class="footer-links" aria-label="Service links"><a href="./">Character viewer</a><a href="privacy.html#en">Privacy policy</a><a href="licenses.html">Open source &amp; licenses</a><a href="https://github.com/KimChungHo/TeyTey/issues">Contact &amp; issues</a></nav>
+      <p>TeyTey is an unofficial fan project operated by KimChungHo and is unaffiliated with HoYoverse.</p>
+    </div>
+  </footer>
+</body>
+</html>

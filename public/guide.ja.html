@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="原神キャラクタービューアTeyTeyの体験モード、HoYoLAB連携、聖遺物スコアの計算方法、単体・パーティDPSの測定方法をご紹介します。">
+  <title>TeyTeyの紹介・使い方ガイド</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="guide.css">
+  <link rel="canonical" href="https://teytey.app/guide.ja.html">
+  <link rel="alternate" hreflang="ko" href="https://teytey.app/guide.html">
+  <link rel="alternate" hreflang="en" href="https://teytey.app/guide.en.html">
+  <link rel="alternate" hreflang="ja" href="https://teytey.app/guide.ja.html">
+  <link rel="alternate" hreflang="x-default" href="https://teytey.app/guide.en.html">
+  <noscript><style>.language-select { display: none; }</style></noscript>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="favicon.png" alt="">TeyTey</a>
+      <nav class="header-nav" aria-label="ページナビゲーション">
+        <a href="./">キャラクタービューア</a>
+        <div class="language-select">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+          <select aria-label="言語" onchange="location.assign(this.value)">
+            <option value="guide.html" lang="ko">한국어</option>
+            <option value="guide.en.html" lang="en">English</option>
+            <option value="guide.ja.html" lang="ja" selected>日本語</option>
+          </select>
+        </div>
+        <noscript><div class="language-fallback"><a href="guide.html" lang="ko" hreflang="ko">한국어</a><a href="guide.en.html" lang="en" hreflang="en">English</a><a href="guide.ja.html" lang="ja" hreflang="ja" aria-current="page">日本語</a></div></noscript>
+      </nav>
+    </div>
+  </header>
+  <main class="page">
+    <section class="hero" id="about" aria-labelledby="page-title">
+      <h1 id="page-title">TeyTeyの紹介・使い方ガイド</h1>
+      <p>TeyTey（テイテイ）は、原神の所持キャラクターと装備をまとめて確認し、聖遺物のサブ効果が各キャラクターにどれだけ有効かを評価し、現在のビルドで与えられるダメージを分析するために開発されたWebツールです。</p>
+      <p>キャラクターごとのビルドを確認し、最大4人のパーティで戦闘をシミュレーションできます。既定のビューアでは、ゲームデータの取得後の処理はブラウザ内で行われます。</p>
+      <div class="hero-actions"><a class="button" href="./">TeyTeyを開く →</a><a href="#getting-started">使い方を見る</a></div>
+    </section>
+    <div class="guide-layout">
+      <nav class="contents" aria-label="ガイドの目次">
+        <h2>目次</h2>
+        <ul>
+          <li><a href="#about">サービス紹介</a></li>
+          <li><a href="#getting-started">はじめ方とデータ連携</a></li>
+          <li><a href="#character-build">キャラクタービルドの確認</a></li>
+          <li><a href="#artifact-value">聖遺物スコアの計算</a></li>
+          <li><a href="#dps">DPSの測定方法</a></li>
+          <li><a href="#results">結果の見方と計算上の制限</a></li>
+          <li><a href="#storage">データの保存と共有</a></li>
+          <li><a href="#faq">よくある質問</a></li>
+        </ul>
+      </nav>
+      <div class="guide-sections">
+        <section class="guide-section" id="getting-started">
+          <h2>はじめ方とデータ連携</h2>
+          <h3>体験モード</h3>
+          <p>保存済みのキャラクターデータがない状態でアクセスすると、体験モードが自動的に開始されます。全7元素に対応するサンプルキャラクター14人は、全員Lv. 90、無凸、基礎天賦Lv. 1で、おすすめ武器と星5・+20の聖遺物を装備しています。</p>
+          <p>一覧からキャラクターを選択したり、DPS測定を実行したりできます。ヘッダーの体験モードボタンからいつでも利用でき、体験を終了するか自分のデータに戻るボタンで所持キャラクターの画面に戻れます。</p>
+          <h3>HoYoLABのデータ連携</h3>
+          <ol>
+            <li><a href="https://github.com/KimChungHo/TeyTey-Sync">TeyTey Syncブラウザ拡張機能</a>をインストールします。</li>
+            <li>HoYoLABにログインし、原神の戦績からキャラクター一覧ページを開きます。</li>
+            <li>TeyTey Syncのキャラクターデータ取得・ビューア連携機能を実行します。</li>
+            <li>TeyTeyが開いたら、同期されたキャラクターと装備を確認します。</li>
+          </ol>
+          <p>エクスポート済みのJSONファイルやバックアップがある場合は、ヘッダーの<strong>インポート</strong>から読み込めます。体験モード中に自分のデータを読み込むと、所持キャラクター一覧に切り替わります。</p>
+        </section>
+        <section class="guide-section" id="character-build">
+          <h2>キャラクタービルドの確認</h2>
+          <p>キャラクター一覧では、名前による検索、元素と武器の種類による絞り込み、レベル・名前・聖遺物スコアによる並べ替えができます。キャラクターを選択すると、命ノ星座、天賦レベル、HP・攻撃力・会心などのステータスと装備を確認できます。</p>
+          <ul>
+            <li><strong>武器</strong> — レベル、精錬ランク、基礎攻撃力、サブステータスを確認します。</li>
+            <li><strong>聖遺物</strong> — 装備部位、メイン効果、サブ効果、強化回数、セット構成を確認します。</li>
+            <li><strong>有効サブ効果</strong> — 選択したキャラクターの評価基準や個々の聖遺物スコアを確認します。</li>
+          </ul>
+          <p>キャラクターの役割に適した装備を検討する際は、天賦レベル、セット効果、必要なステータスも合わせて確認すると、ビルドの特徴を理解しやすくなります。</p>
+        </section>
+        <section class="guide-section" id="artifact-value">
+          <h2>聖遺物スコアの計算方法</h2>
+          <p>TeyTeyは、キャラクターごとにおすすめのサブ効果に重みを付けて聖遺物を評価します。重要なステータスはキャラクターによって異なるため、HP、攻撃力、会心、元素熟知、元素チャージ効率などを、それぞれの評価基準に基づいて比較します。</p>
+          <div class="formula">サブ効果スコア = サブ効果の数値 ÷ 星5の強化1回の最大値 × キャラクター別の重み × 10</div>
+          <p>おすすめの上位2種類には1.0、次の2種類には0.8、それ以降には0.6の重みを適用します。会心率と会心ダメージの両方がおすすめに含まれる場合は、2つのうち高い方の重みを両方に適用します。評価対象外のサブ効果の重みは0です。</p>
+          <h3>計算例</h3>
+          <div class="table-scroll"><table>
+            <thead><tr><th scope="col">サブ効果</th><th scope="col">強化1回の最大値</th><th scope="col">重みの例</th><th scope="col">スコア</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">会心率 7.8%</th><td>3.89%</td><td>1.0</td><td>20.1</td></tr>
+              <tr><th scope="row">元素チャージ効率 11.7%</th><td>6.48%</td><td>0.8</td><td>14.4</td></tr>
+            </tbody>
+          </table></div>
+          <p>聖遺物1つのサブ効果スコアを合計し、小数第1位までの値に丸めます。装備中の各聖遺物のスコアを合計したものが、キャラクターの聖遺物合計スコアです。</p>
+          <p class="note">聖遺物スコアはサブ効果の成長価値を比較する指標です。ビルド全体を評価する際は、メイン効果、セット効果、会心のバランス、必要な元素チャージ効率、DPS測定結果も合わせてご確認ください。</p>
+        </section>
+        <section class="guide-section" id="dps">
+          <h2>単体・パーティDPSの測定方法</h2>
+          <p>DPSは1秒あたりの平均ダメージを意味します。TeyTeyは、装備中の武器・聖遺物、キャラクターと天賦の情報をもとに、設定した戦闘時間中のダメージを計算します。</p>
+          <ol>
+            <li>キャラクター一覧上部の<strong>DPS測定</strong>を選択します。</li>
+            <li>単体測定は1人、パーティ測定は最大4人を選びます。パーティメンバーをドラッグするとローテーション順を変更できます。</li>
+            <li>確認を押し、測定時間、敵レベル、耐性、天賦レベルを設定します。</li>
+            <li>元素エネルギー満タンで開始するか、スキル間に通常・重撃を使用するかを設定します。パーティ測定では対応するキャラクターの戦闘時の役割も選択できます。</li>
+            <li><strong>DPS測定開始</strong>または<strong>パーティDPS測定開始</strong>を押し、結果を確認します。</li>
+          </ol>
+          <p>基礎天賦レベルは同期した値が使われ、データがない場合は初期値8になります。体験モードの初期値は1です。手動で変更して元の値に戻すこともでき、命ノ星座による天賦レベルボーナスは計算時に反映されます。</p>
+          <p>パーティ計算には、選んだ全員がgcsimに対応している必要があります。一部のキャラクターは単体の基本計算のみ対応しています。</p>
+        </section>
+        <section class="guide-section" id="results">
+          <h2>結果の見方と計算条件</h2>
+          <div class="table-scroll"><table>
+            <thead><tr><th scope="col">結果項目</th><th scope="col">確認内容</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">平均DPS・合計ダメージ</th><td>戦闘中の1秒あたりの平均ダメージと累積ダメージの合計</td></tr>
+              <tr><th scope="row">累積ダメージグラフ</th><td>ダメージが増加するタイミングと戦闘の流れ</td></tr>
+              <tr><th scope="row">ダメージ源別ダメージ</th><td>通常攻撃、元素スキル、元素爆発などのダメージ割合</td></tr>
+              <tr><th scope="row">メンバー別ダメージと反応</th><td>各キャラクターのダメージ貢献度、元素反応、交代やスキルの使用履歴</td></tr>
+            </tbody>
+          </table></div>
+          <p>装備や天賦レベルを変更した影響を比較するときは、測定時間、敵レベル、耐性、パーティ編成、戦闘時の役割を同じ設定にすると比較しやすくなります。</p>
+          <h3>計算条件と対応範囲</h3>
+          <p>対応キャラクターの戦闘計算には<a href="https://github.com/genshinsim/gcsim">gcsim</a>エンジンを使用します。キャラクターと武器のレベル、命ノ星座、精錬、聖遺物の効果とセット効果を反映します。パーティ計算では元素反応、元素粒子によるエネルギー分配、バフ、元素共鳴も処理します。</p>
+          <p>gcsimの結果は単一の敵に対する32回のシミュレーションの平均値です。外部からの元素付着、敵の攻撃、敵がドロップする元素粒子は計算対象外です。自動ローテーション、一部の装備効果やキャラクターの状態には近似処理や対応範囲の制限があります。gcsim未対応の一部キャラクターには、天賦倍率とクールタイムに基づく単体の基本計算が用意されています。</p>
+          <p class="note">実際の戦闘では、敵の移動や攻撃パターン、プレイヤーの操作、パーティ編成などによって結果が変わります。選択したキャラクターの測定画面に表示される計算条件や対応範囲もご確認ください。</p>
+        </section>
+        <section class="guide-section" id="storage">
+          <h2>データの保存と共有</h2>
+          <ul>
+            <li>キャラクター詳細画面の<strong>カードを保存</strong>からビルドのPNG画像をダウンロードできます。</li>
+            <li>パーティ画面の<strong>パーティカードを保存</strong>から、編成と戦闘分析情報を画像として保存できます。</li>
+            <li>ヘッダーの<strong>バックアップ</strong>ボタンでJSONファイルをダウンロードし、別のブラウザで読み込めます。</li>
+            <li>個人のキャラクターデータと言語辞書は現在のブラウザに保存され、サイトデータを削除すると消去されます。ゲーム内で装備を変更した場合は再連携すると更新できます。</li>
+          </ul>
+          <p>既定のビューアはゲームデータを端末内で処理します。詳しくは<a href="privacy.html#ja">プライバシーポリシー</a>をご確認ください。</p>
+        </section>
+        <section class="guide-section" id="faq">
+          <h2>よくある質問</h2>
+          <h3>キャラクター名や装備名が翻訳されません。</h3>
+          <p>TeyTey Syncで再取得するか、言語辞書のJSONファイルをインポートしてください。</p>
+          <h3>ゲーム内で変更した装備が反映されません。</h3>
+          <p>HoYoLABのキャラクター一覧に最新の装備が表示されていることを確認してから、再連携してください。</p>
+          <h3>パーティに特定のキャラクターを追加できません。</h3>
+          <p>パーティ測定はgcsim対応キャラクターのみ利用できます。単体専用と表示されているキャラクターは、1人だけ選択して測定してください。</p>
+          <h3>不具合を報告したり機能を提案したりしたいです。</h3>
+          <p><a href="https://github.com/KimChungHo/TeyTey/issues">TeyTeyのGitHub Issues</a>に、使用していた機能、再現手順、必要に応じてエラーメッセージを記載してください。拡張機能の不具合は<a href="https://github.com/KimChungHo/TeyTey-Sync/issues">TeyTey Sync Issues</a>で受け付けています。</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <nav class="footer-links" aria-label="サービス関連リンク"><a href="./">キャラクタービューア</a><a href="privacy.html#ja">プライバシーポリシー</a><a href="licenses.html">オープンソース・ライセンス</a><a href="https://github.com/KimChungHo/TeyTey/issues">お問い合わせ・不具合報告</a></nav>
+      <p>TeyTeyはKimChungHoが運営する非公式のファンプロジェクトであり、HoYoverseとは提携していません。</p>
+    </div>
+  </footer>
+</body>
+</html>
