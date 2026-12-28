@@ -7,6 +7,7 @@ import {talentFields} from './talents'
 
 type Props={
   members:PartyMemberOptions[]
+  metrics:readonly (readonly [string,string])[]
   tr:(...names:LocalizedText)=>string
   name:(group:CatalogGroup,id:number|undefined)=>string
   color:(element:string)=>string
@@ -16,7 +17,7 @@ type Props={
 const statIds=[2000,2001,2002,28,20,22,23]
 const talentIcons=[Swords,Sparkles,Zap]
 
-export function PartyCard({members,tr,name,color,captureRef}:Props){
+export function PartyCard({members,metrics,tr,name,color,captureRef}:Props){
   return <div className="party-card-offscreen" aria-hidden="true">
     <div className="party-card-image" ref={captureRef}>
       {members.map(({character,talents})=>{
@@ -70,6 +71,12 @@ export function PartyCard({members,tr,name,color,captureRef}:Props){
           </div>
         </article>
       })}
+      <div className="party-card-metrics">
+        {metrics.map(([label,value])=><div className="party-card-metric" key={label}>
+          <h3>{label}</h3>
+          <strong>{value}</strong>
+        </div>)}
+      </div>
     </div>
   </div>
 }

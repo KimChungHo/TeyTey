@@ -169,7 +169,7 @@
 .party-card-image{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:1280px;padding:12px;background:#101620;color:#edf0f5}
 .party-card-member{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;padding:16px;border:1px solid #405069;border-top:3px solid var(--element);border-radius:12px;background:#1a2432}
 .party-card-build{display:flex;flex-direction:column;gap:12px;min-width:0}
-.party-card-build h2{color:var(--element);font-size:23px;font-weight:850;text-align:center;overflow-wrap:anywhere}
+.party-card-build h2{color:var(--element);font-size:23px;font-weight:850;text-align:center;word-break:keep-all}
 .party-card-equipment{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;flex:1}
 .party-card-character{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0}
 .party-card-portrait{width:120px;height:120px;display:grid;place-items:center;border:1px solid var(--element);border-radius:10px;overflow:hidden}
@@ -178,7 +178,8 @@
 .party-card-items{display:flex;flex-direction:column;gap:7px;min-width:0}
 .party-card-item{display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px;align-items:center;line-height:1.25}
 .party-card-item-icon{width:54px;height:54px;border-radius:8px;display:grid;place-items:center;background-color:#283648;overflow:hidden}
-.party-card-item b{display:block;font-size:15px;color:#edf0f5;overflow-wrap:anywhere}
+.party-card-item b{display:block;font-size:15px;color:#edf0f5;word-break:keep-all;overflow-wrap:normal}
+.party-card-image:lang(ja) .party-card-item b,.party-card-image:lang(ja) .party-card-build h2{word-break:normal}
 .party-card-item small{display:block;margin-top:3px;font-size:13px;color:#e9bc83;font-weight:700}
 .party-card-set{grid-template-columns:38px minmax(0,1fr)}
 .party-card-set .party-card-item-icon{width:38px;height:38px}
@@ -192,6 +193,12 @@
 .party-card-stat{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border-radius:5px;background:#17212e;flex:1;font-size:14px;color:#b4c0d2}
 .party-card-stat strong{color:#edf0f5;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .party-card-stat:nth-last-child(-n+3) strong{color:#e9bc83}
+.party-card-metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.party-card-metric{padding:14px 18px;border:1px solid #405069;border-radius:12px;background:#1a2432;text-align:center}
+.party-card-metric h3{font-size:15px;font-weight:650;color:#b4c0d2}
+.party-card-metric strong{display:block;margin-top:4px;font-size:30px;font-weight:800;color:#edf0f5;font-variant-numeric:tabular-nums}
+.party-card-metric:first-child{border-color:#a58257;background:linear-gradient(125deg,#3b342e,#1a2432 80%)}
+.party-card-metric:first-child strong{color:#e9bc83}
 @media(max-width:600px){.dps-panel-heading{flex-wrap:wrap}.party-card-actions{margin-left:auto}}
 
 .substat-label{display:grid;grid-template-columns:14px minmax(0,1fr);gap:4px;align-items:start;min-width:0;overflow-wrap:anywhere}.substat-roll-slot{display:grid;place-items:center;min-height:14px}.substat-roll{display:grid;place-items:center;width:14px;height:14px;border-radius:50%;background:#e9bc83;color:#17202c;font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
