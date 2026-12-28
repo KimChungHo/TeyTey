@@ -90,7 +90,23 @@ function Build({character:c}:{character:Character}) {
 
 function App() {
   const [language,setLanguage]=useState(initialLanguage)
-  useEffect(()=>{localStorage.setItem('viewer-language',language);document.documentElement.lang=language},[language])
+  useEffect(()=>{
+    localStorage.setItem('viewer-language',language)
+    document.documentElement.lang=language
+    const index=localeIndex[language]
+    const titles:LocalizedText=[
+      'TeyTey 테이테이 | 원신 캐릭터 뷰어 및 DPS 시뮬레이터',
+      'TeyTey | Genshin Impact Character Viewer & DPS Simulator',
+      'TeyTey | 原神キャラクタービューア・DPSシミュレーター',
+    ]
+    const descriptions:LocalizedText=[
+      '테이테이(TeyTey)는 원신 캐릭터와 장비를 조회하고 성유물 밸류를 평가하며 단일 및 최대 4인 파티 DPS를 시뮬레이션하는 무료 웹 도구입니다. 호요랩 연동과 체험 모드를 지원합니다.',
+      'Review Genshin Impact character builds, score artifacts and simulate single-character or four-member party DPS for free. Try Demo mode or import your HoYoLAB data with TeyTey Sync.',
+      '原神のキャラクターと装備を確認し、聖遺物スコアを評価して単体・最大4人のパーティDPSを無料で計算できます。HoYoLAB連携と体験モードに対応しています。',
+    ]
+    document.title=titles[index]
+    document.querySelector('meta[name="description"]')?.setAttribute('content',descriptions[index])
+  },[language])
   return <LanguageContext.Provider value={language}><Viewer setLanguage={setLanguage}/></LanguageContext.Provider>
 }
 function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
@@ -275,7 +291,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     <div className="topline collection-heading"><div>
       {current&&<button className="back-button" onClick={backToCollection}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>}
       <div className="collection-title-row">
-        <h2>{current?name('characters',current.id):tr('모든 캐릭터','All characters','全キャラクター')} {!current&&data&&<span className="collection-count">{data.characters.length}</span>}</h2>
+        {current?<h2>{name('characters',current.id)}</h2>:<h1>{tr('모든 캐릭터','All characters','全キャラクター')} {data&&<span className="collection-count">{data.characters.length}</span>}</h1>}
         {!current&&<button type="button" className="primary dps-menu-item" onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button>}
       </div>
       <p>{demoMode?tr('추천 장비로 구성한 샘플 캐릭터','Sample characters with recommended gear','おすすめ装備のサンプルキャラクター'):data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>

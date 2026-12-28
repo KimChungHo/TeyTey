@@ -12,7 +12,7 @@ TeyTey는 호요랩(HoYoLAB)에서 가져온 원신 캐릭터와 장비를 한�
 
 ### 호요랩에서 데이터 가져오기
 
-**TeyTey Sync는 Chrome 웹 스토어 출시 예정입니다.**
+**[Chrome 웹 스토어에서 TeyTey Sync 설치하기](https://chromewebstore.google.com/detail/teytey-sync/jgeeimhemaogimgmppglppajnfjlfbil)**
 
 1. TeyTey Sync 브라우저 확장 프로그램을 설치합니다.
 2. 호요랩에 로그인하고 원신 전적의 캐릭터 목록 페이지를 엽니다.
@@ -69,7 +69,7 @@ TeyTey Sync로 데이터를 동기화하거나 기존 JSON 파일을 가져와 �
 ## 문의 및 출처
 
 - [TeyTey 오류 제보 및 기능 제안](https://github.com/KimChungHo/TeyTey/issues)
-- TeyTey Sync 확장 프로그램 (Chrome 웹 스토어 출시 예정)
+- [TeyTey Sync 확장 프로그램 (Chrome 웹 스토어)](https://chromewebstore.google.com/detail/teytey-sync/jgeeimhemaogimgmppglppajnfjlfbil)
 - [gcsim 전투 시뮬레이션 엔진](https://github.com/genshinsim/gcsim) 및 [엔진 라이선스·수정 내역](public/gcsim/NOTICE.md)
 - [genshin-db 게임 데이터](https://github.com/theBowja/genshin-db)
 

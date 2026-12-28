@@ -12,7 +12,7 @@ TeyTeyは、HoYoLABから取得した原神のキャラクターや装備を一�
 
 ### HoYoLABからデータを取得する
 
-**TeyTey SyncはChromeウェブストアで公開予定です。**
+**[ChromeウェブストアからTeyTey Syncをインストール](https://chromewebstore.google.com/detail/teytey-sync/jgeeimhemaogimgmppglppajnfjlfbil)**
 
 1. ブラウザ拡張機能の TeyTey Sync をインストールします。
 2. HoYoLABにログインし、原神の戦績からキャラクター一覧ページを開きます。
@@ -69,7 +69,7 @@ HoYoLABで最新のキャラクター情報を確認し、拡張機能でデー�
 ## お問い合わせ・使用データ
 
 - [TeyTeyの不具合報告・機能提案](https://github.com/KimChungHo/TeyTey/issues)
-- TeyTey Syncブラウザ拡張機能（Chromeウェブストアで公開予定）
+- [TeyTey Syncブラウザ拡張機能（Chromeウェブストア）](https://chromewebstore.google.com/detail/teytey-sync/jgeeimhemaogimgmppglppajnfjlfbil)
 - [gcsim戦闘シミュレーションエンジン](https://github.com/genshinsim/gcsim)・[エンジンのライセンスと変更内容](public/gcsim/NOTICE.md)
 - [genshin-dbゲームデータ](https://github.com/theBowja/genshin-db)
 

@@ -20,7 +20,7 @@
 .collection-main .collection-heading>div{width:100%}
 .collection-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .collection-title-row .dps-menu-item{flex-shrink:0}
-.collection-heading h2{font-size:30px;display:flex;align-items:center;gap:12px}
+.collection-heading h1,.collection-heading h2{font-size:30px;display:flex;align-items:center;gap:12px;font-weight:800;margin:5px 0 4px;letter-spacing:-.5px}
 .collection-count{font-size:14px;font-weight:700;color:#e9bc83;background:#e9bc8312;border:1px solid #e9bc8340;border-radius:8px;padding:4px 10px;letter-spacing:0}
 .back-button{padding:8px 12px;margin-bottom:12px}
 .collection-panel{border:1px solid #303d50;background:linear-gradient(145deg,#202b3a 0%,#171f2c 65%);border-radius:18px;padding:26px 30px 32px}
@@ -65,7 +65,7 @@
 .filter-dialog-actions button{flex:1;padding:12px}
 @media(max-width:1050px){.character-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:20px 16px}}
 @media(max-width:850px){.character-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 14px}.collection-main,.detail-main{padding:24px 20px}.collection-panel{padding:20px}}
-@media(max-width:600px){.collection-main,.detail-main{padding:18px 12px}.collection-heading h2{font-size:24px}.collection-panel{padding:14px}.collection-toolbar{flex-wrap:wrap;gap:10px}.collection-search{width:100%}.collection-controls{width:100%;justify-content:space-between}.character-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:17px 10px}.character-element,.character-constellation{top:5px;font-size:10px;padding:3px 4px}.character-element{left:5px}.character-constellation{right:5px}.character-name{font-size:12px}.filter-dialog-body{padding:18px}.filter-options label{padding:10px 8px;font-size:12px}}
+@media(max-width:600px){.collection-main,.detail-main{padding:18px 12px}.collection-heading h1,.collection-heading h2{font-size:24px}.collection-panel{padding:14px}.collection-toolbar{flex-wrap:wrap;gap:10px}.collection-search{width:100%}.collection-controls{width:100%;justify-content:space-between}.character-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:17px 10px}.character-element,.character-constellation{top:5px;font-size:10px;padding:3px 4px}.character-element{left:5px}.character-constellation{right:5px}.character-name{font-size:12px}.filter-dialog-body{padding:18px}.filter-options label{padding:10px 8px;font-size:12px}}
 @media(max-width:360px){.character-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .dps-menu-item{white-space:nowrap;font-weight:700}

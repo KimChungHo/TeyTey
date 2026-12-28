@@ -12,7 +12,7 @@ When you visit without saved data, **Demo mode** opens with 14 sample characters
 
 ### Import your data from HoYoLAB
 
-**TeyTey Sync is coming soon to the Chrome Web Store.**
+**[Install TeyTey Sync from the Chrome Web Store](https://chromewebstore.google.com/detail/teytey-sync/jgeeimhemaogimgmppglppajnfjlfbil)**
 
 1. Install the TeyTey Sync browser extension.
 2. Sign in to HoYoLAB and open the character list in your Genshin Impact Battle Chronicle.
@@ -69,7 +69,7 @@ Check your latest character information on HoYoLAB and fetch the data again usin
 ## Feedback and credits
 
 - [Report a TeyTey issue or suggest a feature](https://github.com/KimChungHo/TeyTey/issues)
-- TeyTey Sync browser extension (coming soon to the Chrome Web Store)
+- [TeyTey Sync browser extension (Chrome Web Store)](https://chromewebstore.google.com/detail/teytey-sync/jgeeimhemaogimgmppglppajnfjlfbil)
 - [gcsim combat simulation engine](https://github.com/genshinsim/gcsim) and [engine license and modifications](public/gcsim/NOTICE.md)
 - [genshin-db game data](https://github.com/theBowja/genshin-db)
 
