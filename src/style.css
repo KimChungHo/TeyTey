@@ -162,11 +162,10 @@
 @media(max-width:600px){.party-slot-order{width:18px;height:18px;font-size:10px;left:4px;top:4px}.party-slot-remove{right:4px;top:4px;width:12px}.party-slot.filled span:not(.party-slot-order){font-size:10px}.party-settings-grid{grid-template-columns:1fr}.party-rotation-summary{gap:5px}.party-rotation-summary>span{padding:5px 7px;font-size:11px}.party-result-table{min-width:540px}}
 
 .app-footer{flex-wrap:wrap;gap:10px}.privacy-link{color:#e9bc83;text-underline-offset:3px}
-.demo-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:12px 16px;border:1px solid #344054;border-radius:12px;background:#1a2432}
+.demo-banner{margin-bottom:16px;padding:12px 16px;border:1px solid #344054;border-radius:12px;background:#1a2432}
 .demo-banner.active{border-color:#a77b48;background:#272521}
 .demo-banner strong{display:flex;align-items:center;gap:7px;color:#edc18a;margin-bottom:5px}
 .demo-banner p{font-size:12px;color:#c4cfdf;line-height:1.6}
-.demo-banner button{flex-shrink:0}
 .weapon-icon{display:grid;place-items:center;color:#f0c27b}
 
 /* Fixed-size party card exported independently of the viewport. */
