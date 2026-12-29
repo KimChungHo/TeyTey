@@ -1070,22 +1070,31 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
   }
   return `${swap} if .${key}.onfield${available} { ${actions} }`
 }
-export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>&{cycleMode?:'basic'|'custom';customCycle?:readonly CustomCycleStep[]}
+export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>&{cycleMode?:'basic'|'custom';customCycle?:readonly CustomCycleStep[];startupCycle?:readonly CustomCycleStep[]}
 export const MAX_PARTY_SIZE=4
 export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS){
   if(members.length<2||members.length>MAX_PARTY_SIZE)throw new Error('Party simulation requires 2 to 4 characters.')
   const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
   if(new Set(configs.map(c=>c.key)).size!==members.length)throw new Error('Party characters must be unique.')
-  const trackNeuvilletteDroplets=options.cycleMode==='custom'&&Boolean(options.customCycle?.some(step=>step.action==='neuvilletteDropletCharge'))
-  const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,...(trackNeuvilletteDroplets?['let neuvilletteDropletReadyFrame = 0;']:[]),'while 1 {','  let cycleStart = f();']
-  if(options.cycleMode==='custom'){
-    if(!options.customCycle?.length)throw new Error('Custom cycle requires at least one action.')
-    for(const [index,step] of options.customCycle.entries()){
+  const startupCycle=options.startupCycle??[]
+  const customCycle=options.customCycle??[]
+  const trackNeuvilletteDroplets=options.cycleMode==='custom'&&[...startupCycle,...customCycle].some(step=>step.action==='neuvilletteDropletCharge')
+  const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,...(trackNeuvilletteDroplets?['let neuvilletteDropletReadyFrame = 0;']:[])]
+  function appendCustomSteps(steps:readonly CustomCycleStep[],offset:number,indent:string){
+    for(const [index,step] of steps.entries()){
       if(step.memberIndex===null||step.action===null)throw new Error('Invalid custom cycle action.')
       const member=members[step.memberIndex],config=configs[step.memberIndex]
       if(!member||!config||!getCustomCycleActions(member.character).includes(step.action)&&!(config.key==='anastasya'&&step.action==='skill'))throw new Error('Invalid custom cycle action.')
-      lines.push(`  ${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,index+1)}`)
+      lines.push(`${indent}${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1)}`)
     }
+  }
+  if(options.cycleMode==='custom'){
+    if(!customCycle.length)throw new Error('Custom cycle requires at least one repeating action.')
+    appendCustomSteps(startupCycle,0,'')
+  }
+  lines.push('while 1 {','  let cycleStart = f();')
+  if(options.cycleMode==='custom'){
+    appendCustomSteps(customCycle,startupCycle.length,'  ')
   }else configs.forEach(({key},index)=>{
     const role=getPartyMemberRole(members[index])
     const turn=`if !.${key}.onfield { ${key} swap; } ${partyRotation(key,options.useNormals,role).actions}`

@@ -9,6 +9,10 @@ import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,MAX_CUSTOM_CYCLE_REPEAT
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
 import {loadPartyCycle,savePartyCycle,loadNamedPartyCycle,saveNamedPartyCycle,renameNamedPartyCycle,deleteNamedPartyCycle,type PartyCycleSettings,type PartyCycleStorageStatus} from './partyCycleStorage'
 
+type CycleSection='startupCycle'|'customCycle'
+type CycleSteps=Pick<PartyCycleSettings,CycleSection>
+type CyclePosition={section:CycleSection;index:number}
+const cycleSections:CycleSection[]=['startupCycle','customCycle']
 type Props={characters:Character[];demoMode?:boolean;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
 const integer=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,Math.round(Number.isFinite(value)?value:min)))
 const average=(value:number)=>Number.isInteger(value)?String(value):value.toFixed(1)
@@ -37,22 +41,24 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [selectedPreset,setSelectedPreset]=useState(initialCycle.activeName??initialCycle.presetNames[0]??'')
   const [cycleName,setCycleName]=useState(initialCycle.activeName??'')
   const [renameValue,setRenameValue]=useState<string|null>(null)
-  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.map((character,memberIndex)=>({memberIndex,action:getDefaultCustomCycleAction(character)})),...initialCycle.settings}))
-  const [cycleHistory,setCycleHistory]=useState<{past:(readonly CustomCycleStep[])[];future:(readonly CustomCycleStep[])[]}>({past:[],future:[]})
+  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',startupCycle:[],customCycle:characters.map((character,memberIndex)=>({memberIndex,action:getDefaultCustomCycleAction(character)})),...initialCycle.settings}))
+  const [cycleHistory,setCycleHistory]=useState<{past:CycleSteps[];future:CycleSteps[]}>({past:[],future:[]})
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
   const [savingCard,setSavingCard]=useState(false)
   const [cardStatus,setCardStatus]=useState<LocalizedText|null>(null)
-  const [cycleDrag,setCycleDrag]=useState<{from:number;before:number|null}|null>(null)
+  const [cycleDrag,setCycleDrag]=useState<{from:CyclePosition;before:CyclePosition|null}|null>(null)
   const cycleRows=useRef<HTMLDivElement>(null)
-  const cyclePointer=useRef<{id:number;from:number;startY:number;x:number;y:number;moved:boolean}|null>(null)
+  const cyclePointer=useRef<{id:number;from:CyclePosition;startY:number;x:number;y:number;moved:boolean}|null>(null)
   const partyCard=useRef<HTMLDivElement>(null)
   const currentRun=useRef<AbortController|null>(null)
   const running=progress!==null
   const customMode=options.cycleMode==='custom'
   const customCycle=options.customCycle??[]
-  const canRunCustomCycle=customCycle.length>0&&customCycle.every(step=>step.memberIndex!==null&&step.action!==null)
+  const startupCycle=options.startupCycle??[]
+  const cycles:CycleSteps={startupCycle,customCycle}
+  const canRunCustomCycle=customCycle.length>0&&[...startupCycle,...customCycle].every(step=>step.memberIndex!==null&&step.action!==null)
   const trimmedCycleName=cycleName.trim()
   const overwritingCycle=presetNames.includes(trimmedCycleName)
   const cycleStorageWarning=['unavailable','load-error','save-error','name-conflict','invalid-name','preset-missing'].includes(cycleStorageStatus)
@@ -70,7 +76,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
         if(speed){
           window.scrollBy({top:speed,behavior:'instant'})
           const before=getCycleDropPosition(pointer.x,pointer.y)
-          setCycleDrag(previous=>previous&&previous.before!==before?{...previous,before}:previous)
+          setCycleDrag(previous=>previous?{...previous,before}:previous)
         }
       }
       frame=requestAnimationFrame(autoScroll)
@@ -86,41 +92,41 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const invalidate=()=>{setResult(null);setError('')}
   function updateOption<K extends keyof PartySimulationOptions>(key:K,value:PartySimulationOptions[K]){setOptions(previous=>({...previous,[key]:value}));invalidate()}
   function updateCycle(update:Partial<PartyCycleSettings>){
-    if(update.customCycle!==undefined){
-      if(!recordCycleEdit(update.customCycle))return
+    if(update.customCycle!==undefined||update.startupCycle!==undefined){
+      if(!recordCycleEdit({...cycles,...update}))return
     }
     applyCycle(update)
   }
-  function recordCycleEdit(next:readonly CustomCycleStep[]){
-    if(next.length===customCycle.length&&next.every((step,index)=>{
-      const previous=customCycle[index]
+  function recordCycleEdit(next:CycleSteps){
+    if(cycleSections.every(section=>next[section].length===cycles[section].length&&next[section].every((step,index)=>{
+      const previous=cycles[section][index]
       return step.memberIndex===previous.memberIndex&&step.action===previous.action&&getCustomCycleRepeatCount(step)===getCustomCycleRepeatCount(previous)
-    }))return false
-    setCycleHistory(previous=>({past:[...previous.past,customCycle],future:[]}))
+    })))return false
+    setCycleHistory(previous=>({past:[...previous.past,cycles],future:[]}))
     return true
   }
   function applyCycle(update:Partial<PartyCycleSettings>){
-    const next:PartyCycleSettings={cycleMode:options.cycleMode??'basic',customCycle,...update}
+    const next:PartyCycleSettings={cycleMode:options.cycleMode??'basic',...cycles,...update}
     setOptions(previous=>({...previous,...next}));invalidate()
     // Save synchronously so a refresh or immediate party change cannot lose edits.
-    if(update.customCycle===undefined&&['unavailable','load-error'].includes(cycleStorageStatus))return
+    if(update.customCycle===undefined&&update.startupCycle===undefined&&['unavailable','load-error'].includes(cycleStorageStatus))return
     setCycleStorageStatus(savePartyCycle(characters,Boolean(demoMode),next,activePresetName))
   }
   function undoCycle(){
     const previous=cycleHistory.past.at(-1)
     if(!previous||running||cyclePointer.current)return
-    setCycleHistory({past:cycleHistory.past.slice(0,-1),future:[customCycle,...cycleHistory.future]})
-    applyCycle({customCycle:previous})
+    setCycleHistory({past:cycleHistory.past.slice(0,-1),future:[cycles,...cycleHistory.future]})
+    applyCycle(previous)
   }
   function redoCycle(){
     const next=cycleHistory.future[0]
     if(!next||running||cyclePointer.current)return
-    setCycleHistory({past:[...cycleHistory.past,customCycle],future:cycleHistory.future.slice(1)})
-    applyCycle({customCycle:next})
+    setCycleHistory({past:[...cycleHistory.past,cycles],future:cycleHistory.future.slice(1)})
+    applyCycle(next)
   }
   function saveNamedCycle(){
     if(running||!trimmedCycleName)return
-    const saved=saveNamedPartyCycle(characters,Boolean(demoMode),trimmedCycleName,{cycleMode:'custom',customCycle})
+    const saved=saveNamedPartyCycle(characters,Boolean(demoMode),trimmedCycleName,{cycleMode:'custom',...cycles})
     setCycleStorageStatus(saved.status)
     if(saved.presetNames){
       setPresetNames(saved.presetNames)
@@ -135,7 +141,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     const loaded=loadNamedPartyCycle(characters,Boolean(demoMode),selectedPreset)
     if(!loaded.settings){setCycleStorageStatus(loaded.status);return}
     const settings=loaded.settings
-    recordCycleEdit(settings.customCycle)
+    recordCycleEdit(settings)
     setOptions(previous=>({...previous,...settings}));invalidate()
     setPresetNames(loaded.presetNames)
     setActivePresetName(selectedPreset)
@@ -173,36 +179,43 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       setRenameValue(null)
     }
   }
-  function updateCycleStep(index:number,step:CustomCycleStep){
+  function updateCycleStep(section:CycleSection,index:number,step:CustomCycleStep){
     const next={...step,repeatCount:isRepeatableCustomCycleAction(step.action)?getCustomCycleRepeatCount(step):undefined}
-    updateCycle({customCycle:customCycle.map((row,i)=>i===index?next:row)})
+    updateCycle({[section]:cycles[section].map((row,i)=>i===index?next:row)})
   }
-  function addCycleStep(){
-    updateCycle({customCycle:[...customCycle,{memberIndex:null,action:null}]})
+  function addCycleStep(section:CycleSection){
+    updateCycle({[section]:[...cycles[section],{memberIndex:null,action:null}]})
   }
-  function moveCycleStep(from:number,before:number){
-    const to=before>from?before-1:before
-    if(from===to||from<0||from>=customCycle.length||to<0||to>=customCycle.length)return
-    const reordered=[...customCycle]
-    const [step]=reordered.splice(from,1)
-    reordered.splice(to,0,step)
-    updateCycle({customCycle:reordered})
+  function moveCycleStep(from:CyclePosition,before:CyclePosition){
+    const to=before.index-(from.section===before.section&&before.index>from.index?1:0)
+    if(from.section===before.section&&from.index===to)return
+    const source=[...cycles[from.section]]
+    const [step]=source.splice(from.index,1)
+    if(!step)return
+    const destination=from.section===before.section?source:[...cycles[before.section]]
+    destination.splice(to,0,step)
+    updateCycle({[from.section]:source,[before.section]:destination})
   }
-  function getCycleDropPosition(x:number,y:number){
-    const list=cycleRows.current
-    if(!list)return null
-    const bounds=list.getBoundingClientRect()
-    if(x<bounds.left||x>bounds.right||y<bounds.top-16||y>bounds.bottom+16)return null
-    const rows=Array.from(list.children)
-    const before=rows.findIndex(row=>{
-      const bounds=row.getBoundingClientRect()
-      return y<bounds.top+bounds.height/2
-    })
-    return before===-1?rows.length:before
+  function getCycleDropPosition(x:number,y:number):CyclePosition|null{
+    const container=cycleRows.current
+    if(!container)return null
+    for(const section of cycleSections){
+      const list=container.querySelector<HTMLElement>(`[data-cycle-section="${section}"]`)
+      if(!list)continue
+      const bounds=list.getBoundingClientRect()
+      if(x<bounds.left||x>bounds.right||y<bounds.top-16||y>bounds.bottom+16)continue
+      const rows=Array.from(list.children)
+      const before=rows.findIndex(row=>{
+        const bounds=row.getBoundingClientRect()
+        return y<bounds.top+bounds.height/2
+      })
+      return {section,index:before===-1?rows.length:before}
+    }
+    return null
   }
-  function startCycleDrag(event:React.PointerEvent<HTMLButtonElement>,index:number){
+  function startCycleDrag(event:React.PointerEvent<HTMLButtonElement>,section:CycleSection,index:number){
     if(running||!event.isPrimary||event.button!==0)return
-    cyclePointer.current={id:event.pointerId,from:index,startY:event.clientY,x:event.clientX,y:event.clientY,moved:false}
+    cyclePointer.current={id:event.pointerId,from:{section,index},startY:event.clientY,x:event.clientX,y:event.clientY,moved:false}
     event.currentTarget.setPointerCapture(event.pointerId)
   }
   function moveCycleDrag(event:React.PointerEvent<HTMLButtonElement>){
@@ -226,13 +239,19 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     cyclePointer.current=null
     setCycleDrag(null)
   }
-  function moveCycleStepWithKeyboard(event:React.KeyboardEvent<HTMLButtonElement>,index:number){
+  function moveCycleStepWithKeyboard(event:React.KeyboardEvent<HTMLButtonElement>,section:CycleSection,index:number){
     if(running||cyclePointer.current||!['ArrowUp','ArrowDown'].includes(event.key))return
     event.preventDefault()
-    const to=index+(event.key==='ArrowUp'?-1:1)
-    if(to<0||to>=customCycle.length)return
-    moveCycleStep(index,to>index?to+1:to)
-    cycleRows.current?.querySelectorAll<HTMLButtonElement>('.party-cycle-grip')[to]?.focus()
+    const up=event.key==='ArrowUp'
+    const to=index+(up?-1:1)
+    let target:CyclePosition
+    if(to>=0&&to<cycles[section].length)target={section,index:up?to:to+1}
+    else if(up&&section==='customCycle')target={section:'startupCycle',index:startupCycle.length}
+    else if(!up&&section==='startupCycle')target={section:'customCycle',index:0}
+    else return
+    moveCycleStep({section,index},target)
+    const focusIndex=target.section===section?to:target.index
+    requestAnimationFrame(()=>cycleRows.current?.querySelector(`[data-cycle-section="${target.section}"]`)?.querySelectorAll<HTMLButtonElement>('.party-cycle-grip')[focusIndex]?.focus())
   }
   function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'combatRole'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
   function updateTalent(index:number,key:keyof TalentLevels,value:number){updateMember(index,{talents:{...members[index].talents,[key]:integer(value,1,10)}})}
@@ -344,33 +363,44 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
           </div>
           <small>{tr('현재 편집 내용은 자동 저장됩니다. 이름으로 저장한 싸이클을 변경하려면 다시 저장하거나 새 이름을 입력해 별도로 저장하세요.','The current draft is autosaved. Save again to update a named cycle, or enter a new name to save a separate cycle.','現在の編集内容は自動保存されます。名前付きサイクルを更新するには再保存し、新しい名前を入力すると別のサイクルとして保存できます。')}</small>
         </div>
-        <p className="party-rotation-note">{tr('위에서 아래로 행동을 실행하고 마지막 행동 이후 처음부터 반복합니다. 행동의 캐릭터가 달라지면 자동으로 교대하며, 사용할 수 없는 행동은 건너뜁니다.','Actions run from top to bottom and repeat from the beginning. The party automatically swaps when the action belongs to a different character. Unavailable actions are skipped.','上から順に行動し、最後まで進むと最初から繰り返します。行動するキャラクターが変わると自動で交代し、使用できない行動はスキップします。')}</p>
+        <p className="party-rotation-note">{tr('시동 싸이클은 처음 한 번만 실행하고, 이후 반복 싸이클을 계속 실행합니다. 캐릭터가 달라지면 자동으로 교대하며, 사용할 수 없는 행동은 건너뜁니다.','The startup cycle runs once, then the repeating cycle loops. The party automatically swaps characters and skips unavailable actions.','始動サイクルを最初に一度だけ実行し、その後は反復サイクルを繰り返します。キャラクターは自動で交代し、使用できない行動はスキップします。')}</p>
         <div className="party-cycle-toolbar">
-          <p className="party-cycle-hint">{tr('왼쪽 핸들을 드래그해 행동 순서를 변경하세요.','Drag the handles on the left to reorder actions.','左のハンドルをドラッグして行動順を変更できます。')}</p>
+          <p className="party-cycle-hint">{tr('왼쪽 핸들을 드래그해 행동 순서를 변경하거나 다른 싸이클로 옮길 수 있습니다.','Drag the handles on the left to reorder actions or move them between cycles.','左のハンドルをドラッグして行動順を変更したり、別のサイクルに移動したりできます。')}</p>
           <div className="party-cycle-history" role="group" aria-label={tr('편집 기록','Edit history','編集履歴')}>
             <button type="button" disabled={!cycleHistory.past.length||running||cycleDragging} onClick={undoCycle} title={tr('실행 취소','Undo','元に戻す')}><Undo2 size={20}/>{tr('뒤로','Undo','元に戻す')}</button>
             <button type="button" disabled={!cycleHistory.future.length||running||cycleDragging} onClick={redoCycle} title={tr('다시 실행','Redo','やり直し')}><Redo2 size={20}/>{tr('앞으로','Redo','やり直し')}</button>
           </div>
         </div>
-        <div className="party-cycle-rows" ref={cycleRows}>
-          {customCycle.map((step,index)=><div className={'party-cycle-row'+(cycleDrag?.from===index?' dragging':'')+(cycleDrag?.before===index&&cycleDrag.from!==index&&cycleDrag.from+1!==index?' drop-before':'')+(cycleDrag?.before===customCycle.length&&index===customCycle.length-1&&cycleDrag.from!==index?' drop-after':'')} key={index}>
-            <div className="party-cycle-order"><button type="button" className="party-cycle-grip" aria-label={`${index+1}. ${tr('행동 순서 변경 (위/아래 방향키)','Reorder action (up/down arrows)','行動順を変更（上下矢印キー）')}`} title={tr('드래그하여 순서 변경','Drag to reorder','ドラッグして並べ替え')} onPointerDown={event=>startCycleDrag(event,index)} onPointerMove={moveCycleDrag} onPointerUp={finishCycleDrag} onPointerCancel={cancelCycleDrag} onLostPointerCapture={cancelCycleDrag} onKeyDown={event=>moveCycleStepWithKeyboard(event,index)} onDragStart={event=>event.preventDefault()}><GripVertical size={18}/></button><span className="party-cycle-number">{index+1}</span></div>
-            <select aria-label={`${index+1}. ${tr('캐릭터','Character','キャラクター')}`} value={step.memberIndex??''} onChange={e=>{const memberIndex=Number(e.target.value);const character=members[memberIndex].character;const actions=getCustomCycleActions(character);updateCycleStep(index,{...step,memberIndex,action:step.action===null||actions.includes(step.action)?step.action:getDefaultCustomCycleAction(character)})}}>
-              <option value="" disabled></option>
-              {members.map(({character},i)=><option key={character.id} value={i}>{name('characters',character.id)}</option>)}
-            </select>
-            <ArrowRight className="party-cycle-arrow" size={16}/>
-            <div className="party-cycle-action-control">
-              <select aria-label={`${index+1}. ${tr('행동','Action','行動')}`} value={step.action??''} disabled={step.memberIndex===null} onChange={e=>updateCycleStep(index,{...step,action:e.target.value as CustomCycleAction})}>
-                <option value="" disabled></option>
-                {step.memberIndex!==null&&getCustomCycleActions(members[step.memberIndex].character).map(action=><option key={action} value={action}>{tr(...customCycleActions[action])}</option>)}
-              </select>
-              {isRepeatableCustomCycleAction(step.action)&&<label className="party-cycle-repeat"><input type="number" min={1} max={MAX_CUSTOM_CYCLE_REPEATS} step={1} aria-label={`${index+1}. ${tr('반복 횟수','Repeat count','繰り返し回数')}`} value={getCustomCycleRepeatCount(step)} onChange={e=>updateCycleStep(index,{...step,repeatCount:Number(e.target.value)})}/><span>{tr('회','times','回')}</span></label>}
+        <div className="party-cycle-sections" ref={cycleRows}>
+          {cycleSections.map(section=>{
+            const steps=cycles[section]
+            const offset=section==='customCycle'?startupCycle.length:0
+            const before=cycleDrag?.before?.section===section?cycleDrag.before.index:null
+            const from=cycleDrag?.from.section===section?cycleDrag.from.index:null
+            return <section className="party-cycle-section" key={section}>
+              <h4>{section==='startupCycle'?tr('시동 싸이클','Startup cycle','始動サイクル'):tr('반복 싸이클','Repeating cycle','反復サイクル')}</h4>
+              <div className={'party-cycle-rows'+(steps.length===0&&before===0?' empty-drop':'')} data-cycle-section={section}>
+              {steps.map((step,index)=><div className={'party-cycle-row'+(from===index?' dragging':'')+(before===index&&from!==index&&(from===null||from+1!==index)?' drop-before':'')+(before===steps.length&&index===steps.length-1&&from!==index?' drop-after':'')} key={index}>
+                <div className="party-cycle-order"><button type="button" className="party-cycle-grip" aria-label={`${offset+index+1}. ${tr('행동 순서 변경 (위/아래 방향키)','Reorder action (up/down arrows)','行動順を変更（上下矢印キー）')}`} title={tr('드래그하여 순서 변경','Drag to reorder','ドラッグして並べ替え')} onPointerDown={event=>startCycleDrag(event,section,index)} onPointerMove={moveCycleDrag} onPointerUp={finishCycleDrag} onPointerCancel={cancelCycleDrag} onLostPointerCapture={cancelCycleDrag} onKeyDown={event=>moveCycleStepWithKeyboard(event,section,index)} onDragStart={event=>event.preventDefault()}><GripVertical size={18}/></button><span className="party-cycle-number">{offset+index+1}</span></div>
+                <select aria-label={`${offset+index+1}. ${tr('캐릭터','Character','キャラクター')}`} value={step.memberIndex??''} onChange={e=>{const memberIndex=Number(e.target.value);const character=members[memberIndex].character;const actions=getCustomCycleActions(character);updateCycleStep(section,index,{...step,memberIndex,action:step.action===null||actions.includes(step.action)?step.action:getDefaultCustomCycleAction(character)})}}>
+                  <option value="" disabled></option>
+                  {members.map(({character},i)=><option key={character.id} value={i}>{name('characters',character.id)}</option>)}
+                </select>
+                <ArrowRight className="party-cycle-arrow" size={16}/>
+                <div className="party-cycle-action-control">
+                  <select aria-label={`${offset+index+1}. ${tr('행동','Action','行動')}`} value={step.action??''} disabled={step.memberIndex===null} onChange={e=>updateCycleStep(section,index,{...step,action:e.target.value as CustomCycleAction})}>
+                    <option value="" disabled></option>
+                    {step.memberIndex!==null&&getCustomCycleActions(members[step.memberIndex].character).map(action=><option key={action} value={action}>{tr(...customCycleActions[action])}</option>)}
+                  </select>
+                  {isRepeatableCustomCycleAction(step.action)&&<label className="party-cycle-repeat"><input type="number" min={1} max={MAX_CUSTOM_CYCLE_REPEATS} step={1} aria-label={`${offset+index+1}. ${tr('반복 횟수','Repeat count','繰り返し回数')}`} value={getCustomCycleRepeatCount(step)} onChange={e=>updateCycleStep(section,index,{...step,repeatCount:Number(e.target.value)})}/><span>{tr('회','times','回')}</span></label>}
+                </div>
+                <button type="button" className="party-cycle-delete" aria-label={`${offset+index+1}. ${tr('삭제','Delete','削除')}`} onClick={()=>updateCycle({[section]:steps.filter((_,i)=>i!==index)})}><Trash2 size={15}/>{tr('삭제','Delete','削除')}</button>
+              </div>)}
             </div>
-            <button type="button" className="party-cycle-delete" aria-label={`${index+1}. ${tr('삭제','Delete','削除')}`} onClick={()=>updateCycle({customCycle:customCycle.filter((_,i)=>i!==index)})}><Trash2 size={15}/>{tr('삭제','Delete','削除')}</button>
-          </div>)}
+            <button type="button" className="party-cycle-add" onClick={()=>addCycleStep(section)}><Plus size={16}/>{tr('행동 추가','Add action','行動を追加')}</button>
+            </section>
+          })}
         </div>
-        <button type="button" className="party-cycle-add" onClick={addCycleStep}><Plus size={16}/>{tr('행동 추가','Add action','行動を追加')}</button>
       </fieldset>:<p className="party-rotation-note">{tr('캐릭터와 돌파 조건에 따라 메인딜·서브딜·서포터 역할을 선택할 수 있습니다. 선택한 역할의 공격 또는 지원 패턴이 끝나면 자동 교대합니다. E/Q는 사용 가능할 때 발동하며, 형태 전환과 지원 효과에 필요한 연계 공격은 수행합니다. 일부 강공격은 스태미나에 따라 생략됩니다.','Choose Main DPS, Sub DPS or Support depending on the character and their constellations. The party automatically swaps after the selected role’s attack or support sequence. E/Q are cast when ready, including required form-changing and support attacks. Some charged attacks depend on stamina.','キャラクターと命ノ星座に応じてメインDPS・サブDPS・サポートを選択できます。選択したロールの攻撃・支援パターンが終わると自動交代します。E/Qは使用可能時に発動し、形態変更や支援に必要な連携攻撃を行います。一部の重撃はスタミナによって省略されます。')}</p>}
     </section>
     <section className="card"><h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>

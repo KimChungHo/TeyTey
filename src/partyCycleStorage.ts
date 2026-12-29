@@ -2,13 +2,13 @@ import type {Character} from './data'
 import {z} from 'zod'
 import {getCustomCycleActions,getDefaultCustomCycleAction,getCustomCycleRepeatCount,isRepeatableCustomCycleAction,ANASTASYA_ID,type CustomCycleStep} from './gcsim'
 
-export type PartyCycleSettings={cycleMode:'basic'|'custom';customCycle:readonly CustomCycleStep[]}
+export type PartyCycleSettings={cycleMode:'basic'|'custom';customCycle:readonly CustomCycleStep[];startupCycle:readonly CustomCycleStep[]}
 export type PartyCycleStorageStatus='empty'|'restored'|'saved'|'preset-saved'|'preset-renamed'|'preset-deleted'|'name-conflict'|'invalid-name'|'preset-missing'|'unavailable'|'load-error'|'save-error'
 type LoadedPartyCycle={status:PartyCycleStorageStatus;settings?:PartyCycleSettings;presetNames:string[];activeName?:string}
 type ChangedPartyCycles={status:PartyCycleStorageStatus;presetNames?:string[]}
 const savedSteps=z.array(z.object({character:z.string(),action:z.string(),repeatCount:z.number().optional()}))
-const savedDraft=z.object({cycleMode:z.enum(['basic','custom']),steps:savedSteps,activeName:z.string().optional()})
-const savedPreset=z.object({name:z.string().min(1),steps:savedSteps})
+const savedDraft=z.object({cycleMode:z.enum(['basic','custom']),steps:savedSteps,startupSteps:savedSteps.optional(),activeName:z.string().optional()})
+const savedPreset=z.object({name:z.string().min(1),steps:savedSteps,startupSteps:savedSteps.optional()})
 const savedPartyCycles=z.object({draft:savedDraft.optional(),presets:z.array(savedPreset)})
 type SavedPartyCycles=z.infer<typeof savedPartyCycles>
 type SavedCycleStep=z.infer<typeof savedSteps>[number]
@@ -25,9 +25,9 @@ function readPartyCycles(characters:readonly Character[],demoMode:boolean):Saved
   return previous===null?{presets:[]}:{draft:savedDraft.parse(JSON.parse(previous)),presets:[]}
 }
 
-function restoreSteps(characters:readonly Character[],steps:readonly SavedCycleStep[],cycleMode:PartyCycleSettings['cycleMode'],presetNames:string[],activeName?:string):LoadedPartyCycle {
+function restoreSteps(characters:readonly Character[],steps:readonly SavedCycleStep[],cycleMode:PartyCycleSettings['cycleMode'],presetNames:string[],activeName?:string,startupSteps:readonly SavedCycleStep[]=[]):LoadedPartyCycle {
   const customCycle:CustomCycleStep[]=[]
-  for(const step of steps){
+  for(const step of [...startupSteps,...steps]){
     if(step.character===''&&step.action===''){
       customCycle.push({memberIndex:null,action:null})
       continue
@@ -45,7 +45,7 @@ function restoreSteps(characters:readonly Character[],steps:readonly SavedCycleS
     const restored:CustomCycleStep={memberIndex,action,repeatCount:step.repeatCount}
     customCycle.push(isRepeatableCustomCycleAction(action)?{...restored,repeatCount:getCustomCycleRepeatCount(restored)}:{memberIndex,action})
   }
-  return {status:'restored',settings:{cycleMode,customCycle},presetNames,activeName}
+  return {status:'restored',settings:{cycleMode,startupCycle:customCycle.slice(0,startupSteps.length),customCycle:customCycle.slice(startupSteps.length)},presetNames,activeName}
 }
 
 function encodeSteps(characters:readonly Character[],steps:readonly CustomCycleStep[]):SavedCycleStep[] {
@@ -58,7 +58,7 @@ export function loadPartyCycle(characters:readonly Character[],demoMode:boolean)
     const presetNames=saved.presets.map(preset=>preset.name)
     if(!saved.draft)return {status:'empty',presetNames}
     const activeName=saved.draft.activeName
-    return restoreSteps(characters,saved.draft.steps,saved.draft.cycleMode,presetNames,activeName&&presetNames.includes(activeName)?activeName:undefined)
+    return restoreSteps(characters,saved.draft.steps,saved.draft.cycleMode,presetNames,activeName&&presetNames.includes(activeName)?activeName:undefined,saved.draft.startupSteps)
   }catch{
     return {status:'load-error',presetNames:[]}
   }
@@ -70,7 +70,7 @@ export function loadNamedPartyCycle(characters:readonly Character[],demoMode:boo
     const presetNames=saved.presets.map(preset=>preset.name)
     const preset=saved.presets.find(preset=>preset.name===name)
     if(!preset)return {status:'load-error',presetNames}
-    return restoreSteps(characters,preset.steps,'custom',presetNames,preset.name)
+    return restoreSteps(characters,preset.steps,'custom',presetNames,preset.name,preset.startupSteps)
   }catch{
     return {status:'load-error',presetNames:[]}
   }
@@ -79,7 +79,7 @@ export function loadNamedPartyCycle(characters:readonly Character[],demoMode:boo
 export function savePartyCycle(characters:readonly Character[],demoMode:boolean,settings:PartyCycleSettings,activeName?:string):PartyCycleStorageStatus {
   try{
     const saved=readPartyCycles(characters,demoMode)
-    saved.draft={cycleMode:settings.cycleMode,steps:encodeSteps(characters,settings.customCycle),activeName:saved.presets.some(preset=>preset.name===activeName)?activeName:undefined}
+    saved.draft={cycleMode:settings.cycleMode,steps:encodeSteps(characters,settings.customCycle),startupSteps:encodeSteps(characters,settings.startupCycle),activeName:saved.presets.some(preset=>preset.name===activeName)?activeName:undefined}
     localStorage.setItem(storageKey(characters,demoMode),JSON.stringify(saved))
     return 'saved'
   }catch{
@@ -92,10 +92,11 @@ export function saveNamedPartyCycle(characters:readonly Character[],demoMode:boo
     const saved=readPartyCycles(characters,demoMode)
     const steps=encodeSteps(characters,settings.customCycle)
     const existing=saved.presets.findIndex(preset=>preset.name===name)
-    const preset={name,steps}
+    const startupSteps=encodeSteps(characters,settings.startupCycle)
+    const preset={name,steps,startupSteps}
     if(existing===-1)saved.presets.push(preset)
     else saved.presets[existing]=preset
-    saved.draft={cycleMode:settings.cycleMode,steps,activeName:name}
+    saved.draft={cycleMode:settings.cycleMode,steps,startupSteps,activeName:name}
     localStorage.setItem(storageKey(characters,demoMode),JSON.stringify(saved))
     return {status:'preset-saved',presetNames:saved.presets.map(preset=>preset.name)}
   }catch{
