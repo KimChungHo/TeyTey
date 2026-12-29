@@ -975,14 +975,58 @@ export function getPartyMemberRole(member:PartyMemberOptions):CombatRole|undefin
   const previousRole=member.character.id===ANASTASYA_ID?member.anastasyaRole:member.character.id===MAVUIKA_ID?member.mavuikaRole:undefined
   return resolvePartyRole(member.character,member.combatRole??previousRole)
 }
-export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>
+export const customCycleActions={
+  swap:['교대','Swap','交代'],
+  skill:['E','E','E'],
+  burst:['원폭 게이지 및 쿨타임 충족 시 Q','Q when gauge and cooldown are ready','元素エネルギー・クールタイム充足時にQ'],
+  charge:['강공격','Charged attack','重撃'],
+  xilonenSkill:['E 이후 평타 2회','E then 2 normal attacks','E後に通常攻撃2回'],
+  furinaBurst:['원폭 게이지 및 쿨타임 충족 시 Q 이후 평타 6회','Q when ready, then 6 normal attacks','元素エネルギー・クールタイム充足時にQ後、通常攻撃6回'],
+  mavuikaCharge:['열소 게이지 끝날 때까지 강공격','Charged attacks until Nightsoul ends','夜魂ゲージ終了まで重撃'],
+} satisfies Record<string,LocalizedText>
+export type CustomCycleAction=keyof typeof customCycleActions
+export type CustomCycleStep={memberIndex:number;action:CustomCycleAction}
+export function getCustomCycleActions(character:Character):CustomCycleAction[]{
+  const actions:CustomCycleAction[]=['swap','skill','burst','charge']
+  const key=getCombatCharacter(character)?.key
+  if(key==='xilonen')actions.push('xilonenSkill')
+  if(key==='furina'&&character.actived_constellation_num>=6)actions.push('furinaBurst')
+  if(key==='mavuika')actions.push('mavuikaCharge')
+  return actions
+}
+function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:string){
+  const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${key} ${action}${params}; ${after} }`
+  const normals=(count:number)=>`${key} attack;`.repeat(count)
+  const role=getPartyMemberRole(member)
+  const holdSkill=(key==='mavuika'||key==='anastasya'||key==='kachina')&&role==='main'
+  const chargedAttack=String(member.character.weapon?.id).startsWith('15')?'aim':'charge'
+  let actions:string
+  switch(step.action){
+    case 'swap':return `if !.${key}.onfield${key==='anastasya'?' && !.anastasya.sealed':''} { ${key} swap; }`
+    case 'skill':actions=cast('skill',holdSkill?'[hold=1]':'');break
+    case 'burst':actions=cast('burst');break
+    case 'charge':actions=cast(chargedAttack);break
+    case 'xilonenSkill':actions=cast('skill','',normals(2));break
+    case 'furinaBurst':actions=cast('burst','',normals(6));break
+    case 'mavuikaCharge':actions=`while .mavuika.nightsoul.state { if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); } }`;break
+  }
+  return `if .${key}.onfield${key==='anastasya'?' && !.anastasya.sealed':''} { ${actions} }`
+}
+export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>&{cycleMode?:'basic'|'custom';customCycle?:readonly CustomCycleStep[]}
 export const MAX_PARTY_SIZE=4
 export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS){
   if(members.length<2||members.length>MAX_PARTY_SIZE)throw new Error('Party simulation requires 2 to 4 characters.')
   const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
   if(new Set(configs.map(c=>c.key)).size!==members.length)throw new Error('Party characters must be unique.')
   const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,'while 1 {','  let cycleStart = f();']
-  configs.forEach(({key},index)=>{
+  if(options.cycleMode==='custom'){
+    if(!options.customCycle?.length)throw new Error('Custom cycle requires at least one action.')
+    for(const step of options.customCycle){
+      const member=members[step.memberIndex],config=configs[step.memberIndex]
+      if(!member||!config||!getCustomCycleActions(member.character).includes(step.action))throw new Error('Invalid custom cycle action.')
+      lines.push(`  ${customCycleStep(member,step,config.key)}`)
+    }
+  }else configs.forEach(({key},index)=>{
     const role=getPartyMemberRole(members[index])
     const turn=`if !.${key}.onfield { ${key} swap; } ${partyRotation(key,options.useNormals,role).actions}`
     lines.push(key==='anastasya'?`  if !.anastasya.sealed { ${turn} }`:`  ${turn}`)

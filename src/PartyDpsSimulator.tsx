@@ -1,11 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles} from 'lucide-react'
+import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles,Plus,Trash2} from 'lucide-react'
 import {toPng} from 'html-to-image'
 import {PartyCard} from './PartyCard'
 import type {Character} from './data'
 import {localizeDamageSource,type CatalogGroup,type LocalizedText} from './localization'
 import {localizeCharacterDamageSource} from './characterSkillNames'
-import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
+import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,customCycleActions,getCustomCycleActions,type CustomCycleStep,type CustomCycleAction,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
 
 type Props={characters:Character[];demoMode?:boolean;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
@@ -15,7 +15,7 @@ const format=(value:number)=>Math.round(value).toLocaleString()
 
 export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBack}:Props){
   const [members,setMembers]=useState<PartyMemberOptions[]>(()=>characters.map(character=>({character,talents:{...initialTalentLevels(character)}})))
-  const [options,setOptions]=useState<PartySimulationOptions>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true})
+  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.flatMap((_,memberIndex)=>[{memberIndex,action:'swap'},{memberIndex,action:'skill'}] as CustomCycleStep[])}))
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
@@ -24,9 +24,12 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const partyCard=useRef<HTMLDivElement>(null)
   const currentRun=useRef<AbortController|null>(null)
   const running=progress!==null
+  const customMode=options.cycleMode==='custom'
+  const customCycle=options.customCycle??[]
   useEffect(()=>()=>currentRun.current?.abort(),[])
   const invalidate=()=>{setResult(null);setError('')}
   function updateOption<K extends keyof PartySimulationOptions>(key:K,value:PartySimulationOptions[K]){setOptions(previous=>({...previous,[key]:value}));invalidate()}
+  function updateCycleStep(index:number,step:CustomCycleStep){updateOption('customCycle',customCycle.map((row,i)=>i===index?step:row))}
   function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'combatRole'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
   function updateTalent(index:number,key:keyof TalentLevels,value:number){updateMember(index,{talents:{...members[index].talents,[key]:integer(value,1,10)}})}
   async function savePartyCard(){
@@ -74,9 +77,15 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       <div className="dps-panel-heading"><h2 className="section-title"><Repeat2 size={18}/>{tr('딜 사이클','Rotation','ローテーション')} <span className="dps-count">{members.length} / 4</span></h2><div className="party-card-actions"><button onClick={()=>void savePartyCard()} disabled={savingCard}><ArrowDownToLine size={16}/>{savingCard?tr('저장 중…','Saving…','保存中…'):tr('파티 카드 저장','Save party card','パーティカードを保存')}</button><button onClick={onEdit}>{tr('파티 변경','Change party','パーティ変更')}</button></div></div>
       {cardStatus&&<p className="notice" role="status">{tr(...cardStatus)}</p>}
       <PartyCard members={members} metrics={metrics} tr={tr} name={name} color={color} captureRef={partyCard}/>
-      <div className="party-rotation-summary" aria-label={tr('로테이션 순서','Rotation order','ローテーション順')}>
+      <fieldset className="dps-fieldset" disabled={running}>
+        <div className="party-cycle-mode" role="group" aria-label={tr('싸이클 방식','Rotation mode','ローテーション方式')}>
+          <button type="button" aria-pressed={!customMode} onClick={()=>updateOption('cycleMode','basic')}>{tr('기본 싸이클','Basic cycle','基本サイクル')}</button>
+          <button type="button" aria-pressed={customMode} onClick={()=>updateOption('cycleMode','custom')}>{tr('커스텀 싸이클','Custom cycle','カスタムサイクル')}</button>
+        </div>
+      </fieldset>
+      {!customMode&&<div className="party-rotation-summary" aria-label={tr('로테이션 순서','Rotation order','ローテーション順')}>
         {members.map(({character},index)=><React.Fragment key={character.id}><span style={{'--member-color':color(character.element)} as React.CSSProperties}><b>{index+1}</b>{name('characters',character.id)}</span>{index<members.length-1&&<ArrowRight size={16}/>}</React.Fragment>)}<Repeat2 size={17}/>
-      </div>
+      </div>}
       <fieldset className="dps-fieldset" disabled={running}>
         <div className="party-settings-grid">
           {members.map((member,index)=>{
@@ -95,17 +104,34 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
                 {availableRoles.includes('support')&&<option value="support">{skillFormRole?tr('서포터 (E 짧게 누르기)','Support (tap E)','サポート（E短押し）'):tr('서포터','Support','サポート')}</option>}
               </select></label>}
               {note&&<small className="dps-warning">{tr(...note)}</small>}
-              <div className="party-attack-pattern">
+              {!customMode&&<div className="party-attack-pattern">
                 <span className="party-attack-pattern-label">{combatRole==='support'?tr('지원 패턴','Support pattern','支援パターン'):tr('공격 패턴','Attack pattern','攻撃パターン')}</span>
                 <p>{tr(...getPartyAttackPattern(character,options.useNormals,combatRole))}</p>
-              </div>
+              </div>}
               <div className="party-member-talents">{talentFields.map(({key,label,abbreviation})=><label key={key} title={tr(...label)}>{abbreviation}<input aria-label={name('characters',character.id)+' '+tr(...label)} type="number" min={1} max={10} value={talents[key]} onChange={e=>updateTalent(index,key,Number(e.target.value))}/></label>)}</div>
               <div className="party-talent-footer"><small>{modified?tr('수동 설정','Manual levels','手動設定'):demoMode?tr('체험 특성','Demo talents','体験天賦'):character.talents?tr('동기화 특성','Synced talents','同期天賦'):tr('기본 특성 8','Default talents 8','初期天賦8')}</small><button type="button" className="talent-reset" disabled={!modified} onClick={()=>updateMember(index,{talents:{...original}})}>{tr('복원','Restore','復元')}</button></div>
             </article>
           })}
         </div>
       </fieldset>
-      <p className="party-rotation-note">{tr('캐릭터와 돌파 조건에 따라 메인딜·서브딜·서포터 역할을 선택할 수 있습니다. 선택한 역할의 공격 또는 지원 패턴이 끝나면 자동 교대합니다. E/Q는 사용 가능할 때 발동하며, 형태 전환과 지원 효과에 필요한 연계 공격은 수행합니다. 일부 강공격은 스태미나에 따라 생략됩니다.','Choose Main DPS, Sub DPS or Support depending on the character and their constellations. The party automatically swaps after the selected role’s attack or support sequence. E/Q are cast when ready, including required form-changing and support attacks. Some charged attacks depend on stamina.','キャラクターと命ノ星座に応じてメインDPS・サブDPS・サポートを選択できます。選択したロールの攻撃・支援パターンが終わると自動交代します。E/Qは使用可能時に発動し、形態変更や支援に必要な連携攻撃を行います。一部の重撃はスタミナによって省略されます。')}</p>
+      {customMode?<fieldset className="dps-fieldset party-custom-cycle" disabled={running}>
+        <h3 className="section-title">{tr('전투 시나리오','Combat scenario','戦闘シナリオ')}</h3>
+        <p className="party-rotation-note">{tr('위에서 아래로 행동을 실행하고 마지막 행동 이후 처음부터 반복합니다. 교대로 필드 캐릭터를 변경하세요. 현재 필드에 없거나 사용할 수 없는 행동은 건너뜁니다.','Actions run from top to bottom and repeat from the beginning. Use Swap to change the active character. Unavailable or off-field actions are skipped.','上から順に行動し、最後まで進むと最初から繰り返します。交代で出場キャラクターを変更し、出場中でない場合や使用できない行動はスキップします。')}</p>
+        <div className="party-cycle-rows">
+          {customCycle.map((step,index)=><div className="party-cycle-row" key={index}>
+            <span className="party-cycle-number">{index+1}</span>
+            <select aria-label={`${index+1}. ${tr('캐릭터','Character','キャラクター')}`} value={step.memberIndex} onChange={e=>{const memberIndex=Number(e.target.value);const actions=getCustomCycleActions(members[memberIndex].character);updateCycleStep(index,{memberIndex,action:actions.includes(step.action)?step.action:'skill'})}}>
+              {members.map(({character},i)=><option key={character.id} value={i}>{name('characters',character.id)}</option>)}
+            </select>
+            <ArrowRight className="party-cycle-arrow" size={16}/>
+            <select aria-label={`${index+1}. ${tr('행동','Action','行動')}`} value={step.action} onChange={e=>updateCycleStep(index,{...step,action:e.target.value as CustomCycleAction})}>
+              {getCustomCycleActions(members[step.memberIndex].character).map(action=><option key={action} value={action}>{tr(...customCycleActions[action])}</option>)}
+            </select>
+            <button type="button" className="party-cycle-delete" aria-label={`${index+1}. ${tr('삭제','Delete','削除')}`} onClick={()=>updateOption('customCycle',customCycle.filter((_,i)=>i!==index))}><Trash2 size={15}/>{tr('삭제','Delete','削除')}</button>
+          </div>)}
+        </div>
+        <button type="button" className="party-cycle-add" onClick={()=>updateOption('customCycle',[...customCycle,{memberIndex:customCycle.at(-1)?.memberIndex??0,action:'skill'}])}><Plus size={16}/>{tr('행동 추가','Add action','行動を追加')}</button>
+      </fieldset>:<p className="party-rotation-note">{tr('캐릭터와 돌파 조건에 따라 메인딜·서브딜·서포터 역할을 선택할 수 있습니다. 선택한 역할의 공격 또는 지원 패턴이 끝나면 자동 교대합니다. E/Q는 사용 가능할 때 발동하며, 형태 전환과 지원 효과에 필요한 연계 공격은 수행합니다. 일부 강공격은 스태미나에 따라 생략됩니다.','Choose Main DPS, Sub DPS or Support depending on the character and their constellations. The party automatically swaps after the selected role’s attack or support sequence. E/Q are cast when ready, including required form-changing and support attacks. Some charged attacks depend on stamina.','キャラクターと命ノ星座に応じてメインDPS・サブDPS・サポートを選択できます。選択したロールの攻撃・支援パターンが終わると自動交代します。E/Qは使用可能時に発動し、形態変更や支援に必要な連携攻撃を行います。一部の重撃はスタミナによって省略されます。')}</p>}
     </section>
     <section className="card"><h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
       <fieldset className="dps-fieldset" disabled={running}>
@@ -114,9 +140,9 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
           <label>{tr('적 레벨','Enemy level','敵レベル')}<input type="number" min={1} max={120} value={options.enemyLevel} onChange={e=>updateOption('enemyLevel',integer(Number(e.target.value),1,120))}/></label>
           <label>{tr('적 내성 (%)','Enemy RES (%)','敵耐性 (%)')}<input type="number" min={-100} max={100} value={options.resistance} onChange={e=>updateOption('resistance',integer(Number(e.target.value),-100,100))}/></label>
         </div>
-        <div className="dps-toggles"><label><input type="checkbox" checked={options.fullEnergy} onChange={e=>updateOption('fullEnergy',e.target.checked)}/>{tr('파티 전원 원소 에너지 가득 충전','Start all members with full energy','全員の元素エネルギー満タンで開始')}</label><label><input type="checkbox" checked={options.useNormals} onChange={e=>updateOption('useNormals',e.target.checked)}/>{tr('스킬 사이 일반/강공격 사용','Use normal/charged attacks between skills','スキル間に通常・重撃を使用')}</label></div>
+        <div className="dps-toggles"><label><input type="checkbox" checked={options.fullEnergy} onChange={e=>updateOption('fullEnergy',e.target.checked)}/>{tr('파티 전원 원소 에너지 가득 충전','Start all members with full energy','全員の元素エネルギー満タンで開始')}</label>{!customMode&&<label><input type="checkbox" checked={options.useNormals} onChange={e=>updateOption('useNormals',e.target.checked)}/>{tr('스킬 사이 일반/강공격 사용','Use normal/charged attacks between skills','スキル間に通常・重撃を使用')}</label>}</div>
       </fieldset>
-      <div className="dps-actions"><button className="primary dps-run" disabled={running} onClick={()=>void measure()}><Swords size={17}/>{running?tr('측정 중…','Simulating…','測定中…'):tr('파티 DPS 측정 시작','Run party DPS simulation','パーティDPS測定開始')}</button>{running&&<><span role="status">{progress===0?tr('엔진 준비 중','Loading engine','エンジン準備中'):`${progress} / ${ITERATIONS}`}</span><button onClick={()=>currentRun.current?.abort()}>{tr('취소','Cancel','キャンセル')}</button></>}</div>
+      <div className="dps-actions"><button className="primary dps-run" disabled={running||(customMode&&!customCycle.length)} onClick={()=>void measure()}><Swords size={17}/>{running?tr('측정 중…','Simulating…','測定中…'):tr('파티 DPS 측정 시작','Run party DPS simulation','パーティDPS測定開始')}</button>{running&&<><span role="status">{progress===0?tr('엔진 준비 중','Loading engine','エンジン準備中'):`${progress} / ${ITERATIONS}`}</span><button onClick={()=>currentRun.current?.abort()}>{tr('취소','Cancel','キャンセル')}</button></>}</div>
       {running&&<progress className="dps-progress" value={progress||undefined} max={ITERATIONS}/>}{error&&<p className="dps-warning" role="alert">{tr('시뮬레이션 오류','Simulation error','シミュレーションエラー')} · {error}</p>}
     </section>
     <div className="dps-metrics">{metrics.map(([label,value],index)=><section className={'card dps-metric'+(index===0?' dps-metric-primary':'')} key={label}><h2>{label}</h2><strong>{value}</strong></section>)}</div>
