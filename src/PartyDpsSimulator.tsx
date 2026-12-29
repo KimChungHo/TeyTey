@@ -7,16 +7,17 @@ import {localizeDamageSource,type CatalogGroup,type LocalizedText} from './local
 import {localizeCharacterDamageSource} from './characterSkillNames'
 import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,customCycleActions,getCustomCycleActions,type CustomCycleStep,type CustomCycleAction,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
-import {loadPartyCycle,savePartyCycle,type PartyCycleSettings,type PartyCycleStorageStatus} from './partyCycleStorage'
+import {loadPartyCycle,savePartyCycle,loadNamedPartyCycle,saveNamedPartyCycle,type PartyCycleSettings,type PartyCycleStorageStatus} from './partyCycleStorage'
 
 type Props={characters:Character[];demoMode?:boolean;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
 const integer=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,Math.round(Number.isFinite(value)?value:min)))
 const average=(value:number)=>Number.isInteger(value)?String(value):value.toFixed(1)
 const format=(value:number)=>Math.round(value).toLocaleString()
 const cycleStorageLabels:Record<PartyCycleStorageStatus,LocalizedText>={
-  empty:['행동을 변경하면 이 파티에 자동 저장됩니다.','Changes are automatically saved for this party.','行動の変更はこのパーティに自動保存されます。'],
+  empty:['편집 내용은 이 파티에 자동 저장됩니다.','Your edits are automatically saved for this party.','編集内容はこのパーティに自動保存されます。'],
   restored:['저장된 싸이클을 불러왔습니다.','Saved cycle restored.','保存されたサイクルを読み込みました。'],
-  saved:['이 파티에 자동 저장되었습니다.','Automatically saved for this party.','このパーティに自動保存されました。'],
+  saved:['현재 편집 내용이 자동 저장되었습니다.','Current edits have been autosaved.','現在の編集内容が自動保存されました。'],
+  'preset-saved':['이름으로 싸이클을 저장했습니다.','Named cycle saved.','名前付きサイクルを保存しました。'],
   unavailable:['저장된 싸이클에 현재 사용할 수 없는 행동이 있습니다.','The saved cycle contains an action that is currently unavailable.','保存されたサイクルに現在使用できない行動があります。'],
   'load-error':['저장된 싸이클을 불러오지 못했습니다.','Could not restore the saved cycle.','保存されたサイクルを読み込めませんでした。'],
   'save-error':['싸이클을 저장하지 못했습니다. 브라우저 저장 공간을 확인하세요.','Could not save the cycle. Check browser storage.','サイクルを保存できませんでした。ブラウザの保存領域を確認してください。'],
@@ -26,6 +27,10 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [members,setMembers]=useState<PartyMemberOptions[]>(()=>characters.map(character=>({character,talents:{...initialTalentLevels(character)}})))
   const [initialCycle]=useState(()=>loadPartyCycle(characters,Boolean(demoMode)))
   const [cycleStorageStatus,setCycleStorageStatus]=useState(initialCycle.status)
+  const [presetNames,setPresetNames]=useState(initialCycle.presetNames)
+  const [activePresetName,setActivePresetName]=useState(initialCycle.activeName)
+  const [selectedPreset,setSelectedPreset]=useState(initialCycle.activeName??initialCycle.presetNames[0]??'')
+  const [cycleName,setCycleName]=useState(initialCycle.activeName??'')
   const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.flatMap((_,memberIndex)=>[{memberIndex,action:'swap'},{memberIndex,action:'skill'}] as CustomCycleStep[]),...initialCycle.settings}))
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
@@ -40,6 +45,8 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const running=progress!==null
   const customMode=options.cycleMode==='custom'
   const customCycle=options.customCycle??[]
+  const trimmedCycleName=cycleName.trim()
+  const overwritingCycle=presetNames.includes(trimmedCycleName)
   const cycleStorageWarning=['unavailable','load-error','save-error'].includes(cycleStorageStatus)
   const cycleDragging=cycleDrag!==null
   useEffect(()=>()=>currentRun.current?.abort(),[])
@@ -75,7 +82,30 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     setOptions(previous=>({...previous,...next}));invalidate()
     // Save synchronously so a refresh or immediate party change cannot lose edits.
     if(update.customCycle===undefined&&['unavailable','load-error'].includes(cycleStorageStatus))return
-    setCycleStorageStatus(savePartyCycle(characters,Boolean(demoMode),next))
+    setCycleStorageStatus(savePartyCycle(characters,Boolean(demoMode),next,activePresetName))
+  }
+  function saveNamedCycle(){
+    if(running||!trimmedCycleName)return
+    const saved=saveNamedPartyCycle(characters,Boolean(demoMode),trimmedCycleName,{cycleMode:'custom',customCycle})
+    setCycleStorageStatus(saved.status)
+    if(saved.presetNames){
+      setPresetNames(saved.presetNames)
+      setActivePresetName(trimmedCycleName)
+      setSelectedPreset(trimmedCycleName)
+      setCycleName(trimmedCycleName)
+    }
+  }
+  function restoreNamedCycle(){
+    if(running||!selectedPreset)return
+    const loaded=loadNamedPartyCycle(characters,Boolean(demoMode),selectedPreset)
+    if(!loaded.settings){setCycleStorageStatus(loaded.status);return}
+    const settings=loaded.settings
+    setOptions(previous=>({...previous,...settings}));invalidate()
+    setPresetNames(loaded.presetNames)
+    setActivePresetName(selectedPreset)
+    setCycleName(selectedPreset)
+    const status=savePartyCycle(characters,Boolean(demoMode),settings,selectedPreset)
+    setCycleStorageStatus(status==='saved'?'restored':status)
   }
   function updateCycleStep(index:number,step:CustomCycleStep){updateCycle({customCycle:customCycle.map((row,i)=>i===index?step:row)})}
   function moveCycleStep(from:number,before:number){
@@ -219,6 +249,16 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       </fieldset>
       {customMode?<fieldset className="dps-fieldset party-custom-cycle" disabled={running}>
         <div className="party-cycle-heading"><h3 className="section-title">{tr('전투 시나리오','Combat scenario','戦闘シナリオ')}</h3><small role="status" className={cycleStorageWarning?'party-cycle-storage-warning':'party-cycle-storage-status'}>{tr(...cycleStorageLabels[cycleStorageStatus])}</small></div>
+        <div className="party-cycle-presets">
+          <label>{tr('저장된 싸이클','Saved cycles','保存されたサイクル')}<select value={selectedPreset} onChange={e=>setSelectedPreset(e.target.value)}>
+            <option value="">{presetNames.length?tr('싸이클 선택','Choose a cycle','サイクルを選択'):tr('저장된 싸이클 없음','No saved cycles','保存されたサイクルなし')}</option>
+            {presetNames.map(preset=><option key={preset} value={preset}>{preset}</option>)}
+          </select></label>
+          <button type="button" disabled={!selectedPreset} onClick={restoreNamedCycle}>{tr('불러오기','Load','読み込む')}</button>
+          <label>{tr('싸이클 이름','Cycle name','サイクル名')}<input type="text" value={cycleName} onChange={e=>setCycleName(e.target.value)} placeholder={tr('저장할 싸이클 이름','Name for this cycle','保存するサイクル名')}/></label>
+          <button type="button" disabled={!trimmedCycleName} onClick={saveNamedCycle}>{overwritingCycle?tr('덮어쓰기','Overwrite','上書き'):tr('저장','Save','保存')}</button>
+          <small>{tr('현재 편집 내용은 자동 저장됩니다. 이름으로 저장한 싸이클을 변경하려면 다시 저장하거나 새 이름을 입력해 별도로 저장하세요.','The current draft is autosaved. Save again to update a named cycle, or enter a new name to save a separate cycle.','現在の編集内容は自動保存されます。名前付きサイクルを更新するには再保存し、新しい名前を入力すると別のサイクルとして保存できます。')}</small>
+        </div>
         <p className="party-rotation-note">{tr('위에서 아래로 행동을 실행하고 마지막 행동 이후 처음부터 반복합니다. 교대로 필드 캐릭터를 변경하세요. 현재 필드에 없거나 사용할 수 없는 행동은 건너뜁니다.','Actions run from top to bottom and repeat from the beginning. Use Swap to change the active character. Unavailable or off-field actions are skipped.','上から順に行動し、最後まで進むと最初から繰り返します。交代で出場キャラクターを変更し、出場中でない場合や使用できない行動はスキップします。')}</p>
         <p className="party-cycle-hint">{tr('왼쪽 핸들을 드래그해 행동 순서를 변경하세요.','Drag the handles on the left to reorder actions.','左のハンドルをドラッグして行動順を変更できます。')}</p>
         <div className="party-cycle-rows" ref={cycleRows}>
