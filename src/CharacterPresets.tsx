@@ -1,29 +1,30 @@
 import {useRef,useState} from 'react'
 import {Save,Trash2,X} from 'lucide-react'
-import {db,type Character,type CharacterPreset} from './data'
+import {db,type Character,type PartyPreset} from './data'
 import {editFields} from './characterEdit'
 import type {LocalizedText} from './localization'
+import {MAX_PARTY_SIZE} from './gcsim'
 
-type Props={scope:string;characters:Character[];tr:(...text:LocalizedText)=>string;characterName:(id:number)=>string;onLoad:(preset:CharacterPreset)=>Promise<void>}
+type Props={scope:string;characters:Character[];party:(number|null)[];tr:(...text:LocalizedText)=>string;characterName:(id:number)=>string;onLoad:(preset:PartyPreset)=>Promise<void>}
 
-export function CharacterPresets({scope,characters,tr,characterName,onLoad}:Props){
+export function CharacterPresets({scope,characters,party,tr,characterName,onLoad}:Props){
   const dialog=useRef<HTMLDialogElement>(null)
-  const [characterId,setCharacterId]=useState<number>()
+  const [slots,setSlots]=useState<(number|null)[]>([])
   const [characterQuery,setCharacterQuery]=useState('')
-  const [presets,setPresets]=useState<CharacterPreset[]>([])
+  const [presets,setPresets]=useState<PartyPreset[]>([])
   const [presetName,setPresetName]=useState('')
   const [selectedKey,setSelectedKey]=useState('')
   const [status,setStatus]=useState<LocalizedText>()
   const [busy,setBusy]=useState(false)
   const filteredCharacters=characters.filter(c=>characterName(c.id).toLowerCase().includes(characterQuery.trim().toLowerCase()))
-  const character=characters.find(c=>c.id===characterId)
-  const available=presets.filter(p=>p.characterId===character?.id&&p.element===character?.element)
-  const selected=available.find(p=>p.key===selectedKey)
+  const members=slots.map(id=>characters.find(c=>c.id===id)).filter((c):c is Character=>!!c)
+  const selected=presets.find(p=>p.key===selectedKey)
   const trimmedName=presetName.trim()
-  const existing=available.find(p=>p.name===trimmedName)
+  const existing=presets.find(p=>p.name===trimmedName&&p.members.length===members.length&&p.members.every((member,index)=>member.characterId===members[index].id&&member.element===members[index].element))
+  const selectedAvailable=selected?.members.every(member=>characters.some(c=>c.id===member.characterId&&c.element===member.element))
 
   async function open(){
-    setCharacterId(characters[0]?.id)
+    setSlots(Array.from({length:MAX_PARTY_SIZE},(_,index)=>characters.some(c=>c.id===party[index])?party[index]:null))
     setCharacterQuery('')
     setPresetName('');setSelectedKey('');setStatus(undefined);setPresets([])
     dialog.current?.showModal()
@@ -32,19 +33,15 @@ export function CharacterPresets({scope,characters,tr,characterName,onLoad}:Prop
     catch{setStatus(['프리셋을 불러오지 못했습니다.','Could not read presets.','プリセットを読み込めませんでした。'])}
     finally{setBusy(false)}
   }
-  function selectCharacter(id?:number){
-    setCharacterId(id)
-    setSelectedKey('');setPresetName('');setStatus(undefined)
-  }
-  function filterCharacters(query:string){
-    setCharacterQuery(query)
-    if(character&&!characterName(character.id).toLowerCase().includes(query.trim().toLowerCase()))selectCharacter()
+  function selectCharacter(index:number,id:number|null){
+    setSlots(previous=>previous.map((member,position)=>position===index?id:member))
+    setStatus(undefined)
   }
   async function save(){
-    if(!character||!trimmedName||busy)return
+    if(!members.length||!trimmedName||busy)return
     if(existing&&!window.confirm(tr(`'${trimmedName}' 프리셋을 덮어쓸까요?`,`Overwrite '${trimmedName}'?`,`「${trimmedName}」を上書きしますか？`)))return
-    const key=JSON.stringify([scope,character.id,character.element,trimmedName])
-    const preset:CharacterPreset={key,scope,characterId:character.id,element:character.element,name:trimmedName,character:editFields(character)}
+    const key=existing?.key??JSON.stringify([scope,members.map(c=>[c.id,c.element]),trimmedName])
+    const preset:PartyPreset={key,scope,name:trimmedName,members:members.map(c=>({characterId:c.id,element:c.element,character:editFields(c)}))}
     setBusy(true)
     try{
       await db.characterPresets.put(preset)
@@ -55,11 +52,14 @@ export function CharacterPresets({scope,characters,tr,characterName,onLoad}:Prop
     finally{setBusy(false)}
   }
   async function load(){
-    if(!selected||busy)return
+    if(!selected||!selectedAvailable||busy)return
     setBusy(true)
     try{
       await onLoad(selected)
-      setStatus(['프리셋을 적용했습니다.','Preset applied.','プリセットを適用しました。'])
+      setSlots(Array.from({length:MAX_PARTY_SIZE},(_,index)=>selected.members[index]?.characterId??null))
+      setPresetName(selected.name)
+      setCharacterQuery('')
+      setStatus(['파티 프리셋을 적용했습니다. DPS 측정에서 저장된 파티를 확인할 수 있습니다.','Party preset applied. Open DPS Analysis to see the restored party.','パーティプリセットを適用しました。DPS測定で復元したパーティを確認できます。'])
     }catch{setStatus(['프리셋을 적용하지 못했습니다.','Could not apply preset.','プリセットを適用できませんでした。'])}
     finally{setBusy(false)}
   }
@@ -78,15 +78,24 @@ export function CharacterPresets({scope,characters,tr,characterName,onLoad}:Prop
     <button type="button" className="dps-menu-item" disabled={!characters.length||busy} onClick={()=>void open()} aria-haspopup="dialog"><Save size={17}/>{tr('프리셋 저장','Save preset','プリセット保存')}</button>
     <dialog ref={dialog} className="filter-dialog character-preset-dialog" aria-labelledby="character-preset-title" onClick={e=>{if(e.target===e.currentTarget&&!busy)e.currentTarget.close()}} onCancel={e=>{if(busy)e.preventDefault()}}>
       <div className="filter-dialog-body">
-        <div className="filter-dialog-heading"><h2 id="character-preset-title">{tr('캐릭터 프리셋','Character presets','キャラクタープリセット')}</h2><button type="button" disabled={busy} onClick={()=>dialog.current?.close()} aria-label={tr('닫기','Close','閉じる')}><X size={20}/></button></div>
+        <div className="filter-dialog-heading"><h2 id="character-preset-title">{tr('파티 프리셋','Party presets','パーティプリセット')}</h2><button type="button" disabled={busy} onClick={()=>dialog.current?.close()} aria-label={tr('닫기','Close','閉じる')}><X size={20}/></button></div>
         <fieldset className="character-preset-fields" disabled={busy}>
-          <label>{tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')}<input type="search" placeholder={tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')} value={characterQuery} onChange={e=>filterCharacters(e.target.value)}/></label>
-          <label>{tr('캐릭터','Character','キャラクター')}<select value={characterId??''} disabled={!filteredCharacters.length} onChange={e=>selectCharacter(Number(e.target.value))}><option value="" disabled>{filteredCharacters.length?tr('캐릭터 선택','Select character','キャラクターを選択'):tr('검색 결과가 없습니다','No search results','検索結果がありません')}</option>{filteredCharacters.map(c=><option key={c.id} value={c.id}>{characterName(c.id)}</option>)}</select></label>
+          <label>{tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')}<input type="search" placeholder={tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')} value={characterQuery} onChange={e=>setCharacterQuery(e.target.value)}/></label>
+          <div className="character-preset-slots">
+            {Array.from({length:MAX_PARTY_SIZE},(_,index)=>{
+              const current=characters.find(c=>c.id===slots[index])
+              const choices=filteredCharacters.filter(c=>!slots.includes(c.id)||c.id===current?.id)
+              if(current&&!choices.some(c=>c.id===current.id))choices.unshift(current)
+              return <label key={index}>{tr('캐릭터','Character','キャラクター')} {index+1}<select value={current?.id??''} onChange={e=>selectCharacter(index,e.target.value?Number(e.target.value):null)}><option value="">{choices.length?tr('캐릭터 선택','Select character','キャラクターを選択'):tr('검색 결과가 없습니다','No search results','検索結果がありません')}</option>{choices.map(c=><option key={c.id} value={c.id}>{characterName(c.id)}</option>)}</select></label>
+            })}
+          </div>
+          <small>{members.length} / {MAX_PARTY_SIZE} · {tr('번호 순서대로 파티를 저장합니다.','Party members are saved in slot order.','番号順にパーティを保存します。')}</small>
           <label>{tr('프리셋 이름','Preset name','プリセット名')}<input value={presetName} onChange={e=>setPresetName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')void save()}}/></label>
-          <small>{tr('현재 캐릭터의 무기, 성유물, 특성 설정을 저장합니다.','Save the current weapon, artifacts and talent settings.','現在の武器・聖遺物・天賦の設定を保存します。')}</small>
-          <button type="button" className="primary" disabled={!character||!trimmedName} onClick={()=>void save()}><Save size={16}/>{existing?tr('덮어쓰기','Overwrite','上書き'):tr('저장','Save','保存')}</button>
-          <label>{tr('저장된 프리셋','Saved presets','保存済みプリセット')}<select value={selected?.key??''} onChange={e=>setSelectedKey(e.target.value)}><option value="">{available.length?tr('프리셋 선택','Select preset','プリセットを選択'):tr('저장된 프리셋 없음','No saved presets','保存済みプリセットなし')}</option>{available.map(p=><option key={p.key} value={p.key}>{p.name}</option>)}</select></label>
-          <div className="filter-dialog-actions"><button type="button" disabled={!selected} onClick={()=>void load()}>{tr('불러오기','Load','読み込む')}</button><button type="button" disabled={!selected} onClick={()=>void remove()}><Trash2 size={16}/>{tr('삭제','Delete','削除')}</button></div>
+          <small>{tr('선택한 캐릭터들의 무기, 성유물, 특성 설정을 함께 저장합니다.','Save the selected members’ weapons, artifacts and talent settings together.','選択したメンバーの武器・聖遺物・天賦の設定をまとめて保存します。')}</small>
+          <button type="button" className="primary" disabled={!members.length||!trimmedName} onClick={()=>void save()}><Save size={16}/>{existing?tr('덮어쓰기','Overwrite','上書き'):tr('저장','Save','保存')}</button>
+          <label>{tr('저장된 프리셋','Saved presets','保存済みプリセット')}<select value={selected?.key??''} onChange={e=>setSelectedKey(e.target.value)}><option value="">{presets.length?tr('프리셋 선택','Select preset','プリセットを選択'):tr('저장된 프리셋 없음','No saved presets','保存済みプリセットなし')}</option>{presets.map(p=><option key={p.key} value={p.key}>{p.name} · {p.members.map(member=>characterName(member.characterId)).join(', ')}</option>)}</select></label>
+          {selected&&!selectedAvailable&&<small className="warning">{tr('현재 데이터에 없는 캐릭터가 포함되어 있습니다.','Some preset members are unavailable in the current data.','現在のデータに存在しないキャラクターが含まれています。')}</small>}
+          <div className="filter-dialog-actions"><button type="button" disabled={!selected||!selectedAvailable} onClick={()=>void load()}>{tr('불러오기','Load','読み込む')}</button><button type="button" disabled={!selected} onClick={()=>void remove()}><Trash2 size={16}/>{tr('삭제','Delete','削除')}</button></div>
         </fieldset>
         {status&&<p role="status" className="muted">{tr(...status)}</p>}
       </div>

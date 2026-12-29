@@ -25,6 +25,7 @@
 .character-preset-dialog .character-preset-fields{display:grid;gap:12px;margin:0 0 14px}
 .character-preset-fields label{display:grid;gap:6px;color:#b4c0d2;font-size:13px}
 .character-preset-fields select,.character-preset-fields input{min-width:0;width:100%;padding:10px;background:#101923;color:#edf0f5;border:1px solid #45536a;border-radius:7px;font:inherit}
+.character-preset-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .collection-heading h1,.collection-heading h2{font-size:30px;display:flex;align-items:center;gap:12px;font-weight:800;margin:5px 0 4px;letter-spacing:-.5px}
 .collection-count{font-size:14px;font-weight:700;color:#e9bc83;background:#e9bc8312;border:1px solid #e9bc8340;border-radius:8px;padding:4px 10px;letter-spacing:0}
 .back-button{padding:8px 12px;margin-bottom:12px}

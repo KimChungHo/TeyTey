@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { ArrowDownToLine, ArrowUpFromLine, ArrowLeft, ChevronDown, Flame, Gem, Globe, Plus, Search, Shield, SlidersHorizontal, Sparkles, Swords, WandSparkles, X, Repeat2 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { toPng } from 'html-to-image'
-import { format, receiveFromExtension, saveSnapshot, saveCatalogs, loadStoredData, useViewer, db, type Artifact, type Character, type CharacterEdit, type CharacterPreset, type SavedEdit } from './data'
+import { format, receiveFromExtension, saveSnapshot, saveCatalogs, loadStoredData, useViewer, db, type Artifact, type Character, type CharacterEdit, type PartyPreset, type SavedEdit } from './data'
 import { artifactValue, describeWeights, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
 import {label,hasLocalizedLabel,elementNames,slotNames,initialLanguage,localeIndex,type LocalizedText,type Language,type CatalogGroup} from './localization'
 import { DpsSimulator } from './DpsSimulator'
@@ -163,6 +163,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const partySlots=draftParty.map(id=>ownedCharacters.find(c=>c.id===id))
   const draggedMember=partyDrag?partySlots[partyDrag.from]:undefined
   const partyMembers=partySlots.filter((c):c is Character=>!!c)
+  const validParty=partyMembers.length>0&&partyMembers.length<=MAX_PARTY_SIZE&&partyMembers.every(canSimulate)&&(partyMembers.length===1||partyMembers.every(canRunEngine))
   const confirmedMembers=party.map(id=>ownedCharacters.find(c=>c.id===id)).filter((c):c is Character=>!!c)
   const partyCandidates=ownedCharacters.filter(c=>name('characters',c.id).toLowerCase().includes(partyQuery.trim().toLowerCase())).sort((a,b)=>Number(canRunEngine(b))-Number(canRunEngine(a))||Number(canSimulate(b))-Number(canSimulate(a)))
   function canJoinParty(character:Character,members:Character[]){
@@ -222,7 +223,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     setPartyDrag(null)
   }
   function confirmParty(){
-    if(!partyMembers.length||partyMembers.length>MAX_PARTY_SIZE||partyMembers.length>1&&!partyMembers.every(canRunEngine))return
+    if(!validParty)return
     if(!analysisOpen&&!detailOpen)collectionScroll.current=window.scrollY
     setParty(partySlots.map(c=>c?.id??null))
     partyDialog.current?.close()
@@ -293,11 +294,12 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     try { await db.edits.put(record) }
     catch { setStatus(['수정 데이터를 저장하지 못했습니다.','Could not save edited data.','変更データを保存できませんでした。']) }
   }
-  async function loadCharacterPreset(preset:CharacterPreset){
-    const key=`${preset.scope}:${preset.characterId}:${preset.element}`
-    const record:SavedEdit={key,scope:preset.scope,character:preset.character}
-    await db.edits.put(record)
-    setEdits(previous=>({...previous,[key]:record}))
+  async function loadPartyPreset(preset:PartyPreset){
+    if(preset.scope!==scope||!preset.members.length||preset.members.length>MAX_PARTY_SIZE||new Set(preset.members.map(member=>member.characterId)).size!==preset.members.length||!preset.members.every(member=>ownedCharacters.some(c=>c.id===member.characterId&&c.element===member.element)))throw Error('Invalid party preset')
+    const records:SavedEdit[]=preset.members.map(member=>({key:`${preset.scope}:${member.characterId}:${member.element}`,scope:preset.scope,character:member.character}))
+    await db.transaction('rw',db.edits,()=>db.edits.bulkPut(records))
+    setEdits(previous=>({...previous,...Object.fromEntries(records.map(record=>[record.key,record]))}))
+    setParty(Array.from({length:MAX_PARTY_SIZE},(_,index)=>preset.members[index]?.characterId??null))
     setEditing(true)
     setModeRevision(value=>value+1)
   }
@@ -349,7 +351,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
       {current&&<button className="back-button" onClick={backToCollection}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>}
       <div className="collection-title-row">
         {current?<h2>{name('characters',current.id)}</h2>:<h1>{tr('모든 캐릭터','All characters','全キャラクター')} {data&&<span className="collection-count">{data.characters.length}</span>}</h1>}
-        {!current&&<div className="collection-title-actions"><CharacterPresets key={scope} scope={scope} characters={ready?ownedCharacters:[]} tr={tr} characterName={id=>name('characters',id)} onLoad={loadCharacterPreset}/><button type="button" className="primary dps-menu-item" onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button></div>}
+        {!current&&<div className="collection-title-actions"><CharacterPresets key={scope} scope={scope} characters={ready?ownedCharacters:[]} party={party} tr={tr} characterName={id=>name('characters',id)} onLoad={loadPartyPreset}/><button type="button" className="primary dps-menu-item" onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button></div>}
       </div>
       <p>{demoMode?tr('추천 장비로 구성한 샘플 캐릭터','Sample characters with recommended gear','おすすめ装備のサンプルキャラクター'):data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
       {current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card','カードを保存')}</button>}
@@ -434,7 +436,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
           })}
           {!partyCandidates.length&&<p className="party-empty">{ownedCharacters.length?tr('검색 결과가 없습니다.','No search results.','検索結果がありません。'):tr('캐릭터 데이터를 먼저 가져오세요.','Please import character data first.','キャラクターデータを先にインポートしてください。')}</p>}
         </div>
-        <div className="party-dialog-actions"><button onClick={()=>partyDialog.current?.close()}>{tr('취소','Cancel','キャンセル')}</button><button className="primary" disabled={!partyMembers.length} onClick={confirmParty}>{tr('확인','Confirm','確認')}</button></div>
+        <div className="party-dialog-actions"><button onClick={()=>partyDialog.current?.close()}>{tr('취소','Cancel','キャンセル')}</button><button className="primary" disabled={!validParty} onClick={confirmParty}>{tr('확인','Confirm','確認')}</button></div>
       </div>
     </dialog>
     </main></div><footer className="app-footer"><a className="privacy-link" href={guideHref} target="_blank" rel="noreferrer">{tr('서비스 소개 및 사용 가이드','About & user guide','サービス紹介・使い方ガイド')}</a><a className="privacy-link" href={import.meta.env.BASE_URL+'licenses.html'} target="_blank" rel="noreferrer">{tr('오픈소스 · 소스 다운로드','Open source · Source download','オープンソース · ソースダウンロード')} (AGPL v3+)</a><a className="privacy-link" href={import.meta.env.BASE_URL+'privacy.html'} target="_blank" rel="noreferrer">{tr('개인정보처리방침','Privacy policy','プライバシーポリシー')}</a></footer></div>

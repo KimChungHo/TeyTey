@@ -42,19 +42,28 @@ export type Artifact = z.infer<typeof artifact>
 export type Property = z.infer<typeof prop>
 export type CharacterEdit = Pick<Character,'talents'|'weapon'|'artifacts'>
 export type SavedEdit = {key:string; scope:string; character:CharacterEdit}
-export type CharacterPreset = {key:string; scope:string; characterId:number; element:string; name:string; character:CharacterEdit}
+type CharacterPreset = {key:string; scope:string; characterId:number; element:string; name:string; character:CharacterEdit}
+export type PartyPreset = {key:string; scope:string; name:string; members:Pick<CharacterPreset,'characterId'|'element'|'character'>[]}
 
 class ViewerDB extends Dexie {
   snapshots!: Table<{ key: string; data: Snapshot }, string>
   catalogs!: Table<{ key: string; catalogs: Catalogs }, string>
   edits!: Table<SavedEdit,string>
-  characterPresets!: Table<CharacterPreset,string>
+  characterPresets!: Table<PartyPreset,string>
   constructor() {
     super('genshin-artifact-viewer')
     this.version(1).stores({ snapshots: 'key' })
     this.version(2).stores({ snapshots: 'key', catalogs: 'key' })
     this.version(3).stores({ snapshots: 'key', catalogs: 'key', edits: 'key,scope' })
     this.version(4).stores({ snapshots: 'key', catalogs: 'key', edits: 'key,scope', characterPresets: 'key,scope' })
+    this.version(5).stores({ snapshots: 'key', catalogs: 'key', edits: 'key,scope', characterPresets: 'key,scope' }).upgrade(async tx=>{
+      const table=tx.table<CharacterPreset|PartyPreset,string>('characterPresets')
+      await table.toCollection().modify(preset=>{
+        if('members' in preset)return
+        const legacy=preset as CharacterPreset & PartyPreset
+        legacy.members=[{characterId:legacy.characterId,element:legacy.element,character:legacy.character}]
+      })
+    })
   }
 }
 export const db = new ViewerDB()
