@@ -988,6 +988,7 @@ export const customCycleActions={
   furinaBurst:['원폭 게이지 및 쿨타임 충족 시 Q 이후 평타 6회','Q when ready, then 6 normal attacks','元素エネルギー・クールタイム充足時にQ後、通常攻撃6回'],
   mavuikaCharge:['열소 게이지 끝날 때까지 강공격','Charged attacks until Nightsoul ends','夜魂ゲージ終了まで重撃'],
   mizukiFloat:['부유 상태가 끝날 때까지 지속','Stay until Dreamdrifter state ends','夢見状態が終了するまで継続'],
+  raidenBurstNormals:['몽상의 일심 상태가 끝날 때까지 평타','Normal attacks until Musou Isshin ends','夢想の一心状態が終了するまで通常攻撃'],
 } satisfies Record<string,LocalizedText>
 export type CustomCycleAction=keyof typeof customCycleActions
 export type CustomCycleStep={memberIndex:number;action:CustomCycleAction;repeatCount?:number}
@@ -1009,6 +1010,7 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   if(key==='furina'&&character.actived_constellation_num>=6)actions.push('furinaBurst')
   if(key==='mavuika')actions.push('mavuikaCharge')
   if(key==='yumemizukimizuki')actions.push('mizukiFloat')
+  if(key==='raidenshogun')actions.push('raidenBurstNormals')
   return actions
 }
 function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:string){
@@ -1034,6 +1036,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:stri
     case 'furinaBurst':actions=cast('burst','',normals(6));break
     case 'mavuikaCharge':actions=`while .mavuika.nightsoul.state { if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); } }`;break
     case 'mizukiFloat':actions='while .yumemizukimizuki.status.dreamdrifter-state > 0 { sleep(12); }';break
+    case 'raidenBurstNormals':actions='while .raidenshogun.status.raidenburst > 0 { if .raidenshogun.attack.ready { raidenshogun attack; } else { sleep(12); } }';break
   }
   return `${swap} if .${key}.onfield${available} { ${actions} }`
 }
