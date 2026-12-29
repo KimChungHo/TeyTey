@@ -11,6 +11,8 @@ const prop = z.object({
   property_type: z.number(), name: z.string().nullable().optional(),
   base: z.string().optional(), add: z.string().optional(),
   final: z.string().optional(), value: z.string().optional(), times: z.number().optional(),
+  rollValue: z.number().optional(),
+  rollHistory: z.array(z.number()).optional(),
 })
 const item = z.object({ id: z.number(), name: z.string().optional(), rarity: z.number(), level: z.number(), icon })
 const artifact = item.extend({
@@ -38,14 +40,18 @@ export type Snapshot = z.infer<typeof snapshotSchema>
 export type Character = z.infer<typeof character>
 export type Artifact = z.infer<typeof artifact>
 export type Property = z.infer<typeof prop>
+export type CharacterEdit = Pick<Character,'talents'|'weapon'|'artifacts'>
+export type SavedEdit = {key:string; scope:string; character:CharacterEdit}
 
 class ViewerDB extends Dexie {
   snapshots!: Table<{ key: string; data: Snapshot }, string>
   catalogs!: Table<{ key: string; catalogs: Catalogs }, string>
+  edits!: Table<SavedEdit,string>
   constructor() {
     super('genshin-artifact-viewer')
     this.version(1).stores({ snapshots: 'key' })
     this.version(2).stores({ snapshots: 'key', catalogs: 'key' })
+    this.version(3).stores({ snapshots: 'key', catalogs: 'key', edits: 'key,scope' })
   }
 }
 export const db = new ViewerDB()

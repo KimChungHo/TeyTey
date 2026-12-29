@@ -86,7 +86,7 @@ function makeCharacter(build: Build): Character {
     weapon:{id,rarity,level:90,promote_level:6,affix_level:refine,icon:weaponIcons[id],main:property(4,atk),sub:property(...sub)},
     artifacts,
     stats:{
-      base_properties:[property(2000,total(hp,3,2)),property(2001,total(baseAtk+atk,6,5)),property(2002,total(def,9,8)),property(28,get(28))],
+      base_properties:[{...property(2000,total(hp,3,2)),base:String(hp)},{...property(2001,total(baseAtk+atk,6,5)),base:String(baseAtk+atk)},{...property(2002,total(def,9,8)),base:String(def)},property(28,get(28))],
       extra_properties:[20,22,23,26].map(key=>property(key,get(key))),
       element_properties:[30,40,41,42,43,44,45,46].map(key=>property(key,get(key))),
     },
