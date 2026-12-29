@@ -12,13 +12,15 @@ export function CharacterPresets({scope,characters,party,tr,characterName,onLoad
   const [slots,setSlots]=useState<(number|null)[]>([])
   const [characterQuery,setCharacterQuery]=useState('')
   const [presets,setPresets]=useState<PartyPreset[]>([])
+  const [presetQuery,setPresetQuery]=useState('')
   const [presetName,setPresetName]=useState('')
   const [selectedKey,setSelectedKey]=useState('')
   const [status,setStatus]=useState<LocalizedText>()
   const [busy,setBusy]=useState(false)
   const filteredCharacters=characters.filter(c=>characterName(c.id).toLowerCase().includes(characterQuery.trim().toLowerCase()))
+  const filteredPresets=presets.filter(p=>p.name.toLowerCase().includes(presetQuery.trim().toLowerCase()))
   const members=slots.map(id=>characters.find(c=>c.id===id)).filter((c):c is Character=>!!c)
-  const selected=presets.find(p=>p.key===selectedKey)
+  const selected=filteredPresets.find(p=>p.key===selectedKey)
   const trimmedName=presetName.trim()
   const existing=presets.find(p=>p.name===trimmedName&&p.members.length===members.length&&p.members.every((member,index)=>member.characterId===members[index].id&&member.element===members[index].element))
   const selectedAvailable=selected?.members.every(member=>characters.some(c=>c.id===member.characterId&&c.element===member.element))
@@ -26,6 +28,7 @@ export function CharacterPresets({scope,characters,party,tr,characterName,onLoad
   async function open(){
     setSlots(Array.from({length:MAX_PARTY_SIZE},(_,index)=>characters.some(c=>c.id===party[index])?party[index]:null))
     setCharacterQuery('')
+    setPresetQuery('')
     setPresetName('');setSelectedKey('');setStatus(undefined);setPresets([])
     dialog.current?.showModal()
     setBusy(true)
@@ -37,6 +40,10 @@ export function CharacterPresets({scope,characters,party,tr,characterName,onLoad
     setSlots(previous=>previous.map((member,position)=>position===index?id:member))
     setStatus(undefined)
   }
+  function filterPresets(query:string){
+    setPresetQuery(query)
+    if(selected&&!selected.name.toLowerCase().includes(query.trim().toLowerCase()))setSelectedKey('')
+  }
   async function save(){
     if(!members.length||!trimmedName||busy)return
     if(existing&&!window.confirm(tr(`'${trimmedName}' 프리셋을 덮어쓸까요?`,`Overwrite '${trimmedName}'?`,`「${trimmedName}」を上書きしますか？`)))return
@@ -46,6 +53,7 @@ export function CharacterPresets({scope,characters,party,tr,characterName,onLoad
     try{
       await db.characterPresets.put(preset)
       setPresets(previous=>[...previous.filter(p=>p.key!==key),preset])
+      setPresetQuery('')
       setSelectedKey(key)
       setStatus(['프리셋을 저장했습니다.','Preset saved.','プリセットを保存しました。'])
     }catch{setStatus(['프리셋을 저장하지 못했습니다.','Could not save preset.','プリセットを保存できませんでした。'])}
@@ -93,7 +101,8 @@ export function CharacterPresets({scope,characters,party,tr,characterName,onLoad
           <label>{tr('프리셋 이름','Preset name','プリセット名')}<input value={presetName} onChange={e=>setPresetName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')void save()}}/></label>
           <small>{tr('선택한 캐릭터들의 무기, 성유물, 특성 설정을 함께 저장합니다.','Save the selected members’ weapons, artifacts and talent settings together.','選択したメンバーの武器・聖遺物・天賦の設定をまとめて保存します。')}</small>
           <button type="button" className="primary" disabled={!members.length||!trimmedName} onClick={()=>void save()}><Save size={16}/>{existing?tr('덮어쓰기','Overwrite','上書き'):tr('저장','Save','保存')}</button>
-          <label>{tr('저장된 프리셋','Saved presets','保存済みプリセット')}<select value={selected?.key??''} onChange={e=>setSelectedKey(e.target.value)}><option value="">{presets.length?tr('프리셋 선택','Select preset','プリセットを選択'):tr('저장된 프리셋 없음','No saved presets','保存済みプリセットなし')}</option>{presets.map(p=><option key={p.key} value={p.key}>{p.name} · {p.members.map(member=>characterName(member.characterId)).join(', ')}</option>)}</select></label>
+          <label>{tr('프리셋 이름 검색','Search presets','プリセット名で検索')}<input type="search" placeholder={tr('프리셋 이름 검색','Search presets','プリセット名で検索')} value={presetQuery} onChange={e=>filterPresets(e.target.value)}/></label>
+          <label>{tr('저장된 프리셋','Saved presets','保存済みプリセット')}<select value={selected?.key??''} disabled={!filteredPresets.length} onChange={e=>setSelectedKey(e.target.value)}><option value="">{!presets.length?tr('저장된 프리셋 없음','No saved presets','保存済みプリセットなし'):!filteredPresets.length?tr('검색 결과가 없습니다','No search results','検索結果がありません'):tr('프리셋 선택','Select preset','プリセットを選択')}</option>{filteredPresets.map(p=><option key={p.key} value={p.key}>{p.name} · {p.members.map(member=>characterName(member.characterId)).join(', ')}</option>)}</select></label>
           {selected&&!selectedAvailable&&<small className="warning">{tr('현재 데이터에 없는 캐릭터가 포함되어 있습니다.','Some preset members are unavailable in the current data.','現在のデータに存在しないキャラクターが含まれています。')}</small>}
           <div className="filter-dialog-actions"><button type="button" disabled={!selected||!selectedAvailable} onClick={()=>void load()}>{tr('불러오기','Load','読み込む')}</button><button type="button" disabled={!selected} onClick={()=>void remove()}><Trash2 size={16}/>{tr('삭제','Delete','削除')}</button></div>
         </fieldset>
