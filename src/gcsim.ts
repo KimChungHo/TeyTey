@@ -983,6 +983,7 @@ export const customCycleActions={
   charge:['강공격','Charged attack','重撃'],
   anastasyaSkillTap:['E 터치','Tap E','E短押し'],
   anastasyaSkillHold:['E 홀드','Hold E','E長押し'],
+  anastasyaHonorNormals:['명예 형태가 끝날 때까지 평타','Normal attacks until Honor form ends','名誉形態終了まで通常攻撃'],
   xilonenSkill:['E 이후 평타 2회','E then 2 normal attacks','E後に通常攻撃2回'],
   furinaBurst:['원폭 게이지 및 쿨타임 충족 시 Q 이후 평타 6회','Q when ready, then 6 normal attacks','元素エネルギー・クールタイム充足時にQ後、通常攻撃6回'],
   mavuikaCharge:['열소 게이지 끝날 때까지 강공격','Charged attacks until Nightsoul ends','夜魂ゲージ終了まで重撃'],
@@ -1001,7 +1002,7 @@ export function getDefaultCustomCycleAction(character:Character):CustomCycleActi
 export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   const key=getCombatCharacter(character)?.key
   const actions:CustomCycleAction[]=['swap',getDefaultCustomCycleAction(character)]
-  if(key==='anastasya')actions.push('anastasyaSkillHold')
+  if(key==='anastasya')actions.push('anastasyaSkillHold','anastasyaHonorNormals')
   actions.push('burst','normal','charge')
   if(key==='xilonen')actions.push('xilonenSkill')
   if(key==='furina'&&character.actived_constellation_num>=6)actions.push('furinaBurst')
@@ -1026,6 +1027,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:stri
     case 'charge':actions=repeatAttack(chargedAttack);break
     case 'anastasyaSkillTap':actions=cast('skill','[hold=0]');break
     case 'anastasyaSkillHold':actions=cast('skill','[hold=1]');break
+    case 'anastasyaHonorNormals':actions=`while .anastasya.honor { if .anastasya.attack.ready { anastasya attack; } else { sleep(12); } }`;break
     case 'xilonenSkill':actions=cast('skill','',normals(2));break
     case 'furinaBurst':actions=cast('burst','',normals(6));break
     case 'mavuikaCharge':actions=`while .mavuika.nightsoul.state { if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); } }`;break
