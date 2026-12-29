@@ -5,7 +5,7 @@ import {PartyCard} from './PartyCard'
 import type {Character} from './data'
 import {localizeDamageSource,type CatalogGroup,type LocalizedText} from './localization'
 import {localizeCharacterDamageSource} from './characterSkillNames'
-import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,customCycleActions,getCustomCycleActions,type CustomCycleStep,type CustomCycleAction,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
+import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,MAX_CUSTOM_CYCLE_REPEATS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,customCycleActions,getCustomCycleActions,getDefaultCustomCycleAction,getCustomCycleRepeatCount,isRepeatableCustomCycleAction,type CustomCycleStep,type CustomCycleAction,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
 import {loadPartyCycle,savePartyCycle,loadNamedPartyCycle,saveNamedPartyCycle,renameNamedPartyCycle,deleteNamedPartyCycle,type PartyCycleSettings,type PartyCycleStorageStatus} from './partyCycleStorage'
 
@@ -37,7 +37,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [selectedPreset,setSelectedPreset]=useState(initialCycle.activeName??initialCycle.presetNames[0]??'')
   const [cycleName,setCycleName]=useState(initialCycle.activeName??'')
   const [renameValue,setRenameValue]=useState<string|null>(null)
-  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.map((_,memberIndex)=>({memberIndex,action:'skill'})),...initialCycle.settings}))
+  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.map((character,memberIndex)=>({memberIndex,action:getDefaultCustomCycleAction(character)})),...initialCycle.settings}))
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
@@ -144,7 +144,14 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       setRenameValue(null)
     }
   }
-  function updateCycleStep(index:number,step:CustomCycleStep){updateCycle({customCycle:customCycle.map((row,i)=>i===index?step:row)})}
+  function updateCycleStep(index:number,step:CustomCycleStep){
+    const next={...step,repeatCount:isRepeatableCustomCycleAction(step.action)?getCustomCycleRepeatCount(step):undefined}
+    updateCycle({customCycle:customCycle.map((row,i)=>i===index?next:row)})
+  }
+  function addCycleStep(){
+    const memberIndex=customCycle.at(-1)?.memberIndex??0
+    updateCycle({customCycle:[...customCycle,{memberIndex,action:getDefaultCustomCycleAction(members[memberIndex].character)}]})
+  }
   function moveCycleStep(from:number,before:number){
     const to=before>from?before-1:before
     if(from===to||from<0||from>=customCycle.length||to<0||to>=customCycle.length)return
@@ -265,10 +272,11 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
             const skillFormRole=character.id===MAVUIKA_ID||character.id===ANASTASYA_ID
             const original=initialTalentLevels(character)
             const modified=talentFields.some(({key})=>original[key]!==talents[key])
-            const note=getCharacterSimulationNote(character.id,combatRole)
+            const explicitAnastasyaSkill=customMode&&character.id===ANASTASYA_ID
+            const note:LocalizedText|undefined=explicitAnastasyaSkill?['E 터치로 자애 형태, E 홀드로 명예 형태를 선택합니다. 공격 타이밍, 봉인 및 일부 돌파·별 반응 효과는 근사입니다.','Tap E selects Love form and hold E selects Honor form. Attack timing, sealing and some constellation and Stellar effects are approximate.','E短押しで慈愛形態、E長押しで名誉形態を選択します。攻撃タイミング・封印・一部の命ノ星座と星反応効果は近似です。']:getCharacterSimulationNote(character.id,combatRole)
             return <article className="party-combat-member" key={character.id} style={{'--element':color(character.element)} as React.CSSProperties}>
               <div className="party-member-header"><div className="party-member-avatar" data-rarity={character.rarity}>{character.icon?<img src={character.icon} alt=""/>:<Sparkles size={26}/>}<span>{index+1}</span></div><div><h3>{name('characters',character.id)}</h3><small>Lv. {character.level} · C{character.actived_constellation_num}</small><p>{name('weapons',character.weapon?.id)} · R{character.weapon?.affix_level??'—'}</p></div></div>
-              {combatRole&&<label className="party-role-control">{tr('전투 역할','Combat role','戦闘ロール')}<select value={combatRole} disabled={availableRoles.length===1} onChange={e=>{const role=availableRoles.find(value=>value===e.target.value);if(role)updateMember(index,{combatRole:role})}}>
+              {combatRole&&!explicitAnastasyaSkill&&<label className="party-role-control">{tr('전투 역할','Combat role','戦闘ロール')}<select value={combatRole} disabled={availableRoles.length===1} onChange={e=>{const role=availableRoles.find(value=>value===e.target.value);if(role)updateMember(index,{combatRole:role})}}>
                 {availableRoles.includes('main')&&<option value="main">{skillFormRole?tr('메인딜 (E 홀드)','Main DPS (hold E)','メインDPS（E長押し）'):tr('메인딜','Main DPS','メインDPS')}</option>}
                 {availableRoles.includes('sub')&&<option value="sub">{skillFormRole?tr('서브딜 (E 짧게 누르기)','Sub DPS (tap E)','サブDPS（E短押し）'):tr('서브딜','Sub DPS','サブDPS')}</option>}
                 {availableRoles.includes('support')&&<option value="support">{skillFormRole?tr('서포터 (E 짧게 누르기)','Support (tap E)','サポート（E短押し）'):tr('서포터','Support','サポート')}</option>}
@@ -313,17 +321,20 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
         <div className="party-cycle-rows" ref={cycleRows}>
           {customCycle.map((step,index)=><div className={'party-cycle-row'+(cycleDrag?.from===index?' dragging':'')+(cycleDrag?.before===index&&cycleDrag.from!==index&&cycleDrag.from+1!==index?' drop-before':'')+(cycleDrag?.before===customCycle.length&&index===customCycle.length-1&&cycleDrag.from!==index?' drop-after':'')} key={index}>
             <div className="party-cycle-order"><button type="button" className="party-cycle-grip" aria-label={`${index+1}. ${tr('행동 순서 변경 (위/아래 방향키)','Reorder action (up/down arrows)','行動順を変更（上下矢印キー）')}`} title={tr('드래그하여 순서 변경','Drag to reorder','ドラッグして並べ替え')} onPointerDown={event=>startCycleDrag(event,index)} onPointerMove={moveCycleDrag} onPointerUp={finishCycleDrag} onPointerCancel={cancelCycleDrag} onLostPointerCapture={cancelCycleDrag} onKeyDown={event=>moveCycleStepWithKeyboard(event,index)} onDragStart={event=>event.preventDefault()}><GripVertical size={18}/></button><span className="party-cycle-number">{index+1}</span></div>
-            <select aria-label={`${index+1}. ${tr('캐릭터','Character','キャラクター')}`} value={step.memberIndex} onChange={e=>{const memberIndex=Number(e.target.value);const actions=getCustomCycleActions(members[memberIndex].character);updateCycleStep(index,{memberIndex,action:actions.includes(step.action)?step.action:'skill'})}}>
+            <select aria-label={`${index+1}. ${tr('캐릭터','Character','キャラクター')}`} value={step.memberIndex} onChange={e=>{const memberIndex=Number(e.target.value);const character=members[memberIndex].character;const actions=getCustomCycleActions(character);updateCycleStep(index,{...step,memberIndex,action:actions.includes(step.action)?step.action:getDefaultCustomCycleAction(character)})}}>
               {members.map(({character},i)=><option key={character.id} value={i}>{name('characters',character.id)}</option>)}
             </select>
             <ArrowRight className="party-cycle-arrow" size={16}/>
-            <select aria-label={`${index+1}. ${tr('행동','Action','行動')}`} value={step.action} onChange={e=>updateCycleStep(index,{...step,action:e.target.value as CustomCycleAction})}>
-              {getCustomCycleActions(members[step.memberIndex].character).map(action=><option key={action} value={action}>{tr(...customCycleActions[action])}</option>)}
-            </select>
+            <div className="party-cycle-action-control">
+              <select aria-label={`${index+1}. ${tr('행동','Action','行動')}`} value={step.action} onChange={e=>updateCycleStep(index,{...step,action:e.target.value as CustomCycleAction})}>
+                {getCustomCycleActions(members[step.memberIndex].character).map(action=><option key={action} value={action}>{tr(...customCycleActions[action])}</option>)}
+              </select>
+              {isRepeatableCustomCycleAction(step.action)&&<label className="party-cycle-repeat"><input type="number" min={1} max={MAX_CUSTOM_CYCLE_REPEATS} step={1} aria-label={`${index+1}. ${tr('반복 횟수','Repeat count','繰り返し回数')}`} value={getCustomCycleRepeatCount(step)} onChange={e=>updateCycleStep(index,{...step,repeatCount:Number(e.target.value)})}/><span>{tr('회','times','回')}</span></label>}
+            </div>
             <button type="button" className="party-cycle-delete" aria-label={`${index+1}. ${tr('삭제','Delete','削除')}`} onClick={()=>updateCycle({customCycle:customCycle.filter((_,i)=>i!==index)})}><Trash2 size={15}/>{tr('삭제','Delete','削除')}</button>
           </div>)}
         </div>
-        <button type="button" className="party-cycle-add" onClick={()=>updateCycle({customCycle:[...customCycle,{memberIndex:customCycle.at(-1)?.memberIndex??0,action:'skill'}]})}><Plus size={16}/>{tr('행동 추가','Add action','行動を追加')}</button>
+        <button type="button" className="party-cycle-add" onClick={addCycleStep}><Plus size={16}/>{tr('행동 추가','Add action','行動を追加')}</button>
       </fieldset>:<p className="party-rotation-note">{tr('캐릭터와 돌파 조건에 따라 메인딜·서브딜·서포터 역할을 선택할 수 있습니다. 선택한 역할의 공격 또는 지원 패턴이 끝나면 자동 교대합니다. E/Q는 사용 가능할 때 발동하며, 형태 전환과 지원 효과에 필요한 연계 공격은 수행합니다. 일부 강공격은 스태미나에 따라 생략됩니다.','Choose Main DPS, Sub DPS or Support depending on the character and their constellations. The party automatically swaps after the selected role’s attack or support sequence. E/Q are cast when ready, including required form-changing and support attacks. Some charged attacks depend on stamina.','キャラクターと命ノ星座に応じてメインDPS・サブDPS・サポートを選択できます。選択したロールの攻撃・支援パターンが終わると自動交代します。E/Qは使用可能時に発動し、形態変更や支援に必要な連携攻撃を行います。一部の重撃はスタミナによって省略されます。')}</p>}
     </section>
     <section className="card"><h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>

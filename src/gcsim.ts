@@ -979,16 +979,30 @@ export const customCycleActions={
   swap:['교대','Swap','交代'],
   skill:['E','E','E'],
   burst:['원폭 게이지 및 쿨타임 충족 시 Q','Q when gauge and cooldown are ready','元素エネルギー・クールタイム充足時にQ'],
+  normal:['평타','Normal attack','通常攻撃'],
   charge:['강공격','Charged attack','重撃'],
+  anastasyaSkillTap:['E 터치','Tap E','E短押し'],
+  anastasyaSkillHold:['E 홀드','Hold E','E長押し'],
   xilonenSkill:['E 이후 평타 2회','E then 2 normal attacks','E後に通常攻撃2回'],
   furinaBurst:['원폭 게이지 및 쿨타임 충족 시 Q 이후 평타 6회','Q when ready, then 6 normal attacks','元素エネルギー・クールタイム充足時にQ後、通常攻撃6回'],
   mavuikaCharge:['열소 게이지 끝날 때까지 강공격','Charged attacks until Nightsoul ends','夜魂ゲージ終了まで重撃'],
 } satisfies Record<string,LocalizedText>
 export type CustomCycleAction=keyof typeof customCycleActions
-export type CustomCycleStep={memberIndex:number;action:CustomCycleAction}
+export type CustomCycleStep={memberIndex:number;action:CustomCycleAction;repeatCount?:number}
+export const MAX_CUSTOM_CYCLE_REPEATS=1000
+export const isRepeatableCustomCycleAction=(action:CustomCycleAction)=>action==='normal'||action==='charge'
+export function getCustomCycleRepeatCount(step:CustomCycleStep):number {
+  const count=step.repeatCount??1
+  return Math.min(MAX_CUSTOM_CYCLE_REPEATS,Math.max(1,Math.round(Number.isFinite(count)?count:1)))
+}
+export function getDefaultCustomCycleAction(character:Character):CustomCycleAction {
+  return character.id===ANASTASYA_ID?'anastasyaSkillTap':'skill'
+}
 export function getCustomCycleActions(character:Character):CustomCycleAction[]{
-  const actions:CustomCycleAction[]=['swap','skill','burst','charge']
   const key=getCombatCharacter(character)?.key
+  const actions:CustomCycleAction[]=['swap',getDefaultCustomCycleAction(character)]
+  if(key==='anastasya')actions.push('anastasyaSkillHold')
+  actions.push('burst','normal','charge')
   if(key==='xilonen')actions.push('xilonenSkill')
   if(key==='furina'&&character.actived_constellation_num>=6)actions.push('furinaBurst')
   if(key==='mavuika')actions.push('mavuikaCharge')
@@ -999,6 +1013,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:stri
   const available=key==='anastasya'?' && !.anastasya.sealed':''
   const swap=`if !.${key}.onfield${available} { ${key} swap; }`
   const normals=(count:number)=>`${key} attack;`.repeat(count)
+  const repeatAttack=(action:string)=>`for let i = 0; i < ${getCustomCycleRepeatCount(step)} && .${key}.${action}.ready; i = i + 1 { ${key} ${action}; }`
   const role=getPartyMemberRole(member)
   const holdSkill=(key==='mavuika'||key==='anastasya'||key==='kachina')&&role==='main'
   const chargedAttack=String(member.character.weapon?.id).startsWith('15')?'aim':'charge'
@@ -1007,7 +1022,10 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:stri
     case 'swap':return swap
     case 'skill':actions=cast('skill',holdSkill?'[hold=1]':'');break
     case 'burst':actions=cast('burst');break
-    case 'charge':actions=cast(chargedAttack);break
+    case 'normal':actions=repeatAttack('attack');break
+    case 'charge':actions=repeatAttack(chargedAttack);break
+    case 'anastasyaSkillTap':actions=cast('skill','[hold=0]');break
+    case 'anastasyaSkillHold':actions=cast('skill','[hold=1]');break
     case 'xilonenSkill':actions=cast('skill','',normals(2));break
     case 'furinaBurst':actions=cast('burst','',normals(6));break
     case 'mavuikaCharge':actions=`while .mavuika.nightsoul.state { if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); } }`;break
@@ -1025,7 +1043,7 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
     if(!options.customCycle?.length)throw new Error('Custom cycle requires at least one action.')
     for(const step of options.customCycle){
       const member=members[step.memberIndex],config=configs[step.memberIndex]
-      if(!member||!config||!getCustomCycleActions(member.character).includes(step.action))throw new Error('Invalid custom cycle action.')
+      if(!member||!config||!getCustomCycleActions(member.character).includes(step.action)&&!(config.key==='anastasya'&&step.action==='skill'))throw new Error('Invalid custom cycle action.')
       lines.push(`  ${customCycleStep(member,step,config.key)}`)
     }
   }else configs.forEach(({key},index)=>{

@@ -1,12 +1,12 @@
 import type {Character} from './data'
 import {z} from 'zod'
-import {getCustomCycleActions,type CustomCycleStep} from './gcsim'
+import {getCustomCycleActions,getDefaultCustomCycleAction,getCustomCycleRepeatCount,isRepeatableCustomCycleAction,ANASTASYA_ID,type CustomCycleStep} from './gcsim'
 
 export type PartyCycleSettings={cycleMode:'basic'|'custom';customCycle:readonly CustomCycleStep[]}
 export type PartyCycleStorageStatus='empty'|'restored'|'saved'|'preset-saved'|'preset-renamed'|'preset-deleted'|'name-conflict'|'invalid-name'|'preset-missing'|'unavailable'|'load-error'|'save-error'
 type LoadedPartyCycle={status:PartyCycleStorageStatus;settings?:PartyCycleSettings;presetNames:string[];activeName?:string}
 type ChangedPartyCycles={status:PartyCycleStorageStatus;presetNames?:string[]}
-const savedSteps=z.array(z.object({character:z.string(),action:z.string()}))
+const savedSteps=z.array(z.object({character:z.string(),action:z.string(),repeatCount:z.number().optional()}))
 const savedDraft=z.object({cycleMode:z.enum(['basic','custom']),steps:savedSteps,activeName:z.string().optional()})
 const savedPreset=z.object({name:z.string().min(1),steps:savedSteps})
 const savedPartyCycles=z.object({draft:savedDraft.optional(),presets:z.array(savedPreset)})
@@ -30,15 +30,18 @@ function restoreSteps(characters:readonly Character[],steps:readonly SavedCycleS
   for(const step of steps){
     const memberIndex=characters.findIndex(character=>identity(character)===step.character)
     if(memberIndex===-1)return {status:'load-error',presetNames}
-    const action=getCustomCycleActions(characters[memberIndex]).find(value=>value===step.action)
+    const character=characters[memberIndex]
+    const savedAction=character.id===ANASTASYA_ID&&step.action==='skill'?getDefaultCustomCycleAction(character):step.action
+    const action=getCustomCycleActions(character).find(value=>value===savedAction)
     if(!action)return {status:'unavailable',presetNames}
-    customCycle.push({memberIndex,action})
+    const restored:CustomCycleStep={memberIndex,action,repeatCount:step.repeatCount}
+    customCycle.push(isRepeatableCustomCycleAction(action)?{...restored,repeatCount:getCustomCycleRepeatCount(restored)}:{memberIndex,action})
   }
   return {status:'restored',settings:{cycleMode,customCycle},presetNames,activeName}
 }
 
 function encodeSteps(characters:readonly Character[],steps:readonly CustomCycleStep[]):SavedCycleStep[] {
-  return steps.map(({memberIndex,action})=>({character:identity(characters[memberIndex]),action}))
+  return steps.map(step=>({character:identity(characters[step.memberIndex]),action:step.action,repeatCount:isRepeatableCustomCycleAction(step.action)?getCustomCycleRepeatCount(step):undefined}))
 }
 
 export function loadPartyCycle(characters:readonly Character[],demoMode:boolean):LoadedPartyCycle {
