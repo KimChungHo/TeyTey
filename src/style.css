@@ -226,6 +226,7 @@
 .edit-substat button,.edit-substat-heading button{flex:none;padding:5px}
 .edit-roll-buttons{display:flex;gap:3px;flex:none}
 .gear-edit select{width:100%}
+.weapon-edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(max-width:1250px){.header-actions{flex-wrap:wrap;justify-content:flex-end}header{height:auto;min-height:75px;gap:10px}}
 .editing-artifacts{grid-template-columns:repeat(3,minmax(0,1fr))}
 .artifact-icon:has(>svg){display:grid;place-items:center;color:#f3d5a3}

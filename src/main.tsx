@@ -13,6 +13,7 @@ import { artifactSetId, canRunEngine, getCombatCharacter, MAX_PARTY_SIZE } from 
 import { initialTalentLevels, talentFields } from './talents'
 import { demoSnapshot } from './demoData'
 import {applyEdit, artifactTemplates, editFields, replaceArtifact, weaponTemplates} from './characterEdit'
+import {maxWeaponLevel,maxWeaponRefinement,setWeaponLevel,setWeaponRefinement} from './weaponStats'
 import {ArtifactEditor} from './ArtifactEditor'
 import './style.css'
 
@@ -88,7 +89,19 @@ function Build({character:c,gear,onChange}:{character:Character;gear:Character[]
       <div className="side-info"><section className="card weapon"><div className="section-title"><Swords size={17}/>{tr('장착 무기','Equipped weapon','装備中の武器')}</div>{c.weapon ? <><div className="weapon-body"><div className="weapon-icon" data-rarity={c.weapon.rarity}>{c.weapon.icon?<img src={c.weapon.icon} alt="" crossOrigin="anonymous"/>:<Swords size={28}/>}</div><div><div className="stars">{stars(c.weapon.rarity)}</div><h2>{name('weapons',c.weapon.id)}</h2><div className="weapon-meta">Lv. {c.weapon.level} <span>R{c.weapon.affix_level}</span></div></div></div><div className="stat-grid">{[c.weapon.main,c.weapon.sub].filter(Boolean).map((p,i)=><div className="stat-row" key={i}><span>{name('properties',p?.property_type)}</span><strong>{format(p)}</strong></div>)}</div></>:<p className="muted">{tr('무기 정보 없음','Weapon unavailable','武器情報なし')}</p>}</section>
       <section className="card sets"><div className="section-title"><Gem size={17}/>{tr('성유물 세트','Artifact sets','聖遺物セット')}</div>{[...sets].sort((a,b)=>b[1]-a[1]).map(([id,count])=><div className="set-row" key={id}><span>{id?name('sets',id):tr('기타','Other','その他')}</span><b className={count>=2?'activated':''}>{count>=4?tr('4세트','4-piece','4セット'):count>=2?tr('2세트','2-piece','2セット'):tr(count+'개',count+' piece',count+'個')}</b></div>)}{!sets.size&&<p className="muted">{tr('장착한 성유물이 없습니다.','No equipped artifacts.','装備中の聖遺物はありません。')}</p>}</section></div>
     </div>
-    {onChange&&<section className="card gear-edit"><label>{tr('무기 변경','Change weapon','武器変更')}<select value="current" onChange={e=>onChange({...editFields(c),weapon:weaponChoices[Number(e.target.value)]})}><option value="current">{name('weapons',c.weapon?.id)} · Lv. {c.weapon?.level??'—'} · R{c.weapon?.affix_level??'—'}</option>{weaponChoices.map((weapon,i)=><option key={i} value={i}>{name('weapons',weapon.id)} · Lv. {weapon.level} · R{weapon.affix_level}</option>)}</select></label><small>{tr('무기와 성유물 옵션 차이를 반영한 추정 스탯입니다. 일부 세트·무기 효과는 DPS 시뮬레이션에서 계산됩니다.','Panel stats estimate equipment changes. Some set and weapon effects are calculated by DPS simulation.','変更ステータスは装備差分の推定値です。一部のセット・武器効果はDPS計算時に適用されます。')}</small>{c.weapon&&!c.weapon.main&&<small className="warning">{tr('선택한 무기는 DPS 엔진에서 계산되며, 상세 스탯은 기존 무기 기준입니다.','The selected weapon is calculated by the DPS engine; panel stats use the original weapon.','選択した武器はDPSエンジンで計算され、詳細ステータスは元の武器を基準にします。')}</small>}</section>}
+    {onChange&&<section className="card gear-edit">
+      <label>{tr('무기 변경','Change weapon','武器変更')}<select value="current" onChange={e=>onChange({...editFields(c),weapon:weaponChoices[Number(e.target.value)]})}><option value="current">{name('weapons',c.weapon?.id)} · Lv. {c.weapon?.level??'—'} · R{c.weapon?.affix_level??'—'}</option>{weaponChoices.map((weapon,i)=><option key={i} value={i}>{name('weapons',weapon.id)} · Lv. {weapon.level} · R{weapon.affix_level}</option>)}</select></label>
+      {c.weapon&&<div className="weapon-edit-fields">
+        <label>{tr('무기 레벨','Weapon level','武器レベル')}<select value={c.weapon.level} onChange={e=>onChange({...editFields(c),weapon:setWeaponLevel(c.weapon!,Number(e.target.value),knownWeapons)})}>
+          {Array.from({length:maxWeaponLevel(c.weapon.rarity)},(_,i)=><option key={i+1} value={i+1}>Lv. {i+1}</option>)}
+        </select></label>
+        <label>{tr('재련 단계','Refinement rank','精錬ランク')}<select value={c.weapon.affix_level} disabled={maxWeaponRefinement(c.weapon.rarity)===1} onChange={e=>onChange({...editFields(c),weapon:setWeaponRefinement(c.weapon!,Number(e.target.value))})}>
+          {Array.from({length:maxWeaponRefinement(c.weapon.rarity)},(_,i)=><option key={i+1} value={i+1}>R{i+1}</option>)}
+        </select></label>
+      </div>}
+      <small>{tr('무기와 성유물 옵션 차이를 반영한 추정 스탯입니다. 일부 세트·무기 효과는 DPS 시뮬레이션에서 계산됩니다.','Panel stats estimate equipment changes. Some set and weapon effects are calculated by DPS simulation.','変更ステータスは装備差分の推定値です。一部のセット・武器効果はDPS計算時に適用されます。')}</small>
+      {c.weapon&&!c.weapon.main&&<small className="warning">{tr('선택한 무기는 DPS 엔진에서 계산되며, 상세 스탯은 기존 무기 기준입니다.','The selected weapon is calculated by the DPS engine; panel stats use the original weapon.','選択した武器はDPSエンジンで計算され、詳細ステータスは元の武器を基準にします。')}</small>}
+    </section>}
     <div className="artifact-heading"><div className="section-title"><Gem size={18}/>{tr('장착 성유물','Equipped artifacts','装備中の聖遺物')}</div><small title={describeWeights(profile,language)}>{profile.label} {tr('기준 · 최대 강화 1회 = 10점','· Maximum enhancement roll = 10 points','基準 · 強化1回の最大値 = 10点')}</small></div>
     <div className="value-weights"><small>{tr('유효 부옵션','Effective substats','有効サブ効果')} · {describeWeights(profile,language)}</small></div>
     <div className={`artifact-grid${onChange?' editing-artifacts':''}`}>{slots.map((slot,i)=>{const artifact=c.artifacts?.find(a=>a.pos===i+1);return <div className="artifact-edit-cell" key={i}><ArtifactCard slot={i+1} profile={profile} artifact={artifact}/>{onChange&&<ArtifactEditor artifact={artifact} slotLabel={slot} choices={artifactChoices.filter(a=>a.pos===i+1)} tr={tr} name={name} onChange={piece=>onChange(replaceArtifact(c,i+1,piece))}/>}</div>})}</div>

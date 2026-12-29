@@ -1,6 +1,7 @@
 import {format, type Artifact, type Character, type CharacterEdit, type Property} from './data'
 import {builtinArtifactNames} from './builtinArtifactNames'
 import catalog from './gcsimCatalog.json'
+import {maxWeaponLevel,setWeaponLevel} from './weaponStats'
 
 const rolls:Record<number,number[]>={
   2:[209.13,239,268.88,298.75],3:[4.08,4.66,5.25,5.83],
@@ -18,7 +19,11 @@ export const artifactTemplates:Artifact[]=Object.entries(setPrefixes).flatMap(([
   const main:Property=index===0?{property_type:2,value:'4780'}:index===1?{property_type:5,value:'311'}:{property_type:6,value:'46.6%'}
   return [{id,pos:index+1,set:{id:Number(set)},rarity:5,level:20,main,subs:[]}]
 }))
-export const weaponTemplates:NonNullable<Character['weapon']>[]=catalog.weapon.map(({id})=>({id,rarity:Math.floor(id/100)%10,level:90,promote_level:6,affix_level:1}))
+export const weaponTemplates:NonNullable<Character['weapon']>[]=catalog.weapon.map(({id})=>{
+  const rarity=Math.floor(id/100)%10
+  const level=maxWeaponLevel(rarity)
+  return setWeaponLevel({id,rarity,level,affix_level:1},level)
+})
 const flat=new Set([2,4,5,8,28,2000,2001,2002])
 export const statNumber=(p:Property|null|undefined)=>Number.parseFloat(format(p).replaceAll(',',''))||0
 function statText(id:number,value:number){return flat.has(id)?String(Math.round(value)):`${value.toFixed(1)}%`}
@@ -87,7 +92,8 @@ function equipmentStats(c:Character){
 // Keep the synced panel as the baseline and apply equipment-stat differences.
 // Conditional and permanent passive changes are handled by the combat engine.
 export function applyEdit(original:Character,edit:CharacterEdit):Character {
-  const character={...original,...edit}
+  const weapon=edit.weapon&&!edit.weapon.main?setWeaponLevel(edit.weapon,edit.weapon.level,original.weapon?[original.weapon]:[]):edit.weapon
+  const character={...original,...edit,weapon}
   const old=equipmentStats(original), next=equipmentStats(character.weapon?.main?character:{...character,weapon:original.weapon})
   const delta=(id:number)=>next(id)-old(id)
   const totals:Record<number,[number,number]>={2000:[2,3],2001:[5,6],2002:[8,9]}
