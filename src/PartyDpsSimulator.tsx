@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles,Plus,Trash2} from 'lucide-react'
+import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles,Plus,Trash2,GripVertical} from 'lucide-react'
 import {toPng} from 'html-to-image'
 import {PartyCard} from './PartyCard'
 import type {Character} from './data'
@@ -21,15 +21,98 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [error,setError]=useState('')
   const [savingCard,setSavingCard]=useState(false)
   const [cardStatus,setCardStatus]=useState<LocalizedText|null>(null)
+  const [cycleDrag,setCycleDrag]=useState<{from:number;before:number|null}|null>(null)
+  const cycleRows=useRef<HTMLDivElement>(null)
+  const cyclePointer=useRef<{id:number;from:number;startY:number;x:number;y:number;moved:boolean}|null>(null)
   const partyCard=useRef<HTMLDivElement>(null)
   const currentRun=useRef<AbortController|null>(null)
   const running=progress!==null
   const customMode=options.cycleMode==='custom'
   const customCycle=options.customCycle??[]
+  const cycleDragging=cycleDrag!==null
   useEffect(()=>()=>currentRun.current?.abort(),[])
+  useEffect(()=>{
+    if(!cycleDragging)return
+    let frame:number
+    function autoScroll(){
+      const pointer=cyclePointer.current
+      const list=cycleRows.current?.getBoundingClientRect()
+      if(pointer&&list&&pointer.x>=list.left&&pointer.x<=list.right){
+        const edge=100
+        const speed=pointer.y<edge&&list.top<edge?-12:pointer.y>window.innerHeight-edge&&list.bottom>window.innerHeight-edge?12:0
+        if(speed){
+          window.scrollBy({top:speed,behavior:'instant'})
+          const before=getCycleDropPosition(pointer.x,pointer.y)
+          setCycleDrag(previous=>previous&&previous.before!==before?{...previous,before}:previous)
+        }
+      }
+      frame=requestAnimationFrame(autoScroll)
+    }
+    frame=requestAnimationFrame(autoScroll)
+    return ()=>cancelAnimationFrame(frame)
+  },[cycleDragging])
+  useEffect(()=>{
+    if(customMode&&!running)return
+    cyclePointer.current=null
+    setCycleDrag(null)
+  },[customMode,running])
   const invalidate=()=>{setResult(null);setError('')}
   function updateOption<K extends keyof PartySimulationOptions>(key:K,value:PartySimulationOptions[K]){setOptions(previous=>({...previous,[key]:value}));invalidate()}
   function updateCycleStep(index:number,step:CustomCycleStep){updateOption('customCycle',customCycle.map((row,i)=>i===index?step:row))}
+  function moveCycleStep(from:number,before:number){
+    const to=before>from?before-1:before
+    if(from===to||from<0||from>=customCycle.length||to<0||to>=customCycle.length)return
+    const reordered=[...customCycle]
+    const [step]=reordered.splice(from,1)
+    reordered.splice(to,0,step)
+    updateOption('customCycle',reordered)
+  }
+  function getCycleDropPosition(x:number,y:number){
+    const list=cycleRows.current
+    if(!list)return null
+    const bounds=list.getBoundingClientRect()
+    if(x<bounds.left||x>bounds.right||y<bounds.top-16||y>bounds.bottom+16)return null
+    const rows=Array.from(list.children)
+    const before=rows.findIndex(row=>{
+      const bounds=row.getBoundingClientRect()
+      return y<bounds.top+bounds.height/2
+    })
+    return before===-1?rows.length:before
+  }
+  function startCycleDrag(event:React.PointerEvent<HTMLButtonElement>,index:number){
+    if(running||!event.isPrimary||event.button!==0)return
+    cyclePointer.current={id:event.pointerId,from:index,startY:event.clientY,x:event.clientX,y:event.clientY,moved:false}
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  function moveCycleDrag(event:React.PointerEvent<HTMLButtonElement>){
+    const pointer=cyclePointer.current
+    if(!pointer||pointer.id!==event.pointerId)return
+    if(!pointer.moved&&Math.abs(event.clientY-pointer.startY)<5)return
+    pointer.moved=true
+    pointer.x=event.clientX
+    pointer.y=event.clientY
+    setCycleDrag({from:pointer.from,before:getCycleDropPosition(event.clientX,event.clientY)})
+  }
+  function finishCycleDrag(event:React.PointerEvent<HTMLButtonElement>){
+    const pointer=cyclePointer.current
+    if(!pointer||pointer.id!==event.pointerId)return
+    const before=getCycleDropPosition(event.clientX,event.clientY)
+    if(pointer.moved&&before!==null&&!running)moveCycleStep(pointer.from,before)
+    cancelCycleDrag(event)
+  }
+  function cancelCycleDrag(event:React.PointerEvent<HTMLButtonElement>){
+    if(cyclePointer.current?.id!==event.pointerId)return
+    cyclePointer.current=null
+    setCycleDrag(null)
+  }
+  function moveCycleStepWithKeyboard(event:React.KeyboardEvent<HTMLButtonElement>,index:number){
+    if(running||cyclePointer.current||!['ArrowUp','ArrowDown'].includes(event.key))return
+    event.preventDefault()
+    const to=index+(event.key==='ArrowUp'?-1:1)
+    if(to<0||to>=customCycle.length)return
+    moveCycleStep(index,to>index?to+1:to)
+    cycleRows.current?.querySelectorAll<HTMLButtonElement>('.party-cycle-grip')[to]?.focus()
+  }
   function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'combatRole'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
   function updateTalent(index:number,key:keyof TalentLevels,value:number){updateMember(index,{talents:{...members[index].talents,[key]:integer(value,1,10)}})}
   async function savePartyCard(){
@@ -117,9 +200,10 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       {customMode?<fieldset className="dps-fieldset party-custom-cycle" disabled={running}>
         <h3 className="section-title">{tr('전투 시나리오','Combat scenario','戦闘シナリオ')}</h3>
         <p className="party-rotation-note">{tr('위에서 아래로 행동을 실행하고 마지막 행동 이후 처음부터 반복합니다. 교대로 필드 캐릭터를 변경하세요. 현재 필드에 없거나 사용할 수 없는 행동은 건너뜁니다.','Actions run from top to bottom and repeat from the beginning. Use Swap to change the active character. Unavailable or off-field actions are skipped.','上から順に行動し、最後まで進むと最初から繰り返します。交代で出場キャラクターを変更し、出場中でない場合や使用できない行動はスキップします。')}</p>
-        <div className="party-cycle-rows">
-          {customCycle.map((step,index)=><div className="party-cycle-row" key={index}>
-            <span className="party-cycle-number">{index+1}</span>
+        <p className="party-cycle-hint">{tr('왼쪽 핸들을 드래그해 행동 순서를 변경하세요.','Drag the handles on the left to reorder actions.','左のハンドルをドラッグして行動順を変更できます。')}</p>
+        <div className="party-cycle-rows" ref={cycleRows}>
+          {customCycle.map((step,index)=><div className={'party-cycle-row'+(cycleDrag?.from===index?' dragging':'')+(cycleDrag?.before===index&&cycleDrag.from!==index&&cycleDrag.from+1!==index?' drop-before':'')+(cycleDrag?.before===customCycle.length&&index===customCycle.length-1&&cycleDrag.from!==index?' drop-after':'')} key={index}>
+            <div className="party-cycle-order"><button type="button" className="party-cycle-grip" aria-label={`${index+1}. ${tr('행동 순서 변경 (위/아래 방향키)','Reorder action (up/down arrows)','行動順を変更（上下矢印キー）')}`} title={tr('드래그하여 순서 변경','Drag to reorder','ドラッグして並べ替え')} onPointerDown={event=>startCycleDrag(event,index)} onPointerMove={moveCycleDrag} onPointerUp={finishCycleDrag} onPointerCancel={cancelCycleDrag} onLostPointerCapture={cancelCycleDrag} onKeyDown={event=>moveCycleStepWithKeyboard(event,index)} onDragStart={event=>event.preventDefault()}><GripVertical size={18}/></button><span className="party-cycle-number">{index+1}</span></div>
             <select aria-label={`${index+1}. ${tr('캐릭터','Character','キャラクター')}`} value={step.memberIndex} onChange={e=>{const memberIndex=Number(e.target.value);const actions=getCustomCycleActions(members[memberIndex].character);updateCycleStep(index,{memberIndex,action:actions.includes(step.action)?step.action:'skill'})}}>
               {members.map(({character},i)=><option key={character.id} value={i}>{name('characters',character.id)}</option>)}
             </select>
