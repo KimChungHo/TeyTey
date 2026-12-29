@@ -239,10 +239,13 @@
 @media(max-width:760px){.editing-artifacts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:450px){.editing-artifacts{grid-template-columns:minmax(0,1fr)}}
 .party-cycle-mode{display:flex;gap:8px;margin:0 0 18px}.party-cycle-mode button{flex:1;max-width:220px}.party-cycle-mode button[aria-pressed=true]{border-color:#e9bc83;background:#e9bc8320;color:#f5cd99;font-weight:700}.party-custom-cycle{margin-top:20px}.party-custom-cycle .party-rotation-note{margin-top:8px}.party-cycle-rows{display:grid;gap:8px;margin:14px 0}.party-cycle-row{display:grid;grid-template-columns:26px minmax(100px,1fr) 16px minmax(0,3fr) auto;align-items:center;gap:8px;padding:8px;background:#17212e;border:1px solid #38485c;border-radius:8px}.party-cycle-number{text-align:center;color:#d2bd9d;font-weight:700;font-size:12px}.party-cycle-arrow{color:#8290a5}.party-cycle-row select{min-width:0;width:100%;padding:8px;background:#101923;color:#edf0f5;border:1px solid #45536a;border-radius:7px;font-size:13px}.party-cycle-delete{color:#f1a6a6;font-size:12px;padding:8px}.party-cycle-add{width:100%;border-style:dashed;color:#e9bc83}@media(max-width:600px){.party-cycle-row{grid-template-columns:24px minmax(0,1fr) auto;gap:6px}.party-cycle-row .party-cycle-arrow{display:none}.party-cycle-row select:last-of-type{grid-column:2;grid-row:2}.party-cycle-delete{grid-column:3;grid-row:1 / span 2}.party-cycle-mode button{max-width:none}}
-.party-cycle-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:8px}
+.party-cycle-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:12px}
 .party-cycle-hint{color:#a3afc3;font-size:12px}
-.party-cycle-history{display:flex;gap:6px;margin-left:auto}
-.party-cycle-history button{font-size:12px;padding:8px 10px}
+.party-cycle-history{display:flex;gap:8px;margin-left:auto;padding:6px;background:#101923;border:1px solid #4c5361;border-radius:11px}
+.party-cycle-history button{min-height:44px;min-width:100px;padding:9px 16px;font-size:14px;font-weight:800;color:#17202c;background:#e9bc83;border-color:#e9bc83}
+.party-cycle-history button:hover:not(:disabled){background:#f7d3a7;border-color:#f7d3a7}
+.party-cycle-history button:disabled{opacity:1;color:#8997ad;background:#202b3b;border-color:#38485c}
+@media(max-width:600px){.party-cycle-history{width:100%;margin-left:0}.party-cycle-history button{flex:1;min-width:0}}
 .party-cycle-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .party-cycle-storage-status{color:#83d8bc;font-size:12px}
 .party-cycle-storage-warning{color:#e9bc83;font-size:12px}

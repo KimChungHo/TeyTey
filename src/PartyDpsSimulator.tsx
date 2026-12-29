@@ -348,8 +348,8 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
         <div className="party-cycle-toolbar">
           <p className="party-cycle-hint">{tr('왼쪽 핸들을 드래그해 행동 순서를 변경하세요.','Drag the handles on the left to reorder actions.','左のハンドルをドラッグして行動順を変更できます。')}</p>
           <div className="party-cycle-history" role="group" aria-label={tr('편집 기록','Edit history','編集履歴')}>
-            <button type="button" disabled={!cycleHistory.past.length||running||cycleDragging} onClick={undoCycle} title={tr('실행 취소','Undo','元に戻す')}><Undo2 size={16}/>{tr('뒤로','Undo','元に戻す')}</button>
-            <button type="button" disabled={!cycleHistory.future.length||running||cycleDragging} onClick={redoCycle} title={tr('다시 실행','Redo','やり直し')}><Redo2 size={16}/>{tr('앞으로','Redo','やり直し')}</button>
+            <button type="button" disabled={!cycleHistory.past.length||running||cycleDragging} onClick={undoCycle} title={tr('실행 취소','Undo','元に戻す')}><Undo2 size={20}/>{tr('뒤로','Undo','元に戻す')}</button>
+            <button type="button" disabled={!cycleHistory.future.length||running||cycleDragging} onClick={redoCycle} title={tr('다시 실행','Redo','やり直し')}><Redo2 size={20}/>{tr('앞으로','Redo','やり直し')}</button>
           </div>
         </div>
         <div className="party-cycle-rows" ref={cycleRows}>
