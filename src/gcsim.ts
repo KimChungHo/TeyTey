@@ -993,6 +993,7 @@ export const customCycleActions={
   kazuhaTapPlunge:['E 터치 이후 낙하 공격','Tap E then plunging attack','E短押し後に落下攻撃'],
   kazuhaHoldPlunge:['E 홀드 이후 낙하 공격','Hold E then plunging attack','E長押し後に落下攻撃'],
   ayatoSkillNormals:['E 강화 상태가 끝날 때까지 평타','Normal attacks until the skill-enhanced state ends','E強化状態が終了するまで通常攻撃'],
+  yoimiyaSkillNormals:['E 강화 상태가 끝날 때까지 평타','Normal attacks until the skill-enhanced state ends','E強化状態が終了するまで通常攻撃'],
 } satisfies Record<string,LocalizedText>
 export type CustomCycleAction=keyof typeof customCycleActions
 export type CustomCycleStep={memberIndex:number;action:CustomCycleAction;repeatCount?:number}
@@ -1018,6 +1019,7 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   if(key==='neuvillette')actions.push('neuvilletteDropletCharge')
   if(key==='kaedeharakazuha')actions.push('kazuhaTapPlunge','kazuhaHoldPlunge')
   if(key==='kamisatoayato')actions.push('ayatoSkillNormals')
+  if(key==='yoimiya')actions.push('yoimiyaSkillNormals')
   return actions
 }
 function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:string,trackNeuvilletteDroplets:boolean){
@@ -1050,6 +1052,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:stri
     case 'kazuhaTapPlunge':actions=cast('skill','[hold=0]',`${key} high_plunge;`);break
     case 'kazuhaHoldPlunge':actions=cast('skill','[hold=1]',`${key} high_plunge;`);break
     case 'ayatoSkillNormals':actions='while .kamisatoayato.status.soukaikanka > 0 { if .kamisatoayato.attack.ready { kamisatoayato attack; } else { sleep(12); } }';break
+    case 'yoimiyaSkillNormals':actions='while .yoimiya.status.yoimiyaskill > 0 { if .yoimiya.attack.ready { yoimiya attack; } else { sleep(12); } }';break
   }
   return `${swap} if .${key}.onfield${available} { ${actions} }`
 }
