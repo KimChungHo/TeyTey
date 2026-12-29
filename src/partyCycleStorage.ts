@@ -28,8 +28,16 @@ function readPartyCycles(characters:readonly Character[],demoMode:boolean):Saved
 function restoreSteps(characters:readonly Character[],steps:readonly SavedCycleStep[],cycleMode:PartyCycleSettings['cycleMode'],presetNames:string[],activeName?:string):LoadedPartyCycle {
   const customCycle:CustomCycleStep[]=[]
   for(const step of steps){
+    if(step.character===''&&step.action===''){
+      customCycle.push({memberIndex:null,action:null})
+      continue
+    }
     const memberIndex=characters.findIndex(character=>identity(character)===step.character)
     if(memberIndex===-1)return {status:'load-error',presetNames}
+    if(step.action===''){
+      customCycle.push({memberIndex,action:null})
+      continue
+    }
     const character=characters[memberIndex]
     const savedAction=character.id===ANASTASYA_ID&&step.action==='skill'?getDefaultCustomCycleAction(character):step.action
     const action=getCustomCycleActions(character).find(value=>value===savedAction)
@@ -41,7 +49,7 @@ function restoreSteps(characters:readonly Character[],steps:readonly SavedCycleS
 }
 
 function encodeSteps(characters:readonly Character[],steps:readonly CustomCycleStep[]):SavedCycleStep[] {
-  return steps.map(step=>({character:identity(characters[step.memberIndex]),action:step.action,repeatCount:isRepeatableCustomCycleAction(step.action)?getCustomCycleRepeatCount(step):undefined}))
+  return steps.map(step=>({character:step.memberIndex===null?'':identity(characters[step.memberIndex]),action:step.action??'',repeatCount:isRepeatableCustomCycleAction(step.action)?getCustomCycleRepeatCount(step):undefined}))
 }
 
 export function loadPartyCycle(characters:readonly Character[],demoMode:boolean):LoadedPartyCycle {

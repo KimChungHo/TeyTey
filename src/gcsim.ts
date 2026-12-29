@@ -997,9 +997,9 @@ export const customCycleActions={
   wandererSkillNormals:['E 강화 상태가 끝날 때까지 평타','Normal attacks until the skill-enhanced state ends','E強化状態が終了するまで通常攻撃'],
 } satisfies Record<string,LocalizedText>
 export type CustomCycleAction=keyof typeof customCycleActions
-export type CustomCycleStep={memberIndex:number;action:CustomCycleAction;repeatCount?:number}
+export type CustomCycleStep={memberIndex:number|null;action:CustomCycleAction|null;repeatCount?:number}
 export const MAX_CUSTOM_CYCLE_REPEATS=1000
-export const isRepeatableCustomCycleAction=(action:CustomCycleAction)=>action==='normal'||action==='charge'
+export const isRepeatableCustomCycleAction=(action:CustomCycleAction|null)=>action==='normal'||action==='charge'
 export function getCustomCycleRepeatCount(step:CustomCycleStep):number {
   const count=step.repeatCount??1
   return Math.min(MAX_CUSTOM_CYCLE_REPEATS,Math.max(1,Math.round(Number.isFinite(count)?count:1)))
@@ -1024,7 +1024,7 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   if(key==='wanderer')actions.push('wandererSkillNormals')
   return actions
 }
-function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:string,trackNeuvilletteDroplets:boolean){
+function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean){
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${key} ${action}${params}; ${after} }`
   const available=key==='anastasya'?' && !.anastasya.sealed':''
   const swap=`if !.${key}.onfield${available} { ${key} swap; }`
@@ -1072,9 +1072,10 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
   if(options.cycleMode==='custom'){
     if(!options.customCycle?.length)throw new Error('Custom cycle requires at least one action.')
     for(const step of options.customCycle){
+      if(step.memberIndex===null||step.action===null)throw new Error('Invalid custom cycle action.')
       const member=members[step.memberIndex],config=configs[step.memberIndex]
       if(!member||!config||!getCustomCycleActions(member.character).includes(step.action)&&!(config.key==='anastasya'&&step.action==='skill'))throw new Error('Invalid custom cycle action.')
-      lines.push(`  ${customCycleStep(member,step,config.key,trackNeuvilletteDroplets)}`)
+      lines.push(`  ${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets)}`)
     }
   }else configs.forEach(({key},index)=>{
     const role=getPartyMemberRole(members[index])

@@ -52,6 +52,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const running=progress!==null
   const customMode=options.cycleMode==='custom'
   const customCycle=options.customCycle??[]
+  const canRunCustomCycle=customCycle.length>0&&customCycle.every(step=>step.memberIndex!==null&&step.action!==null)
   const trimmedCycleName=cycleName.trim()
   const overwritingCycle=presetNames.includes(trimmedCycleName)
   const cycleStorageWarning=['unavailable','load-error','save-error','name-conflict','invalid-name','preset-missing'].includes(cycleStorageStatus)
@@ -177,8 +178,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     updateCycle({customCycle:customCycle.map((row,i)=>i===index?next:row)})
   }
   function addCycleStep(){
-    const memberIndex=customCycle.at(-1)?.memberIndex??0
-    updateCycle({customCycle:[...customCycle,{memberIndex,action:getDefaultCustomCycleAction(members[memberIndex].character)}]})
+    updateCycle({customCycle:[...customCycle,{memberIndex:null,action:null}]})
   }
   function moveCycleStep(from:number,before:number){
     const to=before>from?before-1:before
@@ -249,7 +249,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     }finally{setSavingCard(false)}
   }
   async function measure(){
-    if(running||currentRun.current)return
+    if(running||currentRun.current||(customMode&&!canRunCustomCycle))return
     setResult(null);setError('');setProgress(0)
     const controller=new AbortController();currentRun.current=controller
     try{
@@ -355,13 +355,15 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
         <div className="party-cycle-rows" ref={cycleRows}>
           {customCycle.map((step,index)=><div className={'party-cycle-row'+(cycleDrag?.from===index?' dragging':'')+(cycleDrag?.before===index&&cycleDrag.from!==index&&cycleDrag.from+1!==index?' drop-before':'')+(cycleDrag?.before===customCycle.length&&index===customCycle.length-1&&cycleDrag.from!==index?' drop-after':'')} key={index}>
             <div className="party-cycle-order"><button type="button" className="party-cycle-grip" aria-label={`${index+1}. ${tr('행동 순서 변경 (위/아래 방향키)','Reorder action (up/down arrows)','行動順を変更（上下矢印キー）')}`} title={tr('드래그하여 순서 변경','Drag to reorder','ドラッグして並べ替え')} onPointerDown={event=>startCycleDrag(event,index)} onPointerMove={moveCycleDrag} onPointerUp={finishCycleDrag} onPointerCancel={cancelCycleDrag} onLostPointerCapture={cancelCycleDrag} onKeyDown={event=>moveCycleStepWithKeyboard(event,index)} onDragStart={event=>event.preventDefault()}><GripVertical size={18}/></button><span className="party-cycle-number">{index+1}</span></div>
-            <select aria-label={`${index+1}. ${tr('캐릭터','Character','キャラクター')}`} value={step.memberIndex} onChange={e=>{const memberIndex=Number(e.target.value);const character=members[memberIndex].character;const actions=getCustomCycleActions(character);updateCycleStep(index,{...step,memberIndex,action:actions.includes(step.action)?step.action:getDefaultCustomCycleAction(character)})}}>
+            <select aria-label={`${index+1}. ${tr('캐릭터','Character','キャラクター')}`} value={step.memberIndex??''} onChange={e=>{const memberIndex=Number(e.target.value);const character=members[memberIndex].character;const actions=getCustomCycleActions(character);updateCycleStep(index,{...step,memberIndex,action:step.action===null||actions.includes(step.action)?step.action:getDefaultCustomCycleAction(character)})}}>
+              <option value="" disabled></option>
               {members.map(({character},i)=><option key={character.id} value={i}>{name('characters',character.id)}</option>)}
             </select>
             <ArrowRight className="party-cycle-arrow" size={16}/>
             <div className="party-cycle-action-control">
-              <select aria-label={`${index+1}. ${tr('행동','Action','行動')}`} value={step.action} onChange={e=>updateCycleStep(index,{...step,action:e.target.value as CustomCycleAction})}>
-                {getCustomCycleActions(members[step.memberIndex].character).map(action=><option key={action} value={action}>{tr(...customCycleActions[action])}</option>)}
+              <select aria-label={`${index+1}. ${tr('행동','Action','行動')}`} value={step.action??''} disabled={step.memberIndex===null} onChange={e=>updateCycleStep(index,{...step,action:e.target.value as CustomCycleAction})}>
+                <option value="" disabled></option>
+                {step.memberIndex!==null&&getCustomCycleActions(members[step.memberIndex].character).map(action=><option key={action} value={action}>{tr(...customCycleActions[action])}</option>)}
               </select>
               {isRepeatableCustomCycleAction(step.action)&&<label className="party-cycle-repeat"><input type="number" min={1} max={MAX_CUSTOM_CYCLE_REPEATS} step={1} aria-label={`${index+1}. ${tr('반복 횟수','Repeat count','繰り返し回数')}`} value={getCustomCycleRepeatCount(step)} onChange={e=>updateCycleStep(index,{...step,repeatCount:Number(e.target.value)})}/><span>{tr('회','times','回')}</span></label>}
             </div>
@@ -380,7 +382,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
         </div>
         <div className="dps-toggles"><label><input type="checkbox" checked={options.fullEnergy} onChange={e=>updateOption('fullEnergy',e.target.checked)}/>{tr('파티 전원 원소 에너지 가득 충전','Start all members with full energy','全員の元素エネルギー満タンで開始')}</label>{!customMode&&<label><input type="checkbox" checked={options.useNormals} onChange={e=>updateOption('useNormals',e.target.checked)}/>{tr('스킬 사이 일반/강공격 사용','Use normal/charged attacks between skills','スキル間に通常・重撃を使用')}</label>}</div>
       </fieldset>
-      <div className="dps-actions"><button className="primary dps-run" disabled={running||(customMode&&!customCycle.length)} onClick={()=>void measure()}><Swords size={17}/>{running?tr('측정 중…','Simulating…','測定中…'):tr('파티 DPS 측정 시작','Run party DPS simulation','パーティDPS測定開始')}</button>{running&&<><span role="status">{progress===0?tr('엔진 준비 중','Loading engine','エンジン準備中'):`${progress} / ${ITERATIONS}`}</span><button onClick={()=>currentRun.current?.abort()}>{tr('취소','Cancel','キャンセル')}</button></>}</div>
+      <div className="dps-actions"><button className="primary dps-run" disabled={running||(customMode&&!canRunCustomCycle)} onClick={()=>void measure()}><Swords size={17}/>{running?tr('측정 중…','Simulating…','測定中…'):tr('파티 DPS 측정 시작','Run party DPS simulation','パーティDPS測定開始')}</button>{running&&<><span role="status">{progress===0?tr('엔진 준비 중','Loading engine','エンジン準備中'):`${progress} / ${ITERATIONS}`}</span><button onClick={()=>currentRun.current?.abort()}>{tr('취소','Cancel','キャンセル')}</button></>}</div>
       {running&&<progress className="dps-progress" value={progress||undefined} max={ITERATIONS}/>}{error&&<p className="dps-warning" role="alert">{tr('시뮬레이션 오류','Simulation error','シミュレーションエラー')} · {error}</p>}
     </section>
     <div className="dps-metrics">{metrics.map(([label,value],index)=><section className={'card dps-metric'+(index===0?' dps-metric-primary':'')} key={label}><h2>{label}</h2><strong>{value}</strong></section>)}</div>
