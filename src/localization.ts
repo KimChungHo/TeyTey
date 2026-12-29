@@ -18,10 +18,28 @@ const reactionLabels:Record<string,LocalizedText>={
   lunarcrystallize:['달결정','Lunar-Crystallize','月結晶'],
   stellarconduct:['별초전도','Stellar-Conduct','星超電導'],
   stellarswirl:['별확산','Stellar Swirl','星拡散'],
+  stellarswirldetonation:['별확산 폭발','Stellar Swirl Detonation','星拡散爆発'],
+  freezebroken:['빙결 해제','Freeze Broken','凍結解除'],
+  freezeextend:['빙결 연장','Freeze Extend','凍結延長'],
+  bountifulcore:['풍요의 핵','Bountiful Core','豊穣の核'],
+  bloombountifulcore:['풍요의 핵','Bountiful Core','豊穣の核'],
+}
+const reactionModifiers:Record<string,LocalizedText>={
+  aoe:['범위 피해','AoE','範囲ダメージ'],
+  'self damage':['자해 피해','Self damage','自傷ダメージ'],
+  'mizuki c1':['미즈키 1돌','Mizuki C1','瑞希1凸'],
+}
+function reactionLabel(name:string):LocalizedText|undefined {
+  const key=name.toLowerCase().replace(/[\s_()-]/g,'').replace(/^(pyro|hydro|electro|cryo)(swirl|crystallize)$/,'$2$1')
+  if(Object.hasOwn(reactionLabels,key))return reactionLabels[key]
+  const match=name.match(/^(.+?)\s*\((aoe|self damage|mizuki c1)\)$/i)
+  if(!match)return undefined
+  const base=reactionLabel(match[1]),modifier=reactionModifiers[match[2].toLowerCase()]
+  if(base&&modifier)return [`${base[0]} · ${modifier[0]}`,name,`${base[2]} · ${modifier[2]}`]
 }
 export function localizeDamageSource(name:string,tr:(...names:LocalizedText)=>string):string {
-  const key=name.toLowerCase().replace(/[\s_()-]/g,'').replace(/^(pyro|hydro|electro|cryo)(swirl|crystallize)$/,'$2$1')
-  return Object.hasOwn(reactionLabels,key)?tr(...reactionLabels[key]):name
+  const labels=reactionLabel(name)
+  return labels?tr(...labels):name
 }
 export const localeIndex:Record<Language,0|1|2>={ko:0,en:1,ja:2}
 const dictionary=z.record(z.string().regex(/^\d+$/),z.string().min(1).max(300))
