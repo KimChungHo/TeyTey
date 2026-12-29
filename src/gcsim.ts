@@ -989,6 +989,7 @@ export const customCycleActions={
   mavuikaCharge:['열소 게이지 끝날 때까지 강공격','Charged attacks until Nightsoul ends','夜魂ゲージ終了まで重撃'],
   mizukiFloat:['부유 상태가 끝날 때까지 지속','Stay until Dreamdrifter state ends','夢見状態が終了するまで継続'],
   raidenBurstNormals:['몽상의 일심 상태가 끝날 때까지 평타','Normal attacks until Musou Isshin ends','夢想の一心状態が終了するまで通常攻撃'],
+  neuvilletteDropletCharge:['원천의 방울이 3개 이상일 때 강공격 반복','Repeat charged attacks while at least 3 Sourcewater Droplets remain','源水の雫が3個以上の間、重撃を繰り返す'],
 } satisfies Record<string,LocalizedText>
 export type CustomCycleAction=keyof typeof customCycleActions
 export type CustomCycleStep={memberIndex:number;action:CustomCycleAction;repeatCount?:number}
@@ -1011,9 +1012,10 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   if(key==='mavuika')actions.push('mavuikaCharge')
   if(key==='yumemizukimizuki')actions.push('mizukiFloat')
   if(key==='raidenshogun')actions.push('raidenBurstNormals')
+  if(key==='neuvillette')actions.push('neuvilletteDropletCharge')
   return actions
 }
-function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:string){
+function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:string,trackNeuvilletteDroplets:boolean){
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${key} ${action}${params}; ${after} }`
   const available=key==='anastasya'?' && !.anastasya.sealed':''
   const swap=`if !.${key}.onfield${available} { ${key} swap; }`
@@ -1022,11 +1024,13 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:stri
   const role=getPartyMemberRole(member)
   const holdSkill=(key==='mavuika'||key==='anastasya'||key==='kachina')&&role==='main'
   const chargedAttack=String(member.character.weapon?.id).startsWith('15')?'aim':'charge'
+  // E and Q place droplets shortly after their action can be queued out of.
+  const waitForDropletSpawn=(frames:number)=>key==='neuvillette'&&trackNeuvilletteDroplets?`neuvilletteDropletReadyFrame = f() + ${frames};`:''
   let actions:string
   switch(step.action){
     case 'swap':return swap
-    case 'skill':actions=cast('skill',holdSkill?'[hold=1]':'');break
-    case 'burst':actions=cast('burst');break
+    case 'skill':actions=cast('skill',holdSkill?'[hold=1]':'',waitForDropletSpawn(12));break
+    case 'burst':actions=cast('burst','',waitForDropletSpawn(24));break
     case 'normal':actions=repeatAttack('attack');break
     case 'charge':actions=repeatAttack(chargedAttack);break
     case 'anastasyaSkillTap':actions=cast('skill','[hold=0]');break
@@ -1037,6 +1041,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:stri
     case 'mavuikaCharge':actions=`while .mavuika.nightsoul.state { if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); } }`;break
     case 'mizukiFloat':actions='while .yumemizukimizuki.status.dreamdrifter-state > 0 { sleep(12); }';break
     case 'raidenBurstNormals':actions='while .raidenshogun.status.raidenburst > 0 { if .raidenshogun.attack.ready { raidenshogun attack; } else { sleep(12); } }';break
+    case 'neuvilletteDropletCharge':actions='while f() < neuvilletteDropletReadyFrame { sleep(1); } while .neuvillette.droplets >= 3 { if .neuvillette.charge.ready { neuvillette charge; } else { sleep(12); } }';break
   }
   return `${swap} if .${key}.onfield${available} { ${actions} }`
 }
@@ -1046,13 +1051,14 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
   if(members.length<2||members.length>MAX_PARTY_SIZE)throw new Error('Party simulation requires 2 to 4 characters.')
   const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
   if(new Set(configs.map(c=>c.key)).size!==members.length)throw new Error('Party characters must be unique.')
-  const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,'while 1 {','  let cycleStart = f();']
+  const trackNeuvilletteDroplets=options.cycleMode==='custom'&&Boolean(options.customCycle?.some(step=>step.action==='neuvilletteDropletCharge'))
+  const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,...(trackNeuvilletteDroplets?['let neuvilletteDropletReadyFrame = 0;']:[]),'while 1 {','  let cycleStart = f();']
   if(options.cycleMode==='custom'){
     if(!options.customCycle?.length)throw new Error('Custom cycle requires at least one action.')
     for(const step of options.customCycle){
       const member=members[step.memberIndex],config=configs[step.memberIndex]
       if(!member||!config||!getCustomCycleActions(member.character).includes(step.action)&&!(config.key==='anastasya'&&step.action==='skill'))throw new Error('Invalid custom cycle action.')
-      lines.push(`  ${customCycleStep(member,step,config.key)}`)
+      lines.push(`  ${customCycleStep(member,step,config.key,trackNeuvilletteDroplets)}`)
     }
   }else configs.forEach(({key},index)=>{
     const role=getPartyMemberRole(members[index])
