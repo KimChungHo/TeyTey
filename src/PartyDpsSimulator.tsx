@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles,Plus,Trash2,GripVertical} from 'lucide-react'
+import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles,Plus,Trash2,GripVertical,Undo2,Redo2} from 'lucide-react'
 import {toPng} from 'html-to-image'
 import {PartyCard} from './PartyCard'
 import type {Character} from './data'
@@ -38,6 +38,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [cycleName,setCycleName]=useState(initialCycle.activeName??'')
   const [renameValue,setRenameValue]=useState<string|null>(null)
   const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.map((character,memberIndex)=>({memberIndex,action:getDefaultCustomCycleAction(character)})),...initialCycle.settings}))
+  const [cycleHistory,setCycleHistory]=useState<{past:(readonly CustomCycleStep[])[];future:(readonly CustomCycleStep[])[]}>({past:[],future:[]})
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
@@ -84,11 +85,37 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const invalidate=()=>{setResult(null);setError('')}
   function updateOption<K extends keyof PartySimulationOptions>(key:K,value:PartySimulationOptions[K]){setOptions(previous=>({...previous,[key]:value}));invalidate()}
   function updateCycle(update:Partial<PartyCycleSettings>){
+    if(update.customCycle!==undefined){
+      if(!recordCycleEdit(update.customCycle))return
+    }
+    applyCycle(update)
+  }
+  function recordCycleEdit(next:readonly CustomCycleStep[]){
+    if(next.length===customCycle.length&&next.every((step,index)=>{
+      const previous=customCycle[index]
+      return step.memberIndex===previous.memberIndex&&step.action===previous.action&&getCustomCycleRepeatCount(step)===getCustomCycleRepeatCount(previous)
+    }))return false
+    setCycleHistory(previous=>({past:[...previous.past,customCycle],future:[]}))
+    return true
+  }
+  function applyCycle(update:Partial<PartyCycleSettings>){
     const next:PartyCycleSettings={cycleMode:options.cycleMode??'basic',customCycle,...update}
     setOptions(previous=>({...previous,...next}));invalidate()
     // Save synchronously so a refresh or immediate party change cannot lose edits.
     if(update.customCycle===undefined&&['unavailable','load-error'].includes(cycleStorageStatus))return
     setCycleStorageStatus(savePartyCycle(characters,Boolean(demoMode),next,activePresetName))
+  }
+  function undoCycle(){
+    const previous=cycleHistory.past.at(-1)
+    if(!previous||running||cyclePointer.current)return
+    setCycleHistory({past:cycleHistory.past.slice(0,-1),future:[customCycle,...cycleHistory.future]})
+    applyCycle({customCycle:previous})
+  }
+  function redoCycle(){
+    const next=cycleHistory.future[0]
+    if(!next||running||cyclePointer.current)return
+    setCycleHistory({past:[...cycleHistory.past,customCycle],future:cycleHistory.future.slice(1)})
+    applyCycle({customCycle:next})
   }
   function saveNamedCycle(){
     if(running||!trimmedCycleName)return
@@ -107,6 +134,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     const loaded=loadNamedPartyCycle(characters,Boolean(demoMode),selectedPreset)
     if(!loaded.settings){setCycleStorageStatus(loaded.status);return}
     const settings=loaded.settings
+    recordCycleEdit(settings.customCycle)
     setOptions(previous=>({...previous,...settings}));invalidate()
     setPresetNames(loaded.presetNames)
     setActivePresetName(selectedPreset)
@@ -317,7 +345,13 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
           <small>{tr('현재 편집 내용은 자동 저장됩니다. 이름으로 저장한 싸이클을 변경하려면 다시 저장하거나 새 이름을 입력해 별도로 저장하세요.','The current draft is autosaved. Save again to update a named cycle, or enter a new name to save a separate cycle.','現在の編集内容は自動保存されます。名前付きサイクルを更新するには再保存し、新しい名前を入力すると別のサイクルとして保存できます。')}</small>
         </div>
         <p className="party-rotation-note">{tr('위에서 아래로 행동을 실행하고 마지막 행동 이후 처음부터 반복합니다. 행동의 캐릭터가 달라지면 자동으로 교대하며, 사용할 수 없는 행동은 건너뜁니다.','Actions run from top to bottom and repeat from the beginning. The party automatically swaps when the action belongs to a different character. Unavailable actions are skipped.','上から順に行動し、最後まで進むと最初から繰り返します。行動するキャラクターが変わると自動で交代し、使用できない行動はスキップします。')}</p>
-        <p className="party-cycle-hint">{tr('왼쪽 핸들을 드래그해 행동 순서를 변경하세요.','Drag the handles on the left to reorder actions.','左のハンドルをドラッグして行動順を変更できます。')}</p>
+        <div className="party-cycle-toolbar">
+          <p className="party-cycle-hint">{tr('왼쪽 핸들을 드래그해 행동 순서를 변경하세요.','Drag the handles on the left to reorder actions.','左のハンドルをドラッグして行動順を変更できます。')}</p>
+          <div className="party-cycle-history" role="group" aria-label={tr('편집 기록','Edit history','編集履歴')}>
+            <button type="button" disabled={!cycleHistory.past.length||running||cycleDragging} onClick={undoCycle} title={tr('실행 취소','Undo','元に戻す')}><Undo2 size={16}/>{tr('뒤로','Undo','元に戻す')}</button>
+            <button type="button" disabled={!cycleHistory.future.length||running||cycleDragging} onClick={redoCycle} title={tr('다시 실행','Redo','やり直し')}><Redo2 size={16}/>{tr('앞으로','Redo','やり直し')}</button>
+          </div>
+        </div>
         <div className="party-cycle-rows" ref={cycleRows}>
           {customCycle.map((step,index)=><div className={'party-cycle-row'+(cycleDrag?.from===index?' dragging':'')+(cycleDrag?.before===index&&cycleDrag.from!==index&&cycleDrag.from+1!==index?' drop-before':'')+(cycleDrag?.before===customCycle.length&&index===customCycle.length-1&&cycleDrag.from!==index?' drop-after':'')} key={index}>
             <div className="party-cycle-order"><button type="button" className="party-cycle-grip" aria-label={`${index+1}. ${tr('행동 순서 변경 (위/아래 방향키)','Reorder action (up/down arrows)','行動順を変更（上下矢印キー）')}`} title={tr('드래그하여 순서 변경','Drag to reorder','ドラッグして並べ替え')} onPointerDown={event=>startCycleDrag(event,index)} onPointerMove={moveCycleDrag} onPointerUp={finishCycleDrag} onPointerCancel={cancelCycleDrag} onLostPointerCapture={cancelCycleDrag} onKeyDown={event=>moveCycleStepWithKeyboard(event,index)} onDragStart={event=>event.preventDefault()}><GripVertical size={18}/></button><span className="party-cycle-number">{index+1}</span></div>
