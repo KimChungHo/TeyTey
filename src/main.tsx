@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { ArrowDownToLine, ArrowUpFromLine, ArrowLeft, ChevronDown, Flame, Gem, Globe, Plus, Search, Shield, SlidersHorizontal, Sparkles, Swords, WandSparkles, X, Repeat2 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { toPng } from 'html-to-image'
-import { format, receiveFromExtension, saveSnapshot, saveCatalogs, loadStoredData, useViewer, db, type Artifact, type Character, type CharacterEdit, type SavedEdit } from './data'
+import { format, receiveFromExtension, saveSnapshot, saveCatalogs, loadStoredData, useViewer, db, type Artifact, type Character, type CharacterEdit, type CharacterPreset, type SavedEdit } from './data'
 import { artifactValue, describeWeights, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
 import {label,hasLocalizedLabel,elementNames,slotNames,initialLanguage,localeIndex,type LocalizedText,type Language,type CatalogGroup} from './localization'
 import { DpsSimulator } from './DpsSimulator'
@@ -15,6 +15,7 @@ import { demoSnapshot } from './demoData'
 import {applyEdit, artifactTemplates, editFields, replaceArtifact, weaponTemplates} from './characterEdit'
 import {maxWeaponLevel,maxWeaponRefinement,setWeaponLevel,setWeaponRefinement} from './weaponStats'
 import {ArtifactEditor} from './ArtifactEditor'
+import {CharacterPresets} from './CharacterPresets'
 import './style.css'
 
 const elements: Record<string, [string,string]> = { Pyro:['불','#f5a171'], Hydro:['물','#63c4e9'], Electro:['번개','#c69aea'], Cryo:['얼음','#a0dae4'], Anemo:['바람','#83d8bc'], Geo:['바위','#eac67f'], Dendro:['풀','#b6d77a'] }
@@ -292,6 +293,14 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     try { await db.edits.put(record) }
     catch { setStatus(['수정 데이터를 저장하지 못했습니다.','Could not save edited data.','変更データを保存できませんでした。']) }
   }
+  async function loadCharacterPreset(preset:CharacterPreset){
+    const key=`${preset.scope}:${preset.characterId}:${preset.element}`
+    const record:SavedEdit={key,scope:preset.scope,character:preset.character}
+    await db.edits.put(record)
+    setEdits(previous=>({...previous,[key]:record}))
+    setEditing(true)
+    setModeRevision(value=>value+1)
+  }
   async function resetEdits(){
     if(!window.confirm(tr('모든 캐릭터의 변경 정보를 초기화할까요?','Reset all character edits?','すべてのキャラクターの変更情報を初期化しますか？')))return
     try {
@@ -340,7 +349,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
       {current&&<button className="back-button" onClick={backToCollection}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>}
       <div className="collection-title-row">
         {current?<h2>{name('characters',current.id)}</h2>:<h1>{tr('모든 캐릭터','All characters','全キャラクター')} {data&&<span className="collection-count">{data.characters.length}</span>}</h1>}
-        {!current&&<button type="button" className="primary dps-menu-item" onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button>}
+        {!current&&<div className="collection-title-actions"><CharacterPresets key={scope} scope={scope} characters={ready?ownedCharacters:[]} tr={tr} characterName={id=>name('characters',id)} onLoad={loadCharacterPreset}/><button type="button" className="primary dps-menu-item" onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button></div>}
       </div>
       <p>{demoMode?tr('추천 장비로 구성한 샘플 캐릭터','Sample characters with recommended gear','おすすめ装備のサンプルキャラクター'):data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
       {current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card','カードを保存')}</button>}

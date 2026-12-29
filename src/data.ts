@@ -42,16 +42,19 @@ export type Artifact = z.infer<typeof artifact>
 export type Property = z.infer<typeof prop>
 export type CharacterEdit = Pick<Character,'talents'|'weapon'|'artifacts'>
 export type SavedEdit = {key:string; scope:string; character:CharacterEdit}
+export type CharacterPreset = {key:string; scope:string; characterId:number; element:string; name:string; character:CharacterEdit}
 
 class ViewerDB extends Dexie {
   snapshots!: Table<{ key: string; data: Snapshot }, string>
   catalogs!: Table<{ key: string; catalogs: Catalogs }, string>
   edits!: Table<SavedEdit,string>
+  characterPresets!: Table<CharacterPreset,string>
   constructor() {
     super('genshin-artifact-viewer')
     this.version(1).stores({ snapshots: 'key' })
     this.version(2).stores({ snapshots: 'key', catalogs: 'key' })
     this.version(3).stores({ snapshots: 'key', catalogs: 'key', edits: 'key,scope' })
+    this.version(4).stores({ snapshots: 'key', catalogs: 'key', edits: 'key,scope', characterPresets: 'key,scope' })
   }
 }
 export const db = new ViewerDB()
