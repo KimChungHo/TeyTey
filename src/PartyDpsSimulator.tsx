@@ -37,7 +37,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [selectedPreset,setSelectedPreset]=useState(initialCycle.activeName??initialCycle.presetNames[0]??'')
   const [cycleName,setCycleName]=useState(initialCycle.activeName??'')
   const [renameValue,setRenameValue]=useState<string|null>(null)
-  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.flatMap((_,memberIndex)=>[{memberIndex,action:'swap'},{memberIndex,action:'skill'}] as CustomCycleStep[]),...initialCycle.settings}))
+  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.map((_,memberIndex)=>({memberIndex,action:'skill'})),...initialCycle.settings}))
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
@@ -308,7 +308,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
           </div>
           <small>{tr('현재 편집 내용은 자동 저장됩니다. 이름으로 저장한 싸이클을 변경하려면 다시 저장하거나 새 이름을 입력해 별도로 저장하세요.','The current draft is autosaved. Save again to update a named cycle, or enter a new name to save a separate cycle.','現在の編集内容は自動保存されます。名前付きサイクルを更新するには再保存し、新しい名前を入力すると別のサイクルとして保存できます。')}</small>
         </div>
-        <p className="party-rotation-note">{tr('위에서 아래로 행동을 실행하고 마지막 행동 이후 처음부터 반복합니다. 교대로 필드 캐릭터를 변경하세요. 현재 필드에 없거나 사용할 수 없는 행동은 건너뜁니다.','Actions run from top to bottom and repeat from the beginning. Use Swap to change the active character. Unavailable or off-field actions are skipped.','上から順に行動し、最後まで進むと最初から繰り返します。交代で出場キャラクターを変更し、出場中でない場合や使用できない行動はスキップします。')}</p>
+        <p className="party-rotation-note">{tr('위에서 아래로 행동을 실행하고 마지막 행동 이후 처음부터 반복합니다. 행동의 캐릭터가 달라지면 자동으로 교대하며, 사용할 수 없는 행동은 건너뜁니다.','Actions run from top to bottom and repeat from the beginning. The party automatically swaps when the action belongs to a different character. Unavailable actions are skipped.','上から順に行動し、最後まで進むと最初から繰り返します。行動するキャラクターが変わると自動で交代し、使用できない行動はスキップします。')}</p>
         <p className="party-cycle-hint">{tr('왼쪽 핸들을 드래그해 행동 순서를 변경하세요.','Drag the handles on the left to reorder actions.','左のハンドルをドラッグして行動順を変更できます。')}</p>
         <div className="party-cycle-rows" ref={cycleRows}>
           {customCycle.map((step,index)=><div className={'party-cycle-row'+(cycleDrag?.from===index?' dragging':'')+(cycleDrag?.before===index&&cycleDrag.from!==index&&cycleDrag.from+1!==index?' drop-before':'')+(cycleDrag?.before===customCycle.length&&index===customCycle.length-1&&cycleDrag.from!==index?' drop-after':'')} key={index}>

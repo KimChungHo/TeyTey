@@ -996,13 +996,15 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
 }
 function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:string){
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${key} ${action}${params}; ${after} }`
+  const available=key==='anastasya'?' && !.anastasya.sealed':''
+  const swap=`if !.${key}.onfield${available} { ${key} swap; }`
   const normals=(count:number)=>`${key} attack;`.repeat(count)
   const role=getPartyMemberRole(member)
   const holdSkill=(key==='mavuika'||key==='anastasya'||key==='kachina')&&role==='main'
   const chargedAttack=String(member.character.weapon?.id).startsWith('15')?'aim':'charge'
   let actions:string
   switch(step.action){
-    case 'swap':return `if !.${key}.onfield${key==='anastasya'?' && !.anastasya.sealed':''} { ${key} swap; }`
+    case 'swap':return swap
     case 'skill':actions=cast('skill',holdSkill?'[hold=1]':'');break
     case 'burst':actions=cast('burst');break
     case 'charge':actions=cast(chargedAttack);break
@@ -1010,7 +1012,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:stri
     case 'furinaBurst':actions=cast('burst','',normals(6));break
     case 'mavuikaCharge':actions=`while .mavuika.nightsoul.state { if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); } }`;break
   }
-  return `if .${key}.onfield${key==='anastasya'?' && !.anastasya.sealed':''} { ${actions} }`
+  return `${swap} if .${key}.onfield${available} { ${actions} }`
 }
 export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>&{cycleMode?:'basic'|'custom';customCycle?:readonly CustomCycleStep[]}
 export const MAX_PARTY_SIZE=4
