@@ -7,15 +7,26 @@ import {localizeDamageSource,type CatalogGroup,type LocalizedText} from './local
 import {localizeCharacterDamageSource} from './characterSkillNames'
 import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,customCycleActions,getCustomCycleActions,type CustomCycleStep,type CustomCycleAction,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
+import {loadPartyCycle,savePartyCycle,type PartyCycleSettings,type PartyCycleStorageStatus} from './partyCycleStorage'
 
 type Props={characters:Character[];demoMode?:boolean;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
 const integer=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,Math.round(Number.isFinite(value)?value:min)))
 const average=(value:number)=>Number.isInteger(value)?String(value):value.toFixed(1)
 const format=(value:number)=>Math.round(value).toLocaleString()
+const cycleStorageLabels:Record<PartyCycleStorageStatus,LocalizedText>={
+  empty:['행동을 변경하면 이 파티에 자동 저장됩니다.','Changes are automatically saved for this party.','行動の変更はこのパーティに自動保存されます。'],
+  restored:['저장된 싸이클을 불러왔습니다.','Saved cycle restored.','保存されたサイクルを読み込みました。'],
+  saved:['이 파티에 자동 저장되었습니다.','Automatically saved for this party.','このパーティに自動保存されました。'],
+  unavailable:['저장된 싸이클에 현재 사용할 수 없는 행동이 있습니다.','The saved cycle contains an action that is currently unavailable.','保存されたサイクルに現在使用できない行動があります。'],
+  'load-error':['저장된 싸이클을 불러오지 못했습니다.','Could not restore the saved cycle.','保存されたサイクルを読み込めませんでした。'],
+  'save-error':['싸이클을 저장하지 못했습니다. 브라우저 저장 공간을 확인하세요.','Could not save the cycle. Check browser storage.','サイクルを保存できませんでした。ブラウザの保存領域を確認してください。'],
+}
 
 export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBack}:Props){
   const [members,setMembers]=useState<PartyMemberOptions[]>(()=>characters.map(character=>({character,talents:{...initialTalentLevels(character)}})))
-  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.flatMap((_,memberIndex)=>[{memberIndex,action:'swap'},{memberIndex,action:'skill'}] as CustomCycleStep[])}))
+  const [initialCycle]=useState(()=>loadPartyCycle(characters,Boolean(demoMode)))
+  const [cycleStorageStatus,setCycleStorageStatus]=useState(initialCycle.status)
+  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.flatMap((_,memberIndex)=>[{memberIndex,action:'swap'},{memberIndex,action:'skill'}] as CustomCycleStep[]),...initialCycle.settings}))
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
@@ -29,6 +40,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const running=progress!==null
   const customMode=options.cycleMode==='custom'
   const customCycle=options.customCycle??[]
+  const cycleStorageWarning=['unavailable','load-error','save-error'].includes(cycleStorageStatus)
   const cycleDragging=cycleDrag!==null
   useEffect(()=>()=>currentRun.current?.abort(),[])
   useEffect(()=>{
@@ -58,14 +70,21 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   },[customMode,running])
   const invalidate=()=>{setResult(null);setError('')}
   function updateOption<K extends keyof PartySimulationOptions>(key:K,value:PartySimulationOptions[K]){setOptions(previous=>({...previous,[key]:value}));invalidate()}
-  function updateCycleStep(index:number,step:CustomCycleStep){updateOption('customCycle',customCycle.map((row,i)=>i===index?step:row))}
+  function updateCycle(update:Partial<PartyCycleSettings>){
+    const next:PartyCycleSettings={cycleMode:options.cycleMode??'basic',customCycle,...update}
+    setOptions(previous=>({...previous,...next}));invalidate()
+    // Save synchronously so a refresh or immediate party change cannot lose edits.
+    if(update.customCycle===undefined&&['unavailable','load-error'].includes(cycleStorageStatus))return
+    setCycleStorageStatus(savePartyCycle(characters,Boolean(demoMode),next))
+  }
+  function updateCycleStep(index:number,step:CustomCycleStep){updateCycle({customCycle:customCycle.map((row,i)=>i===index?step:row)})}
   function moveCycleStep(from:number,before:number){
     const to=before>from?before-1:before
     if(from===to||from<0||from>=customCycle.length||to<0||to>=customCycle.length)return
     const reordered=[...customCycle]
     const [step]=reordered.splice(from,1)
     reordered.splice(to,0,step)
-    updateOption('customCycle',reordered)
+    updateCycle({customCycle:reordered})
   }
   function getCycleDropPosition(x:number,y:number){
     const list=cycleRows.current
@@ -162,10 +181,11 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       <PartyCard members={members} metrics={metrics} tr={tr} name={name} color={color} captureRef={partyCard}/>
       <fieldset className="dps-fieldset" disabled={running}>
         <div className="party-cycle-mode" role="group" aria-label={tr('싸이클 방식','Rotation mode','ローテーション方式')}>
-          <button type="button" aria-pressed={!customMode} onClick={()=>updateOption('cycleMode','basic')}>{tr('기본 싸이클','Basic cycle','基本サイクル')}</button>
-          <button type="button" aria-pressed={customMode} onClick={()=>updateOption('cycleMode','custom')}>{tr('커스텀 싸이클','Custom cycle','カスタムサイクル')}</button>
+          <button type="button" aria-pressed={!customMode} onClick={()=>updateCycle({cycleMode:'basic'})}>{tr('기본 싸이클','Basic cycle','基本サイクル')}</button>
+          <button type="button" aria-pressed={customMode} onClick={()=>updateCycle({cycleMode:'custom'})}>{tr('커스텀 싸이클','Custom cycle','カスタムサイクル')}</button>
         </div>
       </fieldset>
+      {!customMode&&cycleStorageWarning&&<p className="dps-warning" role="status">{tr(...cycleStorageLabels[cycleStorageStatus])}</p>}
       {!customMode&&<div className="party-rotation-summary" aria-label={tr('로테이션 순서','Rotation order','ローテーション順')}>
         {members.map(({character},index)=><React.Fragment key={character.id}><span style={{'--member-color':color(character.element)} as React.CSSProperties}><b>{index+1}</b>{name('characters',character.id)}</span>{index<members.length-1&&<ArrowRight size={16}/>}</React.Fragment>)}<Repeat2 size={17}/>
       </div>}
@@ -198,7 +218,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
         </div>
       </fieldset>
       {customMode?<fieldset className="dps-fieldset party-custom-cycle" disabled={running}>
-        <h3 className="section-title">{tr('전투 시나리오','Combat scenario','戦闘シナリオ')}</h3>
+        <div className="party-cycle-heading"><h3 className="section-title">{tr('전투 시나리오','Combat scenario','戦闘シナリオ')}</h3><small role="status" className={cycleStorageWarning?'party-cycle-storage-warning':'party-cycle-storage-status'}>{tr(...cycleStorageLabels[cycleStorageStatus])}</small></div>
         <p className="party-rotation-note">{tr('위에서 아래로 행동을 실행하고 마지막 행동 이후 처음부터 반복합니다. 교대로 필드 캐릭터를 변경하세요. 현재 필드에 없거나 사용할 수 없는 행동은 건너뜁니다.','Actions run from top to bottom and repeat from the beginning. Use Swap to change the active character. Unavailable or off-field actions are skipped.','上から順に行動し、最後まで進むと最初から繰り返します。交代で出場キャラクターを変更し、出場中でない場合や使用できない行動はスキップします。')}</p>
         <p className="party-cycle-hint">{tr('왼쪽 핸들을 드래그해 행동 순서를 변경하세요.','Drag the handles on the left to reorder actions.','左のハンドルをドラッグして行動順を変更できます。')}</p>
         <div className="party-cycle-rows" ref={cycleRows}>
@@ -211,10 +231,10 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
             <select aria-label={`${index+1}. ${tr('행동','Action','行動')}`} value={step.action} onChange={e=>updateCycleStep(index,{...step,action:e.target.value as CustomCycleAction})}>
               {getCustomCycleActions(members[step.memberIndex].character).map(action=><option key={action} value={action}>{tr(...customCycleActions[action])}</option>)}
             </select>
-            <button type="button" className="party-cycle-delete" aria-label={`${index+1}. ${tr('삭제','Delete','削除')}`} onClick={()=>updateOption('customCycle',customCycle.filter((_,i)=>i!==index))}><Trash2 size={15}/>{tr('삭제','Delete','削除')}</button>
+            <button type="button" className="party-cycle-delete" aria-label={`${index+1}. ${tr('삭제','Delete','削除')}`} onClick={()=>updateCycle({customCycle:customCycle.filter((_,i)=>i!==index)})}><Trash2 size={15}/>{tr('삭제','Delete','削除')}</button>
           </div>)}
         </div>
-        <button type="button" className="party-cycle-add" onClick={()=>updateOption('customCycle',[...customCycle,{memberIndex:customCycle.at(-1)?.memberIndex??0,action:'skill'}])}><Plus size={16}/>{tr('행동 추가','Add action','行動を追加')}</button>
+        <button type="button" className="party-cycle-add" onClick={()=>updateCycle({customCycle:[...customCycle,{memberIndex:customCycle.at(-1)?.memberIndex??0,action:'skill'}]})}><Plus size={16}/>{tr('행동 추가','Add action','行動を追加')}</button>
       </fieldset>:<p className="party-rotation-note">{tr('캐릭터와 돌파 조건에 따라 메인딜·서브딜·서포터 역할을 선택할 수 있습니다. 선택한 역할의 공격 또는 지원 패턴이 끝나면 자동 교대합니다. E/Q는 사용 가능할 때 발동하며, 형태 전환과 지원 효과에 필요한 연계 공격은 수행합니다. 일부 강공격은 스태미나에 따라 생략됩니다.','Choose Main DPS, Sub DPS or Support depending on the character and their constellations. The party automatically swaps after the selected role’s attack or support sequence. E/Q are cast when ready, including required form-changing and support attacks. Some charged attacks depend on stamina.','キャラクターと命ノ星座に応じてメインDPS・サブDPS・サポートを選択できます。選択したロールの攻撃・支援パターンが終わると自動交代します。E/Qは使用可能時に発動し、形態変更や支援に必要な連携攻撃を行います。一部の重撃はスタミナによって省略されます。')}</p>}
     </section>
     <section className="card"><h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
