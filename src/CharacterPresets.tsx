@@ -75,7 +75,7 @@ export function CharacterPresets({scope,characters,party,tr,characterName,onLoad
     finally{setBusy(false)}
   }
   return <>
-    <button type="button" className="dps-menu-item" disabled={!characters.length||busy} onClick={()=>void open()} aria-haspopup="dialog"><Save size={17}/>{tr('프리셋 저장','Save preset','プリセット保存')}</button>
+    <button type="button" className="dps-menu-item" disabled={!characters.length||busy} onClick={()=>void open()} aria-haspopup="dialog"><Save size={17}/>{tr('프리셋','Presets','プリセット')}</button>
     <dialog ref={dialog} className="filter-dialog character-preset-dialog" aria-labelledby="character-preset-title" onClick={e=>{if(e.target===e.currentTarget&&!busy)e.currentTarget.close()}} onCancel={e=>{if(busy)e.preventDefault()}}>
       <div className="filter-dialog-body">
         <div className="filter-dialog-heading"><h2 id="character-preset-title">{tr('파티 프리셋','Party presets','パーティプリセット')}</h2><button type="button" disabled={busy} onClick={()=>dialog.current?.close()} aria-label={tr('닫기','Close','閉じる')}><X size={20}/></button></div>
