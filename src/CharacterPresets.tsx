@@ -9,11 +9,13 @@ type Props={scope:string;characters:Character[];tr:(...text:LocalizedText)=>stri
 export function CharacterPresets({scope,characters,tr,characterName,onLoad}:Props){
   const dialog=useRef<HTMLDialogElement>(null)
   const [characterId,setCharacterId]=useState<number>()
+  const [characterQuery,setCharacterQuery]=useState('')
   const [presets,setPresets]=useState<CharacterPreset[]>([])
   const [presetName,setPresetName]=useState('')
   const [selectedKey,setSelectedKey]=useState('')
   const [status,setStatus]=useState<LocalizedText>()
   const [busy,setBusy]=useState(false)
+  const filteredCharacters=characters.filter(c=>characterName(c.id).toLowerCase().includes(characterQuery.trim().toLowerCase()))
   const character=characters.find(c=>c.id===characterId)
   const available=presets.filter(p=>p.characterId===character?.id&&p.element===character?.element)
   const selected=available.find(p=>p.key===selectedKey)
@@ -22,12 +24,21 @@ export function CharacterPresets({scope,characters,tr,characterName,onLoad}:Prop
 
   async function open(){
     setCharacterId(characters[0]?.id)
+    setCharacterQuery('')
     setPresetName('');setSelectedKey('');setStatus(undefined);setPresets([])
     dialog.current?.showModal()
     setBusy(true)
     try{setPresets(await db.characterPresets.where('scope').equals(scope).toArray())}
     catch{setStatus(['프리셋을 불러오지 못했습니다.','Could not read presets.','プリセットを読み込めませんでした。'])}
     finally{setBusy(false)}
+  }
+  function selectCharacter(id?:number){
+    setCharacterId(id)
+    setSelectedKey('');setPresetName('');setStatus(undefined)
+  }
+  function filterCharacters(query:string){
+    setCharacterQuery(query)
+    if(character&&!characterName(character.id).toLowerCase().includes(query.trim().toLowerCase()))selectCharacter()
   }
   async function save(){
     if(!character||!trimmedName||busy)return
@@ -69,7 +80,8 @@ export function CharacterPresets({scope,characters,tr,characterName,onLoad}:Prop
       <div className="filter-dialog-body">
         <div className="filter-dialog-heading"><h2 id="character-preset-title">{tr('캐릭터 프리셋','Character presets','キャラクタープリセット')}</h2><button type="button" disabled={busy} onClick={()=>dialog.current?.close()} aria-label={tr('닫기','Close','閉じる')}><X size={20}/></button></div>
         <fieldset className="character-preset-fields" disabled={busy}>
-          <label>{tr('캐릭터','Character','キャラクター')}<select value={characterId??''} onChange={e=>{setCharacterId(Number(e.target.value));setSelectedKey('');setPresetName('');setStatus(undefined)}}>{characters.map(c=><option key={c.id} value={c.id}>{characterName(c.id)}</option>)}</select></label>
+          <label>{tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')}<input type="search" placeholder={tr('캐릭터 이름 검색','Search characters','キャラクター名で検索')} value={characterQuery} onChange={e=>filterCharacters(e.target.value)}/></label>
+          <label>{tr('캐릭터','Character','キャラクター')}<select value={characterId??''} disabled={!filteredCharacters.length} onChange={e=>selectCharacter(Number(e.target.value))}><option value="" disabled>{filteredCharacters.length?tr('캐릭터 선택','Select character','キャラクターを選択'):tr('검색 결과가 없습니다','No search results','検索結果がありません')}</option>{filteredCharacters.map(c=><option key={c.id} value={c.id}>{characterName(c.id)}</option>)}</select></label>
           <label>{tr('프리셋 이름','Preset name','プリセット名')}<input value={presetName} onChange={e=>setPresetName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')void save()}}/></label>
           <small>{tr('현재 캐릭터의 무기, 성유물, 특성 설정을 저장합니다.','Save the current weapon, artifacts and talent settings.','現在の武器・聖遺物・天賦の設定を保存します。')}</small>
           <button type="button" className="primary" disabled={!character||!trimmedName} onClick={()=>void save()}><Save size={16}/>{existing?tr('덮어쓰기','Overwrite','上書き'):tr('저장','Save','保存')}</button>
