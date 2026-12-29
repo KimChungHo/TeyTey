@@ -16,7 +16,7 @@ const reactionLabels:Record<string,LocalizedText>={
   lunarcharged:['달감전','Lunar-Charged','月感電'],
   lunarbloom:['달개화','Lunar-Bloom','月開花'],
   lunarcrystallize:['달결정','Lunar-Crystallize','月結晶'],
-  stellarconduct:['별초전도','Stellar-Conduct','星超電導'],
+  stellarconduct:['별초전도','Stellar-Conduct','星電導'],
   stellarswirl:['별확산','Stellar Swirl','星拡散'],
   stellarswirldetonation:['별확산 폭발','Stellar Swirl Detonation','星拡散爆発'],
   freezebroken:['빙결 해제','Freeze Broken','凍結解除'],
