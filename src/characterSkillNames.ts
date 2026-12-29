@@ -1,6 +1,7 @@
 import names from './characterSkillNames.json' with {type:'json'}
 import type {SourceDamage} from './gcsim'
 import {localizeDamageSource,type LocalizedText} from './localization'
+import {koreanEquipmentDamageSource} from './equipmentDamageSources'
 
 // In-game talent names from genshin-db 5.2.18 and Gachabase, matched to gcsim damage source labels.
 type SkillNames={id?:number;talents:Record<string,string>;sources:Record<string,string>}
@@ -13,6 +14,8 @@ export function localizeCharacterDamageSource(source:SourceDamage,tr:(...names:L
   const {name,attackTag}=source
   const reaction=localizeDamageSource(name,tr)
   if(reaction!==name)return reaction
+  const equipment=koreanEquipmentDamageSource(name)
+  if(equipment)return tr(equipment,name,name)
   const key=characterKey?.replace(/^(aether|lumine)/,'traveler')
   const profile=(key?profiles[key]:undefined)??profilesById.get(characterId)
   if(!profile)return name
