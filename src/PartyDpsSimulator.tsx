@@ -7,7 +7,7 @@ import {localizeDamageSource,type CatalogGroup,type LocalizedText} from './local
 import {localizeCharacterDamageSource} from './characterSkillNames'
 import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,customCycleActions,getCustomCycleActions,type CustomCycleStep,type CustomCycleAction,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
-import {loadPartyCycle,savePartyCycle,loadNamedPartyCycle,saveNamedPartyCycle,type PartyCycleSettings,type PartyCycleStorageStatus} from './partyCycleStorage'
+import {loadPartyCycle,savePartyCycle,loadNamedPartyCycle,saveNamedPartyCycle,renameNamedPartyCycle,deleteNamedPartyCycle,type PartyCycleSettings,type PartyCycleStorageStatus} from './partyCycleStorage'
 
 type Props={characters:Character[];demoMode?:boolean;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
 const integer=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,Math.round(Number.isFinite(value)?value:min)))
@@ -18,6 +18,11 @@ const cycleStorageLabels:Record<PartyCycleStorageStatus,LocalizedText>={
   restored:['저장된 싸이클을 불러왔습니다.','Saved cycle restored.','保存されたサイクルを読み込みました。'],
   saved:['현재 편집 내용이 자동 저장되었습니다.','Current edits have been autosaved.','現在の編集内容が自動保存されました。'],
   'preset-saved':['이름으로 싸이클을 저장했습니다.','Named cycle saved.','名前付きサイクルを保存しました。'],
+  'preset-renamed':['저장된 싸이클의 이름을 변경했습니다.','Saved cycle renamed.','保存されたサイクル名を変更しました。'],
+  'preset-deleted':['저장된 싸이클을 삭제했습니다. 현재 편집 내용은 유지됩니다.','Saved cycle deleted. Current edits are preserved.','保存されたサイクルを削除しました。現在の編集内容は維持されます。'],
+  'name-conflict':['이미 같은 이름의 싸이클이 있습니다.','A cycle with this name already exists.','同じ名前のサイクルが存在します。'],
+  'invalid-name':['싸이클 이름을 입력하세요.','Enter a cycle name.','サイクル名を入力してください。'],
+  'preset-missing':['선택한 싸이클을 찾을 수 없습니다.','The selected cycle could not be found.','選択したサイクルが見つかりません。'],
   unavailable:['저장된 싸이클에 현재 사용할 수 없는 행동이 있습니다.','The saved cycle contains an action that is currently unavailable.','保存されたサイクルに現在使用できない行動があります。'],
   'load-error':['저장된 싸이클을 불러오지 못했습니다.','Could not restore the saved cycle.','保存されたサイクルを読み込めませんでした。'],
   'save-error':['싸이클을 저장하지 못했습니다. 브라우저 저장 공간을 확인하세요.','Could not save the cycle. Check browser storage.','サイクルを保存できませんでした。ブラウザの保存領域を確認してください。'],
@@ -31,6 +36,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [activePresetName,setActivePresetName]=useState(initialCycle.activeName)
   const [selectedPreset,setSelectedPreset]=useState(initialCycle.activeName??initialCycle.presetNames[0]??'')
   const [cycleName,setCycleName]=useState(initialCycle.activeName??'')
+  const [renameValue,setRenameValue]=useState<string|null>(null)
   const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',customCycle:characters.flatMap((_,memberIndex)=>[{memberIndex,action:'swap'},{memberIndex,action:'skill'}] as CustomCycleStep[]),...initialCycle.settings}))
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
@@ -47,7 +53,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const customCycle=options.customCycle??[]
   const trimmedCycleName=cycleName.trim()
   const overwritingCycle=presetNames.includes(trimmedCycleName)
-  const cycleStorageWarning=['unavailable','load-error','save-error'].includes(cycleStorageStatus)
+  const cycleStorageWarning=['unavailable','load-error','save-error','name-conflict','invalid-name','preset-missing'].includes(cycleStorageStatus)
   const cycleDragging=cycleDrag!==null
   useEffect(()=>()=>currentRun.current?.abort(),[])
   useEffect(()=>{
@@ -93,6 +99,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       setActivePresetName(trimmedCycleName)
       setSelectedPreset(trimmedCycleName)
       setCycleName(trimmedCycleName)
+      setRenameValue(null)
     }
   }
   function restoreNamedCycle(){
@@ -104,8 +111,38 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     setPresetNames(loaded.presetNames)
     setActivePresetName(selectedPreset)
     setCycleName(selectedPreset)
+    setRenameValue(null)
     const status=savePartyCycle(characters,Boolean(demoMode),settings,selectedPreset)
     setCycleStorageStatus(status==='saved'?'restored':status)
+  }
+  function renameSelectedCycle(){
+    if(running||!selectedPreset||renameValue===null)return
+    const newName=renameValue.trim()
+    const changed=renameNamedPartyCycle(characters,Boolean(demoMode),selectedPreset,newName)
+    setCycleStorageStatus(changed.status)
+    if(changed.presetNames)setPresetNames(changed.presetNames)
+    if(changed.status==='preset-renamed'){
+      if(activePresetName===selectedPreset)setActivePresetName(newName)
+      if(trimmedCycleName===selectedPreset)setCycleName(newName)
+      setSelectedPreset(newName)
+      setRenameValue(null)
+    }else if(changed.status==='preset-missing'){
+      setSelectedPreset('')
+      setRenameValue(null)
+    }
+  }
+  function deleteSelectedCycle(){
+    if(running||!selectedPreset)return
+    if(!window.confirm(tr(`'${selectedPreset}' 싸이클을 삭제할까요?`,`Delete the saved cycle '${selectedPreset}'?`,`保存されたサイクル「${selectedPreset}」を削除しますか？`)))return
+    const changed=deleteNamedPartyCycle(characters,Boolean(demoMode),selectedPreset)
+    setCycleStorageStatus(changed.status)
+    if(changed.presetNames)setPresetNames(changed.presetNames)
+    if(changed.status==='preset-deleted'||changed.status==='preset-missing'){
+      if(activePresetName===selectedPreset)setActivePresetName(undefined)
+      if(trimmedCycleName===selectedPreset)setCycleName('')
+      setSelectedPreset('')
+      setRenameValue(null)
+    }
   }
   function updateCycleStep(index:number,step:CustomCycleStep){updateCycle({customCycle:customCycle.map((row,i)=>i===index?step:row)})}
   function moveCycleStep(from:number,before:number){
@@ -250,13 +287,25 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       {customMode?<fieldset className="dps-fieldset party-custom-cycle" disabled={running}>
         <div className="party-cycle-heading"><h3 className="section-title">{tr('전투 시나리오','Combat scenario','戦闘シナリオ')}</h3><small role="status" className={cycleStorageWarning?'party-cycle-storage-warning':'party-cycle-storage-status'}>{tr(...cycleStorageLabels[cycleStorageStatus])}</small></div>
         <div className="party-cycle-presets">
-          <label>{tr('저장된 싸이클','Saved cycles','保存されたサイクル')}<select value={selectedPreset} onChange={e=>setSelectedPreset(e.target.value)}>
-            <option value="">{presetNames.length?tr('싸이클 선택','Choose a cycle','サイクルを選択'):tr('저장된 싸이클 없음','No saved cycles','保存されたサイクルなし')}</option>
-            {presetNames.map(preset=><option key={preset} value={preset}>{preset}</option>)}
-          </select></label>
-          <button type="button" disabled={!selectedPreset} onClick={restoreNamedCycle}>{tr('불러오기','Load','読み込む')}</button>
-          <label>{tr('싸이클 이름','Cycle name','サイクル名')}<input type="text" value={cycleName} onChange={e=>setCycleName(e.target.value)} placeholder={tr('저장할 싸이클 이름','Name for this cycle','保存するサイクル名')}/></label>
-          <button type="button" disabled={!trimmedCycleName} onClick={saveNamedCycle}>{overwritingCycle?tr('덮어쓰기','Overwrite','上書き'):tr('저장','Save','保存')}</button>
+          <div className="party-cycle-preset-group">
+            <label>{tr('저장된 싸이클','Saved cycles','保存されたサイクル')}<select value={selectedPreset} onChange={e=>{setSelectedPreset(e.target.value);setRenameValue(null)}}>
+              <option value="">{presetNames.length?tr('싸이클 선택','Choose a cycle','サイクルを選択'):tr('저장된 싸이클 없음','No saved cycles','保存されたサイクルなし')}</option>
+              {presetNames.map(preset=><option key={preset} value={preset}>{preset}</option>)}
+            </select></label>
+            <div className="party-cycle-preset-actions">
+              <button type="button" disabled={!selectedPreset} onClick={restoreNamedCycle}>{tr('불러오기','Load','読み込む')}</button>
+              <button type="button" disabled={!selectedPreset} onClick={()=>setRenameValue(selectedPreset)}>{tr('이름 변경','Rename','名前を変更')}</button>
+              <button type="button" className="party-cycle-delete" disabled={!selectedPreset} onClick={deleteSelectedCycle}><Trash2 size={15}/>{tr('싸이클 삭제','Delete cycle','サイクルを削除')}</button>
+            </div>
+          </div>
+          {renameValue!==null&&<div className="party-cycle-preset-group party-cycle-rename">
+            <label>{tr('변경할 이름','New name','新しい名前')}<input type="text" value={renameValue} onChange={e=>setRenameValue(e.target.value)} autoFocus onKeyDown={e=>{if(e.key==='Enter'&&renameValue.trim()&&renameValue.trim()!==selectedPreset){e.preventDefault();renameSelectedCycle()}else if(e.key==='Escape')setRenameValue(null)}}/></label>
+            <div className="party-cycle-preset-actions"><button type="button" disabled={!renameValue.trim()||renameValue.trim()===selectedPreset} onClick={renameSelectedCycle}>{tr('변경 완료','Apply name','変更する')}</button><button type="button" onClick={()=>setRenameValue(null)}>{tr('취소','Cancel','キャンセル')}</button></div>
+          </div>}
+          <div className="party-cycle-preset-group">
+            <label>{tr('싸이클 이름','Cycle name','サイクル名')}<input type="text" value={cycleName} onChange={e=>setCycleName(e.target.value)} placeholder={tr('저장할 싸이클 이름','Name for this cycle','保存するサイクル名')}/></label>
+            <button type="button" disabled={!trimmedCycleName} onClick={saveNamedCycle}>{overwritingCycle?tr('덮어쓰기','Overwrite','上書き'):tr('저장','Save','保存')}</button>
+          </div>
           <small>{tr('현재 편집 내용은 자동 저장됩니다. 이름으로 저장한 싸이클을 변경하려면 다시 저장하거나 새 이름을 입력해 별도로 저장하세요.','The current draft is autosaved. Save again to update a named cycle, or enter a new name to save a separate cycle.','現在の編集内容は自動保存されます。名前付きサイクルを更新するには再保存し、新しい名前を入力すると別のサイクルとして保存できます。')}</small>
         </div>
         <p className="party-rotation-note">{tr('위에서 아래로 행동을 실행하고 마지막 행동 이후 처음부터 반복합니다. 교대로 필드 캐릭터를 변경하세요. 현재 필드에 없거나 사용할 수 없는 행동은 건너뜁니다.','Actions run from top to bottom and repeat from the beginning. Use Swap to change the active character. Unavailable or off-field actions are skipped.','上から順に行動し、最後まで進むと最初から繰り返します。交代で出場キャラクターを変更し、出場中でない場合や使用できない行動はスキップします。')}</p>

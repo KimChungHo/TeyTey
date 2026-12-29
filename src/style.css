@@ -237,12 +237,16 @@
 .party-cycle-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .party-cycle-storage-status{color:#83d8bc;font-size:12px}
 .party-cycle-storage-warning{color:#e9bc83;font-size:12px}
-.party-cycle-presets{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px;padding:12px;background:#17212e;border:1px solid #38485c;border-radius:8px}
+.party-cycle-presets{display:grid;gap:10px;margin-top:12px;padding:12px;background:#17212e;border:1px solid #38485c;border-radius:8px}
+.party-cycle-preset-group{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px}
+.party-cycle-preset-group>label{flex:1 1 160px}
+.party-cycle-preset-actions{display:flex;flex-wrap:wrap;gap:6px}
+.party-cycle-rename{padding:10px;border:1px solid #45536a;border-radius:8px;background:#101923}
 .party-cycle-presets label{display:grid;gap:5px;font-size:12px;color:#b4c0d2;min-width:0}
 .party-cycle-presets select,.party-cycle-presets input{width:100%;min-width:0;padding:9px;background:#101923;color:#edf0f5;border:1px solid #45536a;border-radius:7px;font:inherit;font-size:13px}
 .party-cycle-presets button{min-height:35px}
-.party-cycle-presets small{grid-column:1/-1;font-size:12px;line-height:1.5}
-@media(max-width:760px){.party-cycle-presets{grid-template-columns:minmax(0,1fr) auto}}
+.party-cycle-presets small{font-size:12px;line-height:1.5}
+@media(max-width:600px){.party-cycle-preset-group>label{flex-basis:100%}}
 .party-cycle-row{position:relative;grid-template-columns:58px minmax(100px,1fr) 16px minmax(0,3fr) auto}
 .party-cycle-order{display:flex;align-items:center;gap:4px;min-width:0}
 .party-cycle-grip{flex:none;padding:7px 3px;background:transparent;border-color:transparent;color:#9baac0;cursor:grab;touch-action:none;user-select:none}

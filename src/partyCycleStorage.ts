@@ -3,8 +3,9 @@ import {z} from 'zod'
 import {getCustomCycleActions,type CustomCycleStep} from './gcsim'
 
 export type PartyCycleSettings={cycleMode:'basic'|'custom';customCycle:readonly CustomCycleStep[]}
-export type PartyCycleStorageStatus='empty'|'restored'|'saved'|'preset-saved'|'unavailable'|'load-error'|'save-error'
+export type PartyCycleStorageStatus='empty'|'restored'|'saved'|'preset-saved'|'preset-renamed'|'preset-deleted'|'name-conflict'|'invalid-name'|'preset-missing'|'unavailable'|'load-error'|'save-error'
 type LoadedPartyCycle={status:PartyCycleStorageStatus;settings?:PartyCycleSettings;presetNames:string[];activeName?:string}
+type ChangedPartyCycles={status:PartyCycleStorageStatus;presetNames?:string[]}
 const savedSteps=z.array(z.object({character:z.string(),action:z.string()}))
 const savedDraft=z.object({cycleMode:z.enum(['basic','custom']),steps:savedSteps,activeName:z.string().optional()})
 const savedPreset=z.object({name:z.string().min(1),steps:savedSteps})
@@ -45,7 +46,8 @@ export function loadPartyCycle(characters:readonly Character[],demoMode:boolean)
     const saved=readPartyCycles(characters,demoMode)
     const presetNames=saved.presets.map(preset=>preset.name)
     if(!saved.draft)return {status:'empty',presetNames}
-    return restoreSteps(characters,saved.draft.steps,saved.draft.cycleMode,presetNames,saved.draft.activeName)
+    const activeName=saved.draft.activeName
+    return restoreSteps(characters,saved.draft.steps,saved.draft.cycleMode,presetNames,activeName&&presetNames.includes(activeName)?activeName:undefined)
   }catch{
     return {status:'load-error',presetNames:[]}
   }
@@ -66,7 +68,7 @@ export function loadNamedPartyCycle(characters:readonly Character[],demoMode:boo
 export function savePartyCycle(characters:readonly Character[],demoMode:boolean,settings:PartyCycleSettings,activeName?:string):PartyCycleStorageStatus {
   try{
     const saved=readPartyCycles(characters,demoMode)
-    saved.draft={cycleMode:settings.cycleMode,steps:encodeSteps(characters,settings.customCycle),activeName}
+    saved.draft={cycleMode:settings.cycleMode,steps:encodeSteps(characters,settings.customCycle),activeName:saved.presets.some(preset=>preset.name===activeName)?activeName:undefined}
     localStorage.setItem(storageKey(characters,demoMode),JSON.stringify(saved))
     return 'saved'
   }catch{
@@ -74,7 +76,7 @@ export function savePartyCycle(characters:readonly Character[],demoMode:boolean,
   }
 }
 
-export function saveNamedPartyCycle(characters:readonly Character[],demoMode:boolean,name:string,settings:PartyCycleSettings):{status:PartyCycleStorageStatus;presetNames?:string[]} {
+export function saveNamedPartyCycle(characters:readonly Character[],demoMode:boolean,name:string,settings:PartyCycleSettings):ChangedPartyCycles {
   try{
     const saved=readPartyCycles(characters,demoMode)
     const steps=encodeSteps(characters,settings.customCycle)
@@ -85,6 +87,38 @@ export function saveNamedPartyCycle(characters:readonly Character[],demoMode:boo
     saved.draft={cycleMode:settings.cycleMode,steps,activeName:name}
     localStorage.setItem(storageKey(characters,demoMode),JSON.stringify(saved))
     return {status:'preset-saved',presetNames:saved.presets.map(preset=>preset.name)}
+  }catch{
+    return {status:'save-error'}
+  }
+}
+
+export function renameNamedPartyCycle(characters:readonly Character[],demoMode:boolean,oldName:string,newName:string):ChangedPartyCycles {
+  try{
+    const saved=readPartyCycles(characters,demoMode)
+    const presetNames=saved.presets.map(preset=>preset.name)
+    const name=newName.trim()
+    if(!name)return {status:'invalid-name',presetNames}
+    const preset=saved.presets.find(preset=>preset.name===oldName)
+    if(!preset)return {status:'preset-missing',presetNames}
+    if(name!==oldName&&presetNames.includes(name))return {status:'name-conflict',presetNames}
+    preset.name=name
+    if(saved.draft?.activeName===oldName)saved.draft.activeName=name
+    localStorage.setItem(storageKey(characters,demoMode),JSON.stringify(saved))
+    return {status:'preset-renamed',presetNames:saved.presets.map(preset=>preset.name)}
+  }catch{
+    return {status:'save-error'}
+  }
+}
+
+export function deleteNamedPartyCycle(characters:readonly Character[],demoMode:boolean,name:string):ChangedPartyCycles {
+  try{
+    const saved=readPartyCycles(characters,demoMode)
+    const index=saved.presets.findIndex(preset=>preset.name===name)
+    if(index===-1)return {status:'preset-missing',presetNames:saved.presets.map(preset=>preset.name)}
+    saved.presets.splice(index,1)
+    if(saved.draft?.activeName===name)saved.draft.activeName=undefined
+    localStorage.setItem(storageKey(characters,demoMode),JSON.stringify(saved))
+    return {status:'preset-deleted',presetNames:saved.presets.map(preset=>preset.name)}
   }catch{
     return {status:'save-error'}
   }
