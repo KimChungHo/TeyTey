@@ -1024,8 +1024,17 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   if(key==='wanderer')actions.push('wandererSkillNormals')
   return actions
 }
-function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean){
+function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number){
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${key} ${action}${params}; ${after} }`
+  const burstCost=getCombatCharacter(member.character)?.cost??0
+  // These characters have a fixed energy cost. Other bursts may use a special
+  // resource or a situationally reduced cost, so retain their engine readiness.
+  const fixedCostBurst=['furina','raidenshogun','columbina','ineffa'].includes(key)
+  const castBurst=(after='')=>{
+    const ready=`.${key}.burst.ready${fixedCostBurst?` && .${key}.energy >= ${burstCost}`:''}`
+    const skipped=`print("teytey-q-skip|${stepNumber}|${key}|", .${key}.energy);`
+    return `if ${ready} { ${key} burst; ${after} }${burstCost>0?` else { ${skipped} }`:''}`
+  }
   const available=key==='anastasya'?' && !.anastasya.sealed':''
   const swap=`if !.${key}.onfield${available} { ${key} swap; }`
   const normals=(count:number)=>`${key} attack;`.repeat(count)
@@ -1039,14 +1048,14 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
   switch(step.action){
     case 'swap':return swap
     case 'skill':actions=cast('skill',holdSkill?'[hold=1]':'',waitForDropletSpawn(12));break
-    case 'burst':actions=cast('burst','',waitForDropletSpawn(24));break
+    case 'burst':actions=castBurst(waitForDropletSpawn(24));break
     case 'normal':actions=repeatAttack('attack');break
     case 'charge':actions=repeatAttack(chargedAttack);break
     case 'anastasyaSkillTap':actions=cast('skill','[hold=0]');break
     case 'anastasyaSkillHold':actions=cast('skill','[hold=1]');break
     case 'anastasyaHonorNormals':actions=`while .anastasya.honor { if .anastasya.attack.ready { anastasya attack; } else { sleep(12); } }`;break
     case 'xilonenSkill':actions=cast('skill','',normals(2));break
-    case 'furinaBurst':actions=cast('burst','',normals(6));break
+    case 'furinaBurst':actions=castBurst(normals(6));break
     case 'mavuikaCharge':actions=`while .mavuika.nightsoul.state { if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); } }`;break
     case 'mizukiFloat':actions='while .yumemizukimizuki.status.dreamdrifter-state > 0 { sleep(12); }';break
     case 'raidenBurstNormals':actions='while .raidenshogun.status.raidenburst > 0 { if .raidenshogun.attack.ready { raidenshogun attack; } else { sleep(12); } }';break
@@ -1071,11 +1080,11 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
   const lines=[`options duration=${Math.round(options.duration)} iteration=${iterations} swap_delay=12;`, targetConfig(options,configs.some(c=>c.key==='mavuika')),...configs.flatMap(c=>c.lines),`active ${configs[0].key};`,...(trackNeuvilletteDroplets?['let neuvilletteDropletReadyFrame = 0;']:[]),'while 1 {','  let cycleStart = f();']
   if(options.cycleMode==='custom'){
     if(!options.customCycle?.length)throw new Error('Custom cycle requires at least one action.')
-    for(const step of options.customCycle){
+    for(const [index,step] of options.customCycle.entries()){
       if(step.memberIndex===null||step.action===null)throw new Error('Invalid custom cycle action.')
       const member=members[step.memberIndex],config=configs[step.memberIndex]
       if(!member||!config||!getCustomCycleActions(member.character).includes(step.action)&&!(config.key==='anastasya'&&step.action==='skill'))throw new Error('Invalid custom cycle action.')
-      lines.push(`  ${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets)}`)
+      lines.push(`  ${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,index+1)}`)
     }
   }else configs.forEach(({key},index)=>{
     const role=getPartyMemberRole(members[index])
@@ -1090,7 +1099,7 @@ export type SourceDamage={name:string;damage:number;hits:number;attackTag?:numbe
 export type EngineResult={total:number;dps:number;duration:number;iterations:number;castCounts:{N:number;E:number;Q:number};sources:SourceDamage[];timeline:{time:number;damage:number;energy:number}[];events:{time:number;action:'E'|'Q';energy:number}[];energy:number;cost:number;unsupportedSets:number[];partialSets:number[];unsupportedWeapon:boolean;engine:'gcsim'|'fallback'}
 export type EngineProgress={completed:number;total:number}
 export type PartyMemberResult={key:string;damage:number;dps:number;fieldTime:number;castCounts:EngineResult['castCounts'];sources:SourceDamage[];reactions:{name:string;count:number}[]}
-export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q';energy:number;cost:number}[];reactions:{name:string;count:number}[]}
+export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q'|'Q-skip';energy:number;cost:number;stepNumber?:number}[];reactions:{name:string;count:number}[]}
 type EngineRequest={config:string;iterations:number;fullEnergy:boolean;duration:number} & ({mode:'single';cost:number}|{mode:'party';members:{key:string;cost:number}[]})
 function runWorker<T>(request:EngineRequest,onProgress?:(progress:EngineProgress)=>void,signal?:AbortSignal):Promise<T>{
   return new Promise((resolve,reject)=>{

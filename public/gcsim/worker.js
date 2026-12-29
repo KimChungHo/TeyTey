@@ -106,7 +106,16 @@ function summarizeParty(statistics, sample, request) {
   for (const log of sample.logs ?? []) {
     const state=states[log.char_index];
     const time=log.frame/60;
-    if (!state || time<0 || time>duration) continue;
+    if (time<0 || time>duration) continue;
+    if (log.event==='user' && log.msg?.startsWith('teytey-q-skip|')) {
+      const [,step,key,energy]=log.msg.split('|');
+      const member=states.find(state=>state.key===key);
+      if (member && Number.isFinite(Number(energy))) {
+        events.push({time,key,action:'Q-skip',energy:Number(energy),cost:member.cost,stepNumber:Number(step)});
+      }
+      continue;
+    }
+    if (!state) continue;
     if (log.event==='energy') {
       state.cost=log.logs.max_energy??state.cost;
       state.energy=log.logs.post_recovery??log.logs.post_drain??state.energy;
