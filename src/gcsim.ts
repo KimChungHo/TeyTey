@@ -994,6 +994,7 @@ export const customCycleActions={
   kazuhaHoldPlunge:['E 홀드 이후 낙하 공격','Hold E then plunging attack','E長押し後に落下攻撃'],
   ayatoSkillNormals:['E 강화 상태가 끝날 때까지 평타','Normal attacks until the skill-enhanced state ends','E強化状態が終了するまで通常攻撃'],
   yoimiyaSkillNormals:['E 강화 상태가 끝날 때까지 평타','Normal attacks until the skill-enhanced state ends','E強化状態が終了するまで通常攻撃'],
+  wandererSkillNormals:['E 강화 상태가 끝날 때까지 평타','Normal attacks until the skill-enhanced state ends','E強化状態が終了するまで通常攻撃'],
 } satisfies Record<string,LocalizedText>
 export type CustomCycleAction=keyof typeof customCycleActions
 export type CustomCycleStep={memberIndex:number;action:CustomCycleAction;repeatCount?:number}
@@ -1020,6 +1021,7 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   if(key==='kaedeharakazuha')actions.push('kazuhaTapPlunge','kazuhaHoldPlunge')
   if(key==='kamisatoayato')actions.push('ayatoSkillNormals')
   if(key==='yoimiya')actions.push('yoimiyaSkillNormals')
+  if(key==='wanderer')actions.push('wandererSkillNormals')
   return actions
 }
 function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:string,trackNeuvilletteDroplets:boolean){
@@ -1053,6 +1055,9 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:stri
     case 'kazuhaHoldPlunge':actions=cast('skill','[hold=1]',`${key} high_plunge;`);break
     case 'ayatoSkillNormals':actions='while .kamisatoayato.status.soukaikanka > 0 { if .kamisatoayato.attack.ready { kamisatoayato attack; } else { sleep(12); } }';break
     case 'yoimiyaSkillNormals':actions='while .yoimiya.status.yoimiyaskill > 0 { if .yoimiya.attack.ready { yoimiya attack; } else { sleep(12); } }';break
+    case 'wandererSkillNormals':
+      // A non-damaging action completes the engine's landing transition after flight points run out.
+      actions='while .wanderer.status.windfavored-state > 0 && .wanderer.skydweller-points > 0 { if .wanderer.attack.ready { wanderer attack; } else { sleep(12); } } if .wanderer.status.windfavored-state > 0 && .wanderer.skydweller-points <= 0 { wanderer walk; }';break
   }
   return `${swap} if .${key}.onfield${available} { ${actions} }`
 }
