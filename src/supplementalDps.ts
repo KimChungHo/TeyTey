@@ -78,7 +78,7 @@ export function simulateSupplemental(c:Character,options:SimulationOptions):Engi
       if(weapon===13415&&hit.action==='Q'){bonus+=.16+(refine-1)*.04;rate+=.06+(refine-1)*.015}
       if(id===10000136&&con>=1&&t<stanceUntil)cd+=.4
       const dmg=(atk*hit.atk+def*hit.def+em*hit.em)*(1+bonus)*(1+bounded(rate,0,1)*cd)*defenseMultiplier*resMultiplier
-      total+=dmg;const src=sourceMap.get(hit.name)??{name:hit.name,damage:0,hits:0};src.damage+=dmg;src.hits++;sourceMap.set(hit.name,src)
+      total+=dmg;const src=sourceMap.get(hit.name)??{name:hit.name,damage:0,hits:0,attackTag:{N:1,E:4,Q:6}[hit.action]};src.damage+=dmg;src.hits++;sourceMap.set(hit.name,src)
       if(hit.particles>0)addEnergy(hit.particles*3*er)
       if(id===10000143&&t<stanceUntil&&t>=particleReady){addEnergy(3*er);particleReady=t+2.5}
       if(fav&&t>=weaponReady){weaponProgress+=bounded(rate,0,1)*(.6+.1*(refine-1));if(weaponProgress>=1){weaponProgress-=1;addEnergy(6*er);weaponReady=t+[12,10.5,9,7.5,6][refine-1]}}

@@ -26,13 +26,24 @@ async function loadEngine() {
   void go.run(instance);
 }
 
+function sourceAttackTags(logs, charIndex) {
+  const tags = new Map();
+  for (const log of logs) {
+    if (log.char_index===charIndex && log.event==='damage' && typeof log.logs?.abil==='string' && typeof log.logs['attack-tag']==='number') {
+      tags.set(log.logs.abil,log.logs['attack-tag']);
+    }
+  }
+  return tags;
+}
+
 function summarize(statistics, sample, request) {
   const duration = statistics.duration.mean;
   const actions = statistics.character_actions?.[0]?.sources ?? {};
   const means = statistics.source_dps?.[0]?.sources ?? {};
   const hits = statistics.source_damage_instances?.[0]?.sources ?? {};
-  const sources = Object.entries(means).map(([name, value]) => ({name, damage:value.mean*duration, hits:hits[name]?.mean??0})).sort((a,b)=>b.damage-a.damage);
   const logs = sample.logs ?? [];
+  const tags = sourceAttackTags(logs,0);
+  const sources = Object.entries(means).map(([name, value]) => ({name, damage:value.mean*duration, hits:hits[name]?.mean??0, attackTag:tags.get(name)})).sort((a,b)=>b.damage-a.damage);
   let energy = request.fullEnergy ? request.cost : 0;
   let cost = request.cost;
   const events = [];
@@ -79,6 +90,7 @@ function summarizeParty(statistics, sample, request) {
     const actions = statistics.character_actions?.[index]?.sources ?? {};
     const means = statistics.source_dps?.[index]?.sources ?? {};
     const hits = statistics.source_damage_instances?.[index]?.sources ?? {};
+    const tags = sourceAttackTags(sample.logs??[],index);
     const memberReactions = Object.entries(statistics.source_reactions?.[index]?.sources ?? {})
       .map(([name,value])=>({name,count:value.mean})).filter(reaction=>reaction.count>0);
     for (const {name,count} of memberReactions) reactions.set(name,(reactions.get(name)??0)+count);
@@ -86,7 +98,7 @@ function summarizeParty(statistics, sample, request) {
     return {
       key,dps,damage:dps*duration,fieldTime:statistics.field_time?.[index]?.mean??0,
       castCounts:{N:(actions.attack?.mean??0)+(actions.charge?.mean??0)+(actions.aim?.mean??0)+(actions.high_plunge?.mean??0)+(actions.low_plunge?.mean??0),E:actions.skill?.mean??0,Q:actions.burst?.mean??0},
-      sources:Object.entries(means).map(([name,value])=>({name,damage:value.mean*duration,hits:hits[name]?.mean??0})).sort((a,b)=>b.damage-a.damage),
+      sources:Object.entries(means).map(([name,value])=>({name,damage:value.mean*duration,hits:hits[name]?.mean??0,attackTag:tags.get(name)})).sort((a,b)=>b.damage-a.damage),
       reactions:memberReactions,
     };
   });

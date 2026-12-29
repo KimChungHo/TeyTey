@@ -227,7 +227,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
     case 'chevreuse':
       return rotation(`${Q} if .chevreuse.overcharged-ball { ${cast('skill','[hold=1]')} } else { ${E} }`,['Q → 과부하탄 보유 시 E 홀드, 없으면 E → 교대','Q → hold E with Overcharged Ball, otherwise tap E → swap','Q → 過負荷弾があればE長押し、なければE短押し → 交代'])
     case 'lauma':
-      return rotation(`if .verdant-dew > 0 { ${cast('skill','[hold=1]')} } else { ${E} } ${Q}`,['푸른 이슬 보유 시 E 홀드, 없으면 E → Q로 달 개화 지원 → 교대','Hold E with Verdant Dew, otherwise tap E → Q for Lunar-Bloom support → swap','翠露があればE長押し、なければE短押し → Qで月開花支援 → 交代'])
+      return rotation(`if .verdant-dew > 0 { ${cast('skill','[hold=1]')} } else { ${E} } ${Q}`,['푸른 이슬 보유 시 E 홀드, 없으면 E → Q로 달개화 지원 → 교대','Hold E with Verdant Dew, otherwise tap E → Q for Lunar-Bloom support → swap','翠露があればE長押し、なければE短押し → Qで月開花支援 → 交代'])
     case 'xilonen':
       return rotation(`${cast('skill','',normals(2))} ${Q}`,['E → 평타 2회로 샘플러 활성화 → Q → 교대','E → 2 normals to activate Source Samples → Q → swap','E → 通常攻撃2回でサンプラー起動 → Q → 交代'])
     case 'iansan':
@@ -991,7 +991,7 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
   return [...lines,'}'].join('\n')
 }
 
-export type SourceDamage={name:string;damage:number;hits:number}
+export type SourceDamage={name:string;damage:number;hits:number;attackTag?:number}
 export type EngineResult={total:number;dps:number;duration:number;iterations:number;castCounts:{N:number;E:number;Q:number};sources:SourceDamage[];timeline:{time:number;damage:number;energy:number}[];events:{time:number;action:'E'|'Q';energy:number}[];energy:number;cost:number;unsupportedSets:number[];partialSets:number[];unsupportedWeapon:boolean;engine:'gcsim'|'fallback'}
 export type EngineProgress={completed:number;total:number}
 export type PartyMemberResult={key:string;damage:number;dps:number;fieldTime:number;castCounts:EngineResult['castCounts'];sources:SourceDamage[];reactions:{name:string;count:number}[]}

@@ -5,6 +5,24 @@ import { builtinArtifactNames,builtinSetNames } from './builtinArtifactNames'
 
 export type Language = 'ko' | 'en' | 'ja'
 export type LocalizedText = [string,string,string]
+const reactionLabels:Record<string,LocalizedText>={
+  vaporize:['증발','Vaporize','蒸発'],melt:['융해','Melt','溶解'],overload:['과부하','Overloaded','過負荷'],overloaded:['과부하','Overloaded','過負荷'],
+  superconduct:['초전도','Superconduct','超電導'],electrocharged:['감전','Electro-Charged','感電'],
+  freeze:['빙결','Frozen','凍結'],frozen:['빙결','Frozen','凍結'],shatter:['쇄빙','Shatter','氷砕き'],burning:['연소','Burning','燃焼'],
+  bloom:['개화','Bloom','開花'],hyperbloom:['만개','Hyperbloom','超開花'],burgeon:['발화','Burgeon','烈開花'],quicken:['활성','Quicken','原激化'],
+  aggravate:['촉진','Aggravate','超激化'],spread:['발산','Spread','草激化'],swirl:['확산','Swirl','拡散'],crystallize:['결정','Crystallize','結晶'],
+  swirlpyro:['불 확산','Pyro Swirl','炎拡散'],swirlhydro:['물 확산','Hydro Swirl','水拡散'],swirlelectro:['번개 확산','Electro Swirl','雷拡散'],swirlcryo:['얼음 확산','Cryo Swirl','氷拡散'],
+  crystallizepyro:['불 결정','Pyro Crystallize','炎結晶'],crystallizehydro:['물 결정','Hydro Crystallize','水結晶'],crystallizeelectro:['번개 결정','Electro Crystallize','雷結晶'],crystallizecryo:['얼음 결정','Cryo Crystallize','氷結晶'],
+  lunarcharged:['달감전','Lunar-Charged','月感電'],
+  lunarbloom:['달개화','Lunar-Bloom','月開花'],
+  lunarcrystallize:['달결정','Lunar-Crystallize','月結晶'],
+  stellarconduct:['별초전도','Stellar-Conduct','星超電導'],
+  stellarswirl:['별확산','Stellar Swirl','星拡散'],
+}
+export function localizeDamageSource(name:string,tr:(...names:LocalizedText)=>string):string {
+  const key=name.toLowerCase().replace(/[\s_()-]/g,'').replace(/^(pyro|hydro|electro|cryo)(swirl|crystallize)$/,'$2$1')
+  return Object.hasOwn(reactionLabels,key)?tr(...reactionLabels[key]):name
+}
 export const localeIndex:Record<Language,0|1|2>={ko:0,en:1,ja:2}
 const dictionary=z.record(z.string().regex(/^\d+$/),z.string().min(1).max(300))
 const entry=z.object({characters:dictionary,weapons:dictionary,artifacts:dictionary,sets:dictionary,properties:dictionary})
