@@ -992,6 +992,7 @@ export const customCycleActions={
   neuvilletteDropletCharge:['원천의 방울이 3개 이상일 때 강공격 반복','Repeat charged attacks while at least 3 Sourcewater Droplets remain','源水の雫が3個以上の間、重撃を繰り返す'],
   kazuhaTapPlunge:['E 터치 이후 낙하 공격','Tap E then plunging attack','E短押し後に落下攻撃'],
   kazuhaHoldPlunge:['E 홀드 이후 낙하 공격','Hold E then plunging attack','E長押し後に落下攻撃'],
+  ayatoSkillNormals:['E 강화 상태가 끝날 때까지 평타','Normal attacks until the skill-enhanced state ends','E強化状態が終了するまで通常攻撃'],
 } satisfies Record<string,LocalizedText>
 export type CustomCycleAction=keyof typeof customCycleActions
 export type CustomCycleStep={memberIndex:number;action:CustomCycleAction;repeatCount?:number}
@@ -1016,6 +1017,7 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   if(key==='raidenshogun')actions.push('raidenBurstNormals')
   if(key==='neuvillette')actions.push('neuvilletteDropletCharge')
   if(key==='kaedeharakazuha')actions.push('kazuhaTapPlunge','kazuhaHoldPlunge')
+  if(key==='kamisatoayato')actions.push('ayatoSkillNormals')
   return actions
 }
 function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:string,trackNeuvilletteDroplets:boolean){
@@ -1047,6 +1049,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep,key:stri
     case 'neuvilletteDropletCharge':actions='while f() < neuvilletteDropletReadyFrame { sleep(1); } while .neuvillette.droplets >= 3 { if .neuvillette.charge.ready { neuvillette charge; } else { sleep(12); } }';break
     case 'kazuhaTapPlunge':actions=cast('skill','[hold=0]',`${key} high_plunge;`);break
     case 'kazuhaHoldPlunge':actions=cast('skill','[hold=1]',`${key} high_plunge;`);break
+    case 'ayatoSkillNormals':actions='while .kamisatoayato.status.soukaikanka > 0 { if .kamisatoayato.attack.ready { kamisatoayato attack; } else { sleep(12); } }';break
   }
   return `${swap} if .${key}.onfield${available} { ${actions} }`
 }
