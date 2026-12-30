@@ -1685,3 +1685,74 @@ index b883b7f..40faf0c 100644
    frames:
      - count: https://docs.google.com/spreadsheets/d/1XHPuw9CDIFaeiJ1xQAH7VOPqKAIqipyL62RHxp9hbNg/edit?usp=sharing
        count_credit: shizukayuki
+diff --git a/internal/characters/chongyun/skill.go b/internal/characters/chongyun/skill.go
+index 3467b36..4a5c9cf 100644
+--- a/internal/characters/chongyun/skill.go
++++ b/internal/characters/chongyun/skill.go
+@@ -67,6 +67,8 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
+ 		c.makeC4Callback(),
+ 	)
+ 
++	// Expose the brief interval before the field is created for state-driven rotations.
++	c.AddStatus("chongyun-field-pending", skillHitmark+1, false)
+ 	// handle field creation
+ 	c.QueueCharTask(func() {
+ 		c.Core.Status.Add(skillFieldKey, 600)
+diff --git a/internal/characters/lauma/lauma.go b/internal/characters/lauma/lauma.go
+index 9aee595..e452fb6 100644
+--- a/internal/characters/lauma/lauma.go
++++ b/internal/characters/lauma/lauma.go
+@@ -67,6 +67,13 @@ func (c *char) Init() error {
+ 	return nil
+ }
+ 
++func (c *char) Condition(fields []string) (any, error) {
++	if fields[0] == "pale-hymn" {
++		return c.paleHymnCount(), nil
++	}
++	return c.Character.Condition(fields)
++}
++
+ func (c *char) ActionReady(a action.Action, p map[string]int) (bool, action.Failure) {
+ 	return c.Character.ActionReady(a, p)
+ }
+diff --git a/internal/characters/lauma/cons.go b/internal/characters/lauma/cons.go
+index 5bcfcc1..1fecd91 100644
+--- a/internal/characters/lauma/cons.go
++++ b/internal/characters/lauma/cons.go
+@@ -166,6 +166,8 @@ func (c *char) c6OnSkill() {
+ 	}
+ 	// TODO: Does clearing on skill use have a delay?
+ 	c.DeleteStatus(paleHymnC6Key)
++	// The first Frostgrove tick is followed by the C6 hit 16 frames later.
++	c.AddStatus("lauma-c6-pending", skillFirstTickDelay+17, false)
+ 	c.paleHymn[paleHymnC6] = 0
+ 	c.paleHymnSrc[paleHymnC6] = 0
+ 	c.c6Count = 0
+diff --git a/internal/characters/lauma/config.yml b/internal/characters/lauma/config.yml
+index 39324ad..40ed54f 100644
+--- a/internal/characters/lauma/config.yml
++++ b/internal/characters/lauma/config.yml
+@@ -23,6 +23,8 @@ talents:
+   - lunarBloomDmgIncrease: burst(Lunar-Bloom DMG Increase)
+ 
+ docs:
++  fields:
++    .lauma.pale-hymn: Number of remaining Pale Hymn stacks from all sources.
+   issues:
+     - Spirit envoy state jump is not implemented.
+   frames:
+diff --git a/pkg/conditional/character.go b/pkg/conditional/character.go
+index 425399f..e601aeb 100644
+--- a/pkg/conditional/character.go
++++ b/pkg/conditional/character.go
+@@ -131,6 +131,9 @@ func evalCharacterAbil(c *core.Core, char *character.CharWrapper, act action.Act
+ 		return char.Cooldown(act), nil
+ 	case "charge":
+ 		return char.Charges(act), nil
++	case "unlocked":
++		// Unlike ready, this checks whether the animation allows the action to start now.
++		return c.Player.Active() == char.Index() && !c.Player.IsAnimationLocked(act), nil
+ 	case "ready":
+ 		if act == action.ActionSwap {
+ 			return c.Player.SwapCD == 0 || c.Player.Active() == char.Index(), nil

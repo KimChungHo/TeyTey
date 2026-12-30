@@ -1,7 +1,7 @@
 {
   "upstreamCommit": "f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b",
   "goVersion": "go1.27.0",
-  "patchSha256": "ef8b18d316b6670c9907ff8148f787bd2f7be3642ff2933d7efbe9cbe2bd244d",
-  "wasmSha256": "08bff6d24d31e5ad3af718860304bd14b6dca5dd5ec74fab26a9e586264ab90e",
+  "patchSha256": "db3a8490975719fe81dd194701fb1f1f3f4e3cddc8fad50142a5f4fa95ad09df",
+  "wasmSha256": "a29d40543706a55743ee260cbbcfc2308e519c4ec738a05f1fefcc669845378e",
   "runtimeSha256": "0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14"
 }
