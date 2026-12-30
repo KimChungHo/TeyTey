@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type {LocalizedText} from './localization'
 
-type ActionContext = ReturnType<typeof actionContext>
+type ActionContext = ReturnType<typeof createActionContext>
 
-function actionContext(key:string,castBurst:(after?:string)=>string,repeatCount:number){
+export function createActionContext(key:string,castBurst:(after?:string)=>string,repeatCount:number){
   const ready=(action:string)=>`.${key}.${action}.ready`
   const status=(name:string)=>`.${key}.status.${name} > 0`
   const act=(action:string)=>`${key} ${action};`
@@ -174,7 +174,7 @@ export function getSpecialActions(key:string|undefined,cons:number):SpecialActio
   })
 }
 export function buildSpecialAction(id:SpecialActionId,key:string,burst:(after?:string)=>string,repeatCount=1){
-  return specialActions[id].build(actionContext(key,burst,repeatCount))
+  return specialActions[id].build(createActionContext(key,burst,repeatCount))
 }
 export const specialActionLabels=Object.fromEntries(Object.entries(specialActions).map(([id,action])=>[id,action.label])) as Record<SpecialActionId,LocalizedText>
 export const isSpecialAction=(id:string):id is SpecialActionId=>Object.hasOwn(specialActions,id)

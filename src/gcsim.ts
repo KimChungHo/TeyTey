@@ -4,7 +4,7 @@ import catalog from './gcsimCatalog.json' with { type: 'json' }
 import type {SimulationOptions} from './dps'
 import type {TalentLevels} from './talents'
 import type {LocalizedText} from './localization'
-import {specialActionLabels,getSpecialActions,buildSpecialAction,isSpecialAction} from './characterSpecialActions'
+import {specialActionLabels,getSpecialActions,buildSpecialAction,isSpecialAction,createActionContext,type SpecialActionId} from './characterSpecialActions'
 
 export const ENGINE_COMMIT = 'f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b'
 export const ITERATIONS = 32
@@ -100,7 +100,8 @@ function autoActions(key:string,useNormals:boolean){
   return `if .${key}.burst.ready { ${key} burst; } else if ${skillCondition} { ${key} skill; } else { ${filler} }`
 }
 function mavuikaRotation(useNormals:boolean){
-  const charge=useNormals?'if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); }':'sleep(12);'
+  const {stateCast}=createActionContext('mavuika',()=>'',1)
+  const charge=useNormals?`if .mavuika.charge.ready { ${stateCast('.mavuika.nightsoul.state','charge','[hold=45]')} } else { sleep(12); }`:'sleep(12);'
   return `if .mavuika.skill.ready && !.mavuika.nightsoul.state { mavuika skill[hold=1]; } else if .mavuika.burst.ready { mavuika burst; } else if .mavuika.nightsoul.state { ${charge} }`
 }
 
@@ -195,20 +196,15 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
   const skillThenBurst:LocalizedText=['E → Q','E → Q','E → Q']
   const burstThenSkill:LocalizedText=['Q → E','Q → E','Q → E']
   const rotation=(actions:string,description:LocalizedText,skillOnly=description)=>({actions,description:useNormals?description:skillOnly})
-  const action=(name:string)=>`${key} ${name};`
-  const ready=(name:string)=>`.${key}.${name}.ready`
-  const cast=(name:string,params='',after='')=>`if ${ready(name)} { ${action(name+params)} ${after} }`
-  const E=cast('skill'),Q=cast('burst')
-  const N=action('attack'),C=action('charge')
+  const burst=(after='')=>`if .${key}.burst.ready { ${key} burst; ${after} }`
+  const {act:action,ready,cast,normals,combo,status,repeat,stateAttack,stateCast,nightsoul}=createActionContext(key,burst,1)
+  const E=cast('skill'),Q=burst()
+  const N=action('attack'),C=cast('charge')
   const attack=useNormals?`if ${ready('attack')} { ${N} } else { sleep(12); }`:'sleep(12);'
-  const normals=(count:number)=>N.repeat(count)
-  const combo=(count:number)=>`${normals(count)} if .stam >= 50 && ${ready('charge')} { ${C} }`
   const attacks=(sequence:string)=>useNormals?sequence:''
-  const window=(condition:string,body=attack)=>`while ${condition} { ${body} }`
-  const status=(name:string)=>`.${key}.status.${name} > 0`
-  const nightsoul=`.${key}.nightsoul.state`
-  const active=(name:string,body=attack)=>attacks(window(status(name),body))
-  const repeat=(count:number,body:string)=>`for let i = 0; i < ${count}; i = i + 1 { ${body} }`
+  const window=(condition:string,body=useNormals?stateAttack(condition):'sleep(12);')=>`while ${condition} { ${body} }`
+  const active=(name:string,body?:string)=>attacks(window(status(name),body))
+  const special=(id:SpecialActionId)=>buildSpecialAction(id,key,burst)
 
   if(combatRole==='support')switch(key){
     case 'mavuika':
@@ -265,17 +261,17 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
     case 'qiqi':
       return rotation(`${Q} ${cast('skill','',attacks(normals(4)))}`,['Q → E → 평타 4회로 치유 → 교대','Q → E → 4 normals for healing → swap','Q → E → 通常4回で回復 → 交代'],['Q → E → 교대','Q → E → swap','Q → E → 交代'])
     case 'yaoyao':
-      return rotation(`${E} ${cast('burst','','sleep(12); '+window(status('yaoyaoburst'),action('jump')))}`,['E → Q → Q 상태 종료까지 점프하며 치유 → 교대','E → Q → jump to heal until burst ends → swap','E → Q → 爆発中はジャンプで回復 → 交代'])
+      return rotation(`${E} ${cast('burst','',special('yaoyaoBurstJump'))}`,['E → Q → Q 상태 종료까지 점프하며 치유 → 교대','E → Q → jump to heal until burst ends → swap','E → Q → 爆発中はジャンプで回復 → 交代'])
     case 'ifa':
-      return rotation(`${Q} ${cast('skill','',`${normals(3)} if ${nightsoul} { ${E} }`)}`,['Q로 적 모으기 → E → 평타 3회로 치유 → E로 비행 종료 → 교대','Q to group enemies → E → 3 normals for healing → E to land → swap','Qで敵を集める → E → 通常3回で回復 → Eで飛行終了 → 交代'])
+      return rotation(`${Q} ${special('ifaSkillLand')}`,['Q로 적 모으기 → E → 평타 3회로 치유 → E로 비행 종료 → 교대','Q to group enemies → E → 3 normals for healing → E to land → swap','Qで敵を集める → E → 通常3回で回復 → Eで飛行終了 → 交代'])
     case 'sangonomiyakokomi':
       return rotation(`if ${ready('skill')} { ${action('skill')} } else if .status.kokomiskill > 0 { ${Q} }`,['E로 치유 해파리 설치 또는 Q로 해파리 갱신 → 교대','Place healing jellyfish with E or refresh with Q → swap','Eで回復クラゲ設置またはQで更新 → 交代'])
     case 'fischl':
-      return rotation(`if !(${status('oz-active')}) { if ${ready('skill')} { ${action('skill')} } else { ${Q} } }`,['오즈가 없으면 E 또는 Q로 번개 부착 및 입자 공급 → 교대','Summon Oz with E or Q if absent for Electro and particles → swap','オズ不在時にEまたはQで雷付与と粒子供給 → 交代'])
+      return rotation(special('fischlSummonOz'),['오즈가 없으면 E 또는 Q로 번개 부착 및 입자 공급 → 교대','Summon Oz with E or Q if absent for Electro and particles → swap','オズ不在時にEまたはQで雷付与と粒子供給 → 交代'])
     case 'klee':
       return rotation(E,['E로 2돌 방어력 감소 → 교대','E for C2 DEF Shred → swap','Eで2凸防御力ダウン → 交代'])
     case 'kamisatoayaka':
-      return rotation(`${action('dash')} ${E} ${Q}`,['대시 → E → Q로 4돌 방어력 감소 → 교대','Dash → E → Q for C4 DEF Shred → swap','ダッシュ → E → Qで4凸防御力ダウン → 交代'])
+      return rotation(`${cast('dash')} ${E} ${Q}`,['대시 → E → Q로 4돌 방어력 감소 → 교대','Dash → E → Q for C4 DEF Shred → swap','ダッシュ → E → Qで4凸防御力ダウン → 交代'])
     case 'lisa':
       return rotation(`${Q} ${cast('skill','[hold=1]')}`,['Q로 방어력 감소 → E 홀드로 원소 입자 생성 → 교대','Q for DEF Shred → hold E for particles → swap','Qで防御力ダウン → E長押しで粒子生成 → 交代'])
     case 'ningguang':
@@ -396,7 +392,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
     case 'navia':
       return rotation(`${Q} ${E} ${E}`,['Q → E 최대 2회 → 교대','Q → up to 2 E → swap','Q → E最大2回 → 交代'])
     case 'kamisatoayaka':
-      return rotation(`${action('dash')} ${E} ${Q}`,['대시 → E → Q → 교대','Dash → E → Q → swap','ダッシュ → E → Q → 交代'])
+      return rotation(`${cast('dash')} ${E} ${Q}`,['대시 → E → Q → 교대','Dash → E → Q → swap','ダッシュ → E → Q → 交代'])
     case 'keqing':
     case 'ningguang':
       return rotation(`${E} ${Q} ${E}`,['E → Q → E → 교대','E → Q → E → swap','E → Q → E → 交代'])
@@ -409,7 +405,6 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
   }
 
   if(combatRole==='main'){
-    const staminaCombo=(count:number)=>`if .stam >= 50 { ${normals(count)} ${C} } else { ${normals(count)} }`
     const comboTurn=(count:number,sets:number)=>rotation(
       `${E} ${Q} ${attacks(repeat(sets,combo(count)))}`,
       [`E → Q → 평타 ${count}회 + 강공격 ${sets}세트`,`E → Q → ${sets} sets of ${count} normals + charged attack`,`E → Q → 通常${count}回＋重撃を${sets}セット`],
@@ -425,16 +420,16 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       ['E → Q → Q 종료까지 평타 (Q 상태가 아니면 4회)','E → Q → normals until burst ends (4 if inactive)','E → Q → 爆発終了まで通常攻撃（未発動なら4回）'],
       skillThenBurst,
     )
-    const skillDuringBurst=(condition:string)=>rotation(
-      `${E} ${Q} ${attacks(`if ${condition} { ${window(condition,`if ${ready('skill')} { ${action('skill')} } else { ${attack} }`)} } else { ${normals(4)} }`)}`,
+    const skillDuringBurst=(condition:string,id:SpecialActionId)=>rotation(
+      `${E} ${Q} ${attacks(`if ${condition} { ${special(id)} } else { ${normals(4)} }`)}`,
       ['E → Q → Q 상태 중 평타와 E 반복 (Q 상태가 아니면 평타 4회)','E → Q → E and normals during burst (4 normals if inactive)','E → Q → 爆発中にEと通常攻撃を繰り返す（未発動なら通常4回）'],
       skillThenBurst,
     )
     switch(key){
       case 'fischl': {
-        const oz=status('oz-active')
+        const oz='.fischl.oz'
         return rotation(
-          `if !(${oz}) { if ${ready('skill')} { ${action('skill')} } else { ${Q} } } ${attacks(`${N} if ${oz} { ${window(oz)} } else { ${normals(4)} }`)}`,
+          `if !(${oz}) { if ${ready('skill')} { ${action('skill')} } else { ${Q} } } ${attacks(`if ${oz} { ${special('fischlOzNormals')} } else { ${normals(5)} }`)}`,
           ['오즈 소환 → 오즈 종료까지 평타 (오즈가 없으면 5회)','Summon Oz → normals until Oz expires (5 if absent)','オズ召喚 → オズ終了まで通常攻撃（不在なら5回）'],
           ['오즈가 없으면 E, E 불가 시 Q','E when Oz is absent, Q if E unavailable','オズ不在時にE、E不可ならQ'],
         )
@@ -449,7 +444,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       case 'columbina': {
         const condition=key==='nahida'?'.status.nahida-q > 0':'.status.columbina-q > 0'
         return rotation(
-          `${E} ${Q} ${attacks(`if ${condition} { ${window(condition,combo(2))} } else { ${repeat(2,combo(2))} }`)}`,
+          `${E} ${Q} ${attacks(`if ${condition} { ${window(condition,combo(2,condition))} } else { ${repeat(2,combo(2))} }`)}`,
           ['E → Q → Q 종료까지 평타 2회 + 강공격 반복 (Q 불가 시 2세트)','E → Q → repeat 2 normals + charge until burst ends (2 sets if unavailable)','E → Q → 爆発終了まで通常2回＋重撃（不可なら2セット）'],
           skillThenBurst,
         )
@@ -458,13 +453,13 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
         return comboTurn(2,3)
       case 'mona':
         return rotation(
-          `${E} ${Q} ${attacks(repeat(3,staminaCombo(1)))}`,
+          `${E} ${Q} ${attacks(repeat(3,combo(1)))}`,
           ['E → Q → 평타 1회 + 강공격 3세트','E → Q → 3 sets of 1 normal + charged attack','E → Q → 通常1回＋重撃を3セット'],
           skillThenBurst,
         )
       case 'lanyan':
         return rotation(
-          `${E} ${Q} ${attacks(repeat(3,staminaCombo(2)))}`,
+          `${E} ${Q} ${attacks(repeat(3,combo(2)))}`,
           ['E → Q → 평타 2회 + 강공격 3세트','E → Q → 3 sets of 2 normals + charged attack','E → Q → 通常2回＋重撃を3セット'],
           skillThenBurst,
         )
@@ -480,11 +475,11 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       case 'rosaria':return normalBurstWindow('.status.rosariaburst > 0')
       case 'xingqiu':return normalBurstWindow(status('xingqiuburst'))
       case 'candace':return normalBurstWindow(status('candace-q'))
-      case 'beidou':return skillDuringBurst(status('beidouburst'))
-      case 'bennett':return skillDuringBurst('.status.bennettburst > 0')
+      case 'beidou':return skillDuringBurst(status('beidouburst'),'beidouBurstSkill')
+      case 'bennett':return skillDuringBurst('.status.bennettburst > 0','bennettBurstSkill')
       case 'chongyun':
         return rotation(
-          `${E} ${Q} ${attacks(window('.status.chongyunfield > 0'))}`,
+          `${E} ${Q} ${attacks(special('chongyunFieldNormals'))}`,
           ['E → Q → 얼음 부여 장판 종료까지 평타','E → Q → normals until Cryo infusion field ends','E → Q → 氷付与フィールド終了まで通常攻撃'],
           skillThenBurst,
         )
@@ -500,14 +495,14 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
         return rotation(`${E} ${Q} ${attacks(action('aim').repeat(3))}`,['E → Q → 조준 강공격 3회','E → Q → 3 charged aimed shots','E → Q → 狙い撃ち重撃3回'],skillThenBurst)
       case 'aloy':
         return rotation(
-          `${E} ${Q} ${attacks(`if ${status('aloy-rushing-ice')} { ${window(status('aloy-rushing-ice'))} } else { ${action('aim').repeat(2)} }`)}`,
+          `${E} ${Q} ${attacks(`if ${status('rushingice')} { ${special('aloyInfusionNormals')} } else { ${action('aim').repeat(2)} }`)}`,
           ['E → Q → 얼음 부여 중 평타 (상태가 아니면 조준 강공격 2회)','E → Q → normals during Cryo infusion (2 charged aimed shots otherwise)','E → Q → 氷付与中は通常攻撃（未発動なら狙い撃ち重撃2回）'],
           skillThenBurst,
         )
       case 'venti':return normalTurn(10)
       case 'kachina':
         return rotation(
-          `if !.kachina.mounted { ${cast('skill','[hold=1]')} } ${Q} ${attacks(window(`${nightsoul} && .kachina.mounted`))}`,
+          `if !.kachina.mounted { ${cast('skill','[hold=1]')} } ${Q} ${attacks(special('kachinaMountedNormals'))}`,
           ['E 홀드 → Q → 팽이 탑승 종료까지 평타','Hold E → Q → normals until mounted state ends','E長押し → Q → コマ搭乗状態終了まで通常攻撃'],
           ['E 홀드 → Q','Hold E → Q','E長押し → Q'],
         )
@@ -525,13 +520,13 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
         )
       case 'xianyun':
         return rotation(
-          `${Q} ${cast('skill','',action('high_plunge'))} ${attacks(window('.xianyun.adeptal-assistance > 0',action('jump')+action('high_plunge')))}`,
+          `${Q} ${cast('skill','',action('high_plunge'))} ${attacks(special('xianyunAssistancePlunge'))}`,
           ['Q → E + 낙하 공격 → 선력 소진까지 점프 후 낙하 공격','Q → E + plunge → jump and plunge until assistance stacks run out','Q → E＋落下攻撃 → 仙力が尽きるまでジャンプと落下攻撃'],
           ['Q → E + 낙하 공격','Q → E + plunge','Q → E＋落下攻撃'],
         )
       case 'chiori':
         return rotation(
-          `${Q} ${cast('skill','',attacks(normals(5)))} ${cast('skill','',attacks(normals(5)))}`,
+          `${Q} ${useNormals?special('chioriDoubleSkillNormals'):special('chioriSkillRecast')}`,
           ['Q → E + 평타 5회 (E 재사용 가능 시 한 세트 추가)','Q → E + 5 normals (repeat once if E is ready again)','Q → E＋通常5回（E再使用可能ならもう1セット）'],
           ['Q → E 최대 2회','Q → up to 2 E','Q → E最大2回'],
         )
@@ -539,32 +534,32 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
         return rotation(`${E} ${cast('burst','',attacks(normals(5)))}`,['E → Q → 6돌 강화 평타 5회','E → Q → 5 C6 enhanced normal attacks','E → Q → 6凸強化通常攻撃5回'],skillThenBurst)
       case 'furina':
         return rotation(
-          `${E} ${Q} ${attacks('for let i = 0; i < 6 && .furina.status.center-of-attention > 0 && .furina.c6-count < 6; i = i + 1 { furina attack; }')}`,
+          `${E} ${Q} ${attacks(repeat(6,stateCast('.furina.status.center-of-attention > 0 && .furina.c6-count < 6','attack')))}`,
           ['E → Q → 6돌 강화 평타 최대 6회','E → Q → up to 6 C6 enhanced normal attacks','E → Q → 6凸強化通常攻撃最大6回'],
           skillThenBurst,
         )
       case 'kaedeharakazuha':
         return rotation(
-          `${cast('skill','',action('high_plunge'))} ${Q} ${active('kazuha-c6-dmgup',combo(2))}`,
+          `${cast('skill','',action('high_plunge'))} ${Q} ${attacks(special('kazuhaC6Combo'))}`,
           ['E + 낙하 공격 → Q → 6돌 강화 상태 중 평타 2회 + 강공격','E + plunge → Q → 2 normals + charge during C6 buff','E＋落下攻撃 → Q → 6凸強化中に通常2回＋重撃'],
           ['E + 낙하 공격 → Q','E + plunge → Q','E＋落下攻撃 → Q'],
         )
       case 'lynette':
         return rotation(`${Q} ${E} ${active('lynette-c6-buff')}`,['Q → E → 6돌 바람 부여 종료까지 평타','Q → E → normals until C6 Anemo infusion ends','Q → E → 6凸風付与終了まで通常攻撃'],burstThenSkill)
       case 'dori':
-        return rotation(`${Q} ${cast('skill','',attacks(normals(3)))}`,['Q → E → 6돌 번개 부여 평타 3회','Q → E → 3 C6 Electro-infused normal attacks','Q → E → 6凸雷付与通常攻撃3回'],burstThenSkill)
+        return rotation(`${Q} ${useNormals?special('doriC6SkillNormals'):E}`,['Q → E → 6돌 번개 부여 평타 3회','Q → E → 3 C6 Electro-infused normal attacks','Q → E → 6凸雷付与通常攻撃3回'],burstThenSkill)
       case 'lauma':
-        return rotation(`${E} ${Q} ${active('lauma-pale-hymn-c6')}`,['E → Q → 6돌 강화 상태 종료까지 평타','E → Q → normals until C6 state ends','E → Q → 6凸強化状態終了まで通常攻撃'],skillThenBurst)
+        return rotation(`${E} ${Q} ${attacks(special('laumaC6Normals'))}`,['E → Q → 6돌 강화 상태 종료까지 평타','E → Q → normals until C6 state ends','E → Q → 6凸強化状態終了まで通常攻撃'],skillThenBurst)
       case 'emilie':
         return rotation(
-          `if ${ready('burst')} { ${action('burst')} ${attacks(normals(4))} } else { ${cast('skill','',attacks(normals(4)))} }`,
+          useNormals?special('emilieC6Normals'):`if ${ready('burst')} { ${action('burst')} } else { ${E} }`,
           ['Q 또는 E → 6돌 강화 평타 4회','Q or E → 4 C6 enhanced normal attacks','QまたはE → 6凸強化通常攻撃4回'],
           ['Q 또는 E','Q or E','QまたはE'],
         )
       case 'aethercryo':
       case 'luminecryo':
         return rotation(
-          `${E} ${attacks(repeat(2,staminaCombo(2)))} ${Q} ${attacks(staminaCombo(2))}`,
+          `${E} ${attacks(repeat(2,combo(2)))} ${Q} ${attacks(combo(2))}`,
           ['E → 평타 2회 + 강공격 2세트 → Q → 평타 2회 + 강공격','E → 2 sets of 2 normals + charge → Q → 2 normals + charge','E → 通常2回＋重撃を2セット → Q → 通常2回＋重撃'],
           skillThenBurst,
         )
@@ -587,27 +582,27 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'kinich':
       return rotation(
-        `${E} ${Q} ${attacks(window(nightsoul,`if .kinich.nightsoul.duration > 60 && .kinich.nightsoul.points >= 20 && ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`,
+        `${E} ${Q} ${attacks(special('kinichNightsoulSkill'))}`,
         ["E → Q → 밤혼 중 평타, 밤혼 20 이상이면 E","E → Q → normal attacks, E at 20+ Nightsoul points","E → Q → 夜魂中は通常攻撃、夜魂20以上でE"],
         skillThenBurst,
       )
     case 'chasca':
       return rotation(
-        `${Q} ${E} ${attacks(window(nightsoul,action('aim')))}`,
+        `${Q} ${E} ${attacks(special('chascaNightsoulAim'))}`,
         ["Q → E → 밤혼 종료까지 조준 사격","Q → E → aimed shots until Nightsoul ends","Q → E → 夜魂終了まで狙い撃ち"],
         burstThenSkill,
       )
     case 'mualani':
       return rotation(
-        `${E} ${attacks(window(nightsoul,`if .mualani.momentum >= 3 { ${N} } else { ${action('walk')} }`))} ${Q}`,
+        `${E} ${attacks(special('mualaniNightsoulSurf'))} ${Q}`,
         ["E → 파도 타기로 3스택 획득 → 강화 평타 반복 → Q","E → surf for 3 stacks → repeat enhanced normal attacks → Q","E → サーフィンで3層 → 強化通常攻撃を繰り返す → Q"],
         skillThenBurst,
       )
     case 'ifa':
       return rotation(
-        `${Q} ${E} ${attacks(window(nightsoul))}`,
+        `${Q} ${E} ${useNormals?special('nightsoulNormals'):`if ${nightsoul} { ${stateCast(nightsoul,'skill')} }`}`,
         ["Q → E → 밤혼 종료까지 평타","Q → E → normal attacks until Nightsoul ends","Q → E → 夜魂終了まで通常攻撃"],
-        burstThenSkill,
+        ["Q → E → E로 비행 종료","Q → E → recast E to land","Q → E → E再発動で着地"],
       )
     case 'xilonen':
       return rotation(
@@ -628,61 +623,60 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'wanderer':
       return rotation(
-        `if ${ready('skill')} { ${action('skill')} ${window('.wanderer.skydweller-points > 0')} if ${ready('burst')} { ${action('burst')} } else { ${cast('low_plunge')} } } else { ${Q} }`,
+        `if ${ready('skill')} { ${action('skill')} ${window('.wanderer.skydweller-points > 0')} if ${ready('burst')} { ${action('burst')} } else { ${stateCast(`${status('windfavored-state')} || ${status('wanderer-plunge-available')}`,'low_plunge')} } } else { ${Q} }`,
         ["E → 부유 상태 종료까지 평타 → Q 또는 낙하 공격","E → normal attacks until aerial state ends → Q or plunge","E → 浮遊状態終了まで通常攻撃 → Qまたは落下攻撃"],
         ["E → 부유 상태 종료까지 대기 → Q 또는 낙하 공격","E → wait until aerial state ends → Q or plunge","E → 浮遊状態終了まで待機 → Qまたは落下攻撃"],
       )
     case 'hutao':
       return rotation(
-        `${E} ${attacks(window(`${status('paramita')} && (!${ready('burst')} || .hutao.status.paramita > 60)`,combo(1)))} ${Q}`,
+        `${E} ${attacks(window(`${status('paramita')} && (!${ready('burst')} || .hutao.status.paramita > 60)`,combo(1,`${status('paramita')} && (!${ready('burst')} || .hutao.status.paramita > 60)`)))} ${Q}`,
         ["E → 강화 상태 중 평타 1회 + 강공격 반복 → Q","E → repeat 1 normal + charged attack during enhanced state → Q","E → 強化状態中に通常1回＋重撃を繰り返す → Q"],
         skillThenBurst,
       )
     case 'clorinde':
       return rotation(
-        `${Q} ${E} ${attacks(window(status('clorinde-night-watch'),`if .clorinde.bolratio >= 1 && ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`,
+        `${Q} ${E} ${attacks(special('clorindeNightWatch'))}`,
         ["Q → E → 강화 상태 중 평타, 생명의 계약 100% 이상이면 E","Q → E → normal attacks, E at 100%+ Bond of Life","Q → E → 強化中は通常攻撃、命の契約100%以上でE"],
         burstThenSkill,
       )
     case 'cyno':
       return rotation(
-        `${E} ${Q} ${attacks(window(status('cyno-q'),`if ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`,
+        `${E} ${Q} ${attacks(special('cynoBurstSkill'))}`,
         ["E → Q → Q 상태 동안 평타와 E 반복","E → Q → repeat normal attacks and E during burst","E → Q → 爆発中に通常攻撃とEを繰り返す"],
         skillThenBurst,
       )
     case 'raidenshogun': {
       // Raiden's E lasts 25 seconds (1500 frames). The engine requires a normal attack before each charge.
-      const chargedAttack=`if ${status('raidenburst')} && .stam >= 25 && ${ready('attack')} { ${N} ${cast('charge')} } else { ${attack} }`
       const waitForBurst=window(`f() < raidenSkillStart + 1500 && !${ready('burst')}`)
-      const waitForSkill=window(`!${ready('skill')}`,useNormals?chargedAttack:attack)
+      const waitForSkill=window(`!${ready('skill')}`)
       return rotation(
-        `${window(`!${ready('skill')}`,'sleep(12);')} ${action('skill')} let raidenSkillStart = f(); ${waitForBurst} if ${ready('burst')} { ${action('burst')} ${attacks(chargedAttack)} ${waitForSkill} } ${E}`,
-        ["E → 지속 시간 동안 평타, Q 사용 가능 시 Q → 강공격 → E 쿨타임 종료 시 E 재사용 → 교대","E → normals during its duration, Q when ready → charged attacks → recast E when ready → swap","E → 持続中に通常攻撃、Q使用可能時にQ → 重撃 → Eのクールタイム終了時に再使用 → 交代"],
+        `${window(`!${ready('skill')}`,'sleep(12);')} ${action('skill')} let raidenSkillStart = f(); ${waitForBurst} if ${ready('burst')} { ${action('burst')} ${attacks(special('raidenBurstCombo'))} ${waitForSkill} } ${E}`,
+        ["E → 지속 시간 동안 평타, Q 사용 가능 시 Q → 강화 상태 종료까지 평타 1회 + 강공격 반복 → E 재사용 → 교대","E → normals during its duration, Q when ready → repeat 1 normal + charged attack until Q ends → recast E → swap","E → 持続中に通常攻撃、Q使用可能時にQ → 爆発終了まで通常1回＋重撃 → E再使用 → 交代"],
         ["E → 지속 시간 동안 대기, Q 사용 가능 시 Q → E 재사용 가능 시 E → 교대","E → wait during its duration, Q when ready → recast E when ready → swap","E → 持続中に待機、Q使用可能時にQ → E再使用可能時にE → 交代"],
       )
     }
     case 'razor':
       return rotation(
-        `${E} ${Q} ${attacks(window(status('razor-q'),`if ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`,
+        `${E} ${Q} ${attacks(special('razorBurstSkill'))}`,
         ["E → Q → Q 상태 동안 평타와 E 반복","E → Q → repeat normal attacks and E during burst","E → Q → 爆発中に通常攻撃とEを繰り返す"],
         skillThenBurst,
       )
     case 'kaveh':
       return rotation(
-        `${E} ${Q} ${attacks(window(status('kaveh-q'),`if ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`,
+        `${E} ${Q} ${attacks(special('kavehBurstSkill'))}`,
         ["E → Q → Q 상태 동안 평타와 E 반복","E → Q → repeat normal attacks and E during burst","E → Q → 爆発中に通常攻撃とEを繰り返す"],
         skillThenBurst,
       )
     case 'xiao':
       return rotation(
-        `${E} ${E} ${Q} ${active('xiaoburst',action('jump')+action('high_plunge'))}`,
+        `${E} ${E} ${Q} ${attacks(special('xiaoBurstPlunge'))}`,
         ["E 최대 2회 → Q → Q 상태 동안 점프 후 낙하 공격","Up to 2 E → Q → jump and plunge during burst","E最大2回 → Q → 爆発中にジャンプして落下攻撃"],
         ["E 최대 2회 → Q","Up to 2 E → Q","E最大2回 → Q"],
       )
     case 'gaming': {
       const plunge=cast('skill','',action('low_plunge'))
       return rotation(
-        `${plunge} ${Q} ${window(status('gaming-q'),`if ${ready('skill')} { ${action('skill')} ${action('low_plunge')} } else { ${attack} }`)}`,
+        `${plunge} ${Q} ${useNormals?special('gamingBurstPlunge'):window(status('gaming-q'),`if ${ready('skill')} { ${stateCast(status('gaming-q'),'skill','',action('low_plunge'))} } else { sleep(12); }`)}`,
         ["E + 낙하 공격 → Q → E + 낙하 공격 반복, 사이에 평타","E + plunge → Q → repeat E + plunge, normal attacks between","E＋落下攻撃 → Q → E＋落下攻撃を繰り返し、合間に通常攻撃"],
         ["E + 낙하 공격 → Q → E + 낙하 공격 반복","E + plunge → Q → repeat E + plunge","E＋落下攻撃 → Q → E＋落下攻撃を繰り返す"],
       )
@@ -697,25 +691,25 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
     }
     case 'neuvillette':
       return rotation(
-        `${E} ${Q} ${attacks(`if .neuvillette.droplets >= 3 { ${window('.neuvillette.droplets >= 3',C)} } else { ${C} }`)}`,
+        `let neuvilletteDropletReady = f(); ${cast('skill','','neuvilletteDropletReady = f() + 12;')} ${burst('neuvilletteDropletReady = f() + 36;')} ${attacks(`while f() < neuvilletteDropletReady { sleep(1); } if .neuvillette.droplets >= 3 { ${window('.neuvillette.droplets >= 3',`if ${ready('charge')} { ${stateCast('.neuvillette.droplets >= 3','charge')} } else { sleep(12); }`)} } else { ${C} }`)}`,
         ["E → Q → 원천의 방울 3개 이상이면 강공격 반복, 부족하면 1회","E → Q → repeat charged attacks while 3+ droplets remain, otherwise 1","E → Q → 源水の雫3個以上で重撃を繰り返し、不足時は1回"],
         skillThenBurst,
       )
     case 'alhaitham':
       return rotation(
-        `${cast('burst','',attacks(normals(2)))} ${E} ${attacks(window('.alhaitham.mirrors > 0'))}`,
+        `${cast('burst','',attacks(normals(2)))} ${E} ${attacks(special('alhaithamMirrorNormals'))}`,
         ["Q → 평타 2회 → E → 빛조각이 남아있는 동안 평타","Q → 2 normal attacks → E → normal attacks while mirrors remain","Q → 通常攻撃2回 → E → 光幕が残る間は通常攻撃"],
         burstThenSkill,
       )
     case 'arlecchino':
       return rotation(
-        `${Q} ${cast('skill','',attacks(C))} ${attacks(`for let i = 0; i < 24 && .arlecchino.bolratio >= 0.3; i = i + 1 { ${N} }`)}`,
+        `${Q} ${cast('skill','',attacks(C))} ${attacks(`for let i = 0; i < 24 && .arlecchino.bolratio >= 0.3; i = i + 1 { ${stateCast('.arlecchino.bolratio >= 0.3','attack')} }`)}`,
         ["Q → E → 강공격 → 생명의 계약 30% 이상 동안 평타 (최대 24회)","Q → E → charged attack → normals while Bond of Life ≥30% (max 24)","Q → E → 重撃 → 命の契約30%以上の間は通常攻撃（最大24回）"],
         burstThenSkill,
       )
     case 'aratakiitto':
       return rotation(
-        `${Q} ${E} ${active('itto-q',`${normals(4)} ${repeat(3,`if ${ready('charge')} && .stam >= 50 { ${C} }`)} ${E}`)}`,
+        `${Q} ${E} ${attacks(special('ittoBurstCombo'))}`,
         ["Q → E → 평타 4회 + 강공격 최대 3회 + E 반복","Q → E → repeat 4 normals + up to 3 charged attacks + E","Q → E → 通常4回＋重撃最大3回＋Eを繰り返す"],
         burstThenSkill,
       )
@@ -732,19 +726,19 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'freminet':
       return rotation(
-        `${Q} ${E} ${attacks(window(status('freminet-stalking'),`${normals(4)} ${E}`))}`,
+        `${Q} ${E} ${attacks(special('freminetBurstCombo'))}`,
         ["Q → E → 강화 상태 중 평타 4회 + E 반복","Q → E → repeat 4 normal attacks + E during enhanced state","Q → E → 強化状態中に通常4回＋Eを繰り返す"],
         burstThenSkill,
       )
     case 'flins':
       return rotation(
-        `${E} ${Q} ${attacks(window(status('manifest-flame'),`if ${ready('burst')} { ${action('burst')} } else { ${attack} }`))}`,
+        `${E} ${Q} ${attacks(special('flinsFlameBurst'))}`,
         ["E → Q → 강화 상태 중 평타, Q 가능 시 즉시 사용","E → Q → normal attacks during enhanced state, Q whenever ready","E → Q → 強化中は通常攻撃、Q使用可能時に発動"],
         skillThenBurst,
       )
     case 'zibai':
       return rotation(
-        `${E} ${Q} ${attacks(window(status('zibai-skill'),`if .zibai.radiance >= 70 && ${ready('skill')} { ${action('skill')} } else { ${attack} }`))}`,
+        `${E} ${Q} ${attacks(special('zibaiRadianceSkill'))}`,
         ["E → Q → 강화 상태 중 평타, 전용 게이지 70 이상이면 E","E → Q → normal attacks during enhanced state, E at 70+ Radiance","E → Q → 強化中は通常攻撃、専用ゲージ70以上でE"],
         skillThenBurst,
       )
@@ -756,7 +750,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'tartaglia':
       return rotation(
-        `${Q} ${E} ${attacks(`if ${status('tartagliamelee')} { ${repeat(4,combo(3))} }`)}`,
+        `${Q} ${E} ${attacks(special('tartagliaMeleeCombo'))}`,
         ["Q → E → 근접 상태에서 평타 3회 + 강공격 4세트","Q → E → 4 sets of 3 normals + charged attack in melee stance","Q → E → 近接状態で通常3回＋重撃を4セット"],
         burstThenSkill,
       )
@@ -768,7 +762,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'kamisatoayaka':
       return rotation(
-        `${action('dash')} ${E} ${Q} ${attacks(repeat(2,combo(2)))}`,
+        `${cast('dash')} ${E} ${Q} ${attacks(repeat(2,combo(2)))}`,
         ["대시 → E → Q → 평타 2회 + 강공격 2세트","Dash → E → Q → 2 sets of 2 normals + charged attack","ダッシュ → E → Q → 通常2回＋重撃を2セット"],
         ["대시 → E → Q","Dash → E → Q","ダッシュ → E → Q"],
       )
@@ -792,7 +786,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'ganyu':
       return rotation(
-        `${E} ${Q} ${attacks(action('aim').repeat(3))}`,
+        `${E} ${Q} ${attacks(action('aim[hold=2]').repeat(3))}`,
         ["E → Q → 조준 강공격 3회","E → Q → 3 charged aimed shots","E → Q → 重撃狙い撃ち3回"],
         skillThenBurst,
       )
@@ -810,13 +804,13 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'wriothesley':
       return rotation(
-        `${E} ${active('wriothesley-e',combo(3))} ${Q}`,
+        `${E} ${attacks(special('wriothesleySkillCombo'))} ${Q}`,
         ["E → 평타 3회 + 강공격 반복 → 강화 종료 후 Q","E → repeat 3 normals + charged attack → Q after enhanced state","E → 通常3回＋重撃を繰り返す → 強化終了後Q"],
         skillThenBurst,
       )
     case 'yanfei':
       return rotation(
-        `${E} ${Q} ${attacks(`if ${status('yanfei-q')} { ${window(status('yanfei-q'),combo(3))} } else { ${repeat(2,combo(3))} }`)}`,
+        `${E} ${Q} ${attacks(`if ${status('yanfei-q')} { ${special('yanfeiBurstCombo')} } else { ${repeat(2,combo(3))} }`)}`,
         ["E → Q → 평타 3회 + 강공격 반복 (Q 불가 시 2세트)","E → Q → repeat 3 normals + charged attack (2 sets if Q unavailable)","E → Q → 通常3回＋重撃を繰り返す（Q不可なら2セット）"],
         skillThenBurst,
       )
@@ -828,7 +822,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'klee':
       return rotation(
-        `${E} if ${ready('burst')} { ${action('burst')} ${attacks(window('.status.kleeq > 0',combo(2)))} } else { ${attacks(repeat(2,combo(2)))} }`,
+        `${E} if ${ready('burst')} { ${action('burst')} ${attacks(special('kleeBurstCombo'))} } else { ${attacks(repeat(2,combo(2)))} }`,
         ["E → Q → 평타 2회 + 강공격 반복 (Q 불가 시 2세트)","E → Q → repeat 2 normals + charged attack (2 sets if Q unavailable)","E → Q → 通常2回＋重撃を繰り返す（Q不可なら2セット）"],
         skillThenBurst,
       )
@@ -873,7 +867,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'fischl':
       return rotation(
-        `if !(${status('oz-active')}) { if ${ready('skill')} { ${action('skill')} } else { ${Q} } }`,
+        special('fischlSummonOz'),
         ["오즈가 없으면 E, E 불가 시 Q","E when Oz is absent, Q if E unavailable","オズ不在時にE、E不可ならQ"],
       )
     case 'kujousara':
@@ -884,7 +878,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'faruzan':
       return rotation(
-        `${E} ${attacks(action('aim'))} ${Q}`,
+        `${cast('skill','',attacks(action('aim')))} ${Q}`,
         ["E → 조준 사격 → Q","E → aimed shot → Q","E → 狙い撃ち → Q"],
         skillThenBurst,
       )
@@ -930,7 +924,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'yaoyao':
       return rotation(
-        `${E} ${cast('burst','',`sleep(12); ${window(status('yaoyaoburst'),attack)}`)}`,
+        `${E} ${cast('burst','',window(status('yaoyaoburst')))}`,
         ["E → Q → Q 상태 종료까지 평타","E → Q → normal attacks until burst ends","E → Q → 爆発状態終了まで通常攻撃"],
         ["E → Q → Q 종료까지 대기","E → Q → wait until burst ends","E → Q → 爆発終了まで待機"],
       )
