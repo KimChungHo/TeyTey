@@ -4,6 +4,7 @@ import catalog from './gcsimCatalog.json' with { type: 'json' }
 import type {SimulationOptions} from './dps'
 import type {TalentLevels} from './talents'
 import type {LocalizedText} from './localization'
+import {specialActionLabels,getSpecialActions,buildSpecialAction,isSpecialAction} from './characterSpecialActions'
 
 export const ENGINE_COMMIT = 'f562f01bdb2e4caadcf0ce70faf0a0a03aa79a3b'
 export const ITERATIONS = 32
@@ -976,6 +977,7 @@ export function getPartyMemberRole(member:PartyMemberOptions):CombatRole|undefin
   return resolvePartyRole(member.character,member.combatRole??previousRole)
 }
 export const customCycleActions={
+  ...specialActionLabels,
   swap:['교대','Swap','交代'],
   skill:['E','E','E'],
   burst:['Q','Q','Q'],
@@ -999,7 +1001,7 @@ export const customCycleActions={
 export type CustomCycleAction=keyof typeof customCycleActions
 export type CustomCycleStep={memberIndex:number|null;action:CustomCycleAction|null;repeatCount?:number}
 export const MAX_CUSTOM_CYCLE_REPEATS=1000
-export const isRepeatableCustomCycleAction=(action:CustomCycleAction|null)=>action==='normal'||action==='charge'
+export const isRepeatableCustomCycleAction=(action:CustomCycleAction|null)=>action==='normal'||action==='charge'||action==='ganyuLevel2Aim'
 export function getCustomCycleRepeatCount(step:CustomCycleStep):number {
   const count=step.repeatCount??1
   return Math.min(MAX_CUSTOM_CYCLE_REPEATS,Math.max(1,Math.round(Number.isFinite(count)?count:1)))
@@ -1022,6 +1024,7 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   if(key==='kamisatoayato')actions.push('ayatoSkillNormals')
   if(key==='yoimiya')actions.push('yoimiyaSkillNormals')
   if(key==='wanderer')actions.push('wandererSkillNormals')
+  actions.push(...getSpecialActions(key,character.actived_constellation_num??0))
   return actions
 }
 function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number){
@@ -1029,7 +1032,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
   const burstCost=getCombatCharacter(member.character)?.cost??0
   // These characters have a fixed energy cost. Other bursts may use a special
   // resource or a situationally reduced cost, so retain their engine readiness.
-  const fixedCostBurst=['furina','raidenshogun','columbina','ineffa'].includes(key)
+  const fixedCostBurst=['furina','raidenshogun','columbina','ineffa','yelan'].includes(key)
   const castBurst=(after='')=>{
     const ready=`.${key}.burst.ready${fixedCostBurst?` && .${key}.energy >= ${burstCost}`:''}`
     const skipped=`print("teytey-q-skip|${stepNumber}|${key}|", .${key}.energy);`
@@ -1045,7 +1048,8 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
   // E and Q place droplets shortly after their action can be queued out of.
   const waitForDropletSpawn=(frames:number)=>key==='neuvillette'&&trackNeuvilletteDroplets?`neuvilletteDropletReadyFrame = f() + ${frames};`:''
   let actions:string
-  switch(step.action){
+  if(isSpecialAction(step.action))actions=buildSpecialAction(step.action,key,castBurst,getCustomCycleRepeatCount(step))
+  else switch(step.action){
     case 'swap':return swap
     case 'skill':actions=cast('skill',holdSkill?'[hold=1]':'',waitForDropletSpawn(12));break
     case 'burst':actions=castBurst(waitForDropletSpawn(24));break

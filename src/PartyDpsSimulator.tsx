@@ -390,7 +390,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
                 <div className="party-cycle-action-control">
                   <select aria-label={`${offset+index+1}. ${tr('행동','Action','行動')}`} value={step.action??''} disabled={step.memberIndex===null} onChange={e=>updateCycleStep(section,index,{...step,action:e.target.value as CustomCycleAction})}>
                     <option value="" disabled></option>
-                    {step.memberIndex!==null&&getCustomCycleActions(members[step.memberIndex].character).map(action=><option key={action} value={action}>{tr(...customCycleActions[action])}</option>)}
+                    {step.memberIndex!==null&&getCustomCycleActions(members[step.memberIndex].character).map(action=><option key={action} value={action}>{tr(customCycleActions[action][0],customCycleActions[action][1],customCycleActions[action][2])}</option>)}
                   </select>
                   {isRepeatableCustomCycleAction(step.action)&&<label className="party-cycle-repeat"><input type="number" min={1} max={MAX_CUSTOM_CYCLE_REPEATS} step={1} aria-label={`${offset+index+1}. ${tr('반복 횟수','Repeat count','繰り返し回数')}`} value={getCustomCycleRepeatCount(step)} onChange={e=>updateCycleStep(section,index,{...step,repeatCount:Number(e.target.value)})}/><span>{tr('회','times','回')}</span></label>}
                 </div>
