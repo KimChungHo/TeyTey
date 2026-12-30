@@ -123,7 +123,7 @@ export const specialActions={
   ayatoBurstOrSkill:define('kamisatoayato',['Q 사용 가능 시 Q, 불가능하면 E 이후 평타 3회','Q when ready, otherwise E then 3 normals','Q使用可能時にQ、不可ならE後通常3回'],c=>`if ${c.ready('burst')} { ${c.act('burst')} } else { ${c.cast('skill','',c.normals(3))} }`),
   qiqiSkillHeal:skillSequence('qiqi',['E 이후 평타 4회로 치유','E then 4 normals for healing','E後に通常4回で回復'],c=>c.normals(4)),
   skillTap:define('mavuika kachina shenhe candace mika charlotte kirara sayu bennett',['E 터치','Tap E','E短押し'],c=>c.cast('skill','[hold=0]')),
-  skillHold:define('mavuika kachina zhongli diona yunjin lisa eula skirk chevreuse lauma nahida shenhe candace mika charlotte kirara sayu jean lynette navia aetheranemo lumineanemo',['E 홀드','Hold E','E長押し'],c=>c.key==='kachina'?c.guard('!'+c.nightsoul,c.cast('skill','[hold=1]')):c.cast('skill','[hold=1]')),
+  skillHold:define('mavuika kachina zhongli diona yunjin lisa eula skirk chevreuse lauma nahida shenhe candace mika charlotte kirara sayu jean yelan lynette navia aetheranemo lumineanemo',['E 홀드','Hold E','E長押し'],c=>c.key==='kachina'?c.guard('!'+c.nightsoul,c.cast('skill','[hold=1]')):c.cast('skill','[hold=1]')),
   yelanC6BurstNormals:define('yelan',['Q 사용 가능 시 Q 이후 강화 평타 5회','Q when ready then 5 enhanced normals','Q使用可能時にQ後強化通常5回'],c=>c.burst(c.normals(5)),6),
   emilieC6Normals:define('emilie',['Q 사용 가능 시 Q, 불가능하면 E 사용 후 강화 평타 4회','Q or E when ready then 4 enhanced normals','Q使用可能時にQ、不可ならE後強化通常4回'],c=>`if ${c.ready('burst')} { ${c.act('burst')} ${c.normals(4)} } else { ${c.cast('skill','',c.normals(4))} }`,6),
   doriC6SkillNormals:skillSequence('dori',['E 이후 번개 원소 부여 평타 3회','E then 3 Electro-infused normals','E後に雷付与通常3回'],c=>c.normals(3),6),
@@ -149,6 +149,13 @@ export const specialActions={
   ayakaDashNormals:define('kamisatoayaka',['대시 이후 얼음 원소 부여 상태가 끝날 때까지 평타','Dash then normals until Cryo infusion ends','ダッシュ後に氷付与終了まで通常攻撃'],c=>c.act('dash')+'let ayakaInfusionEnd = f() + 290; '+c.during('f() < ayakaInfusionEnd')),
   keqingInfusionNormals:define('keqing',['E 재발동 이후 번개 원소 부여 상태가 끝날 때까지 평타','Recast E then normals until Electro infusion ends','E再発動後に雷付与終了まで通常攻撃'],c=>c.guard(c.status('keqingstiletto'),c.cast('skill','',c.during(c.status('keqinginfuse'))))),
   chioriSkillRecast:skillSequence('chiori',['E 이후 E 재발동','E then recast E','E後にE再発動'],c=>c.cast('skill')),
+  chioriC6SkillNormals:define('chiori',['E 재사용 가능 시 E, 강화 평타 반복','Recast E when ready and repeat enhanced normals','E使用可能時にE、強化通常攻撃を繰り返す'],c=>{
+    const tailoring='.chiori.tailoring'
+    const followUp=c.status('chiori-a1-window')
+    const skillReady=c.ready('skill')
+    // During the A1 follow-up window, use a normal attack to apply Tailoring instead of recasting E (which swaps characters).
+    return `for let j = 0; j < ${c.repeatCount} && (${tailoring} || ${followUp} || ${skillReady}); j = j + 1 { if ${skillReady} && !(${followUp}) { ${c.act('skill')} } ${c.attack} }`
+  },6),
   chioriSkillInfusion:skillSequence('chiori',['E 이후 평타로 바위 원소 부여 발동','E then normal attack to activate Geo infusion','E後に通常攻撃で岩付与発動'],c=>c.normals(1)),
   barbaraSkillNormals:statusNormals('barbara','barbara-e',['E 치유 상태가 끝날 때까지 평타','Normals until E healing state ends','E回復状態終了まで通常攻撃']),
   furinaC6SkillNormals:skillSequence('furina',['E 이후 강화 평타 최대 6회','E then up to 6 enhanced normals','E後に強化通常攻撃最大6回'],c=>'for let j = 0; j < 6 && .furina.status.center-of-attention > 0 && .furina.c6-count < 6 && .furina.attack.ready; j = j + 1 { furina attack; }',6),

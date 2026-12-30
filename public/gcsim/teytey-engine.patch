@@ -1564,3 +1564,124 @@ index 11aabf4..e5f4631 100644
  	_ "github.com/genshinsim/gcsim/internal/characters/kaeya"
  	_ "github.com/genshinsim/gcsim/internal/characters/kaveh"
  	_ "github.com/genshinsim/gcsim/internal/characters/kazuha"
+diff --git a/internal/characters/yelan/skill.go b/internal/characters/yelan/skill.go
+index eff101b..7002424 100644
+--- a/internal/characters/yelan/skill.go
++++ b/internal/characters/yelan/skill.go
+@@ -19,7 +19,9 @@ const (
+ 	skillHitmark        = 35
+ 	particleICDKey      = "yelan-particle-icd"
+ 	skillTargetCountTag = "marked"
+-	skillHoldDuration   = "hold_length" // not yet implemented
++	skillHoldDuration   = "hold_length"
++	skillDefaultHold    = 60
++	skillMaxHold        = 3 * 60
+ 	skillMarkedTag      = "yelan-skill-marked"
+ )
+ 
+@@ -38,6 +40,16 @@ When her rapid movement ends, the Lifeline will explode, dealing Hydro DMG to th
+ *
+ */
+ func (c *char) Skill(p map[string]int) (action.Info, error) {
++	// Hold E delays release, damage, and the start of the cooldown.
++	// Keep the existing tap timings when hold is not selected.
++	holdDuration := 0
++	if p["hold"] > 0 {
++		holdDuration = skillDefaultHold
++		if duration, ok := p[skillHoldDuration]; ok {
++			holdDuration = min(max(duration, 1), skillMaxHold)
++		}
++	}
++	releaseFrame := skillHitmark + holdDuration
+ 	ai := info.AttackInfo{
+ 		ActorIndex: c.Index(),
+ 		Abil:       "Lingering Lifeline",
+@@ -87,9 +99,7 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
+ 				c.AddStatus("yelanc4", 25*60, true)
+ 			}
+ 		}
+-	}, skillHitmark) // TODO: frames for hold e
+-
+-	// hold := p["hold"]
++	}, releaseFrame)
+ 
+ 	cb := func(a info.AttackCB) {
+ 		if a.Target.Type() != info.TargettableEnemy {
+@@ -146,14 +156,14 @@ func (c *char) Skill(p map[string]int) (action.Info, error) {
+ 				})
+ 			}
+ 		}
+-	}, skillHitmark) // TODO: frames for e dmg? possibly 5 second after attaching?
++	}, releaseFrame)
+ 
+-	c.SetCDWithDelay(action.ActionSkill, 600, skillHitmark-2)
++	c.SetCDWithDelay(action.ActionSkill, 600, releaseFrame-2)
+ 
+ 	return action.Info{
+-		Frames:          frames.NewAbilFunc(skillFrames),
+-		AnimationLength: skillFrames[action.InvalidAction],
+-		CanQueueAfter:   skillFrames[action.ActionSwap], // earliest cancel
++		Frames:          frames.NewAbilFuncWithOffset(skillFrames, holdDuration),
++		AnimationLength: skillFrames[action.InvalidAction] + holdDuration,
++		CanQueueAfter:   skillFrames[action.ActionSwap] + holdDuration, // earliest cancel
+ 		State:           action.SkillState,
+ 	}, nil
+ }
+diff --git a/internal/characters/yelan/config.yml b/internal/characters/yelan/config.yml
+index ca5a32f..e57f02d 100644
+--- a/internal/characters/yelan/config.yml
++++ b/internal/characters/yelan/config.yml
+@@ -150,6 +150,8 @@ abilities:
+ 
+   - name: skill
+     params:
++      hold: 0 for Tap (default), 1 for Hold.
++      hold_length: Extra release delay for Hold, in frames (1-180). Default 60.
+       marked: Number of enemies to mark with the Lifeline. Default 1.
+     hitbox:
+       - name: E-Skill
+diff --git a/internal/characters/yelan/zz_yelan.dm.go b/internal/characters/yelan/zz_yelan.dm.go
+index 00a8fdc..dbe27bb 100644
+--- a/internal/characters/yelan/zz_yelan.dm.go
++++ b/internal/characters/yelan/zz_yelan.dm.go
+@@ -17,7 +17,7 @@ func init() {
+ 	paramsFor := map[action.Action][]string{
+ 		action.ActionAttack: {"travel"},
+ 		action.ActionAim:    {"hold", "travel", "weakspot"},
+-		action.ActionSkill:  {"marked"},
++		action.ActionSkill:  {"hold", "hold_length", "marked"},
+ 		action.ActionBurst:  {"travel"},
+ 	}
+ 	validation.RegisterCharParamValidationFunc(keys.Yelan, func(a action.Action, keys []string) error {
+diff --git a/internal/characters/chiori/chiori.go b/internal/characters/chiori/chiori.go
+index 99608ba..9e807d5 100644
+--- a/internal/characters/chiori/chiori.go
++++ b/internal/characters/chiori/chiori.go
+@@ -55,6 +55,14 @@ func (c *char) Init() error {
+ 	return nil
+ }
+ 
++// Condition exposes whether Tailoring is the active weapon infusion.
++func (c *char) Condition(fields []string) (any, error) {
++	if fields[0] == "tailoring" {
++		return c.Core.Player.WeaponInfuseIsActive(c.Index(), a1GeoInfusionKey), nil
++	}
++	return c.Character.Condition(fields)
++}
++
+ func (c *char) ActionReady(a action.Action, p map[string]int) (bool, action.Failure) {
+ 	// check if a1 window is active is on-field
+ 	if a == action.ActionSkill && c.StatusIsActive(a1WindowKey) {
+diff --git a/internal/characters/chiori/config.yml b/internal/characters/chiori/config.yml
+index b883b7f..40faf0c 100644
+--- a/internal/characters/chiori/config.yml
++++ b/internal/characters/chiori/config.yml
+@@ -39,6 +39,8 @@ talents:
+   - burstCD: burst(CD)
+ 
+ docs:
++  fields:
++    .chiori.tailoring: Whether Chiori has her active Tailoring Geo weapon infusion.
+   frames:
+     - count: https://docs.google.com/spreadsheets/d/1XHPuw9CDIFaeiJ1xQAH7VOPqKAIqipyL62RHxp9hbNg/edit?usp=sharing
+       count_credit: shizukayuki

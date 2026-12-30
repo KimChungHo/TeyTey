@@ -1001,9 +1001,9 @@ export const customCycleActions={
 export type CustomCycleAction=keyof typeof customCycleActions
 export type CustomCycleStep={memberIndex:number|null;action:CustomCycleAction|null;repeatCount?:number}
 export const MAX_CUSTOM_CYCLE_REPEATS=1000
-export const isRepeatableCustomCycleAction=(action:CustomCycleAction|null)=>action==='normal'||action==='charge'||action==='ganyuLevel2Aim'
+export const isRepeatableCustomCycleAction=(action:CustomCycleAction|null)=>action==='normal'||action==='charge'||action==='ganyuLevel2Aim'||action==='chioriC6SkillNormals'
 export function getCustomCycleRepeatCount(step:CustomCycleStep):number {
-  const count=step.repeatCount??1
+  const count=step.repeatCount??(step.action==='chioriC6SkillNormals'?12:1)
   return Math.min(MAX_CUSTOM_CYCLE_REPEATS,Math.max(1,Math.round(Number.isFinite(count)?count:1)))
 }
 export function getDefaultCustomCycleAction(character:Character):CustomCycleAction {
