@@ -342,7 +342,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
           <div className="party-cycle-preset-group">
             <label>{tr('저장된 싸이클','Saved cycles','保存されたサイクル')}<select value={selectedPreset} onChange={e=>{setSelectedPreset(e.target.value);setRenameValue(null)}}>
               <option value="">{presetNames.length?tr('싸이클 선택','Choose a cycle','サイクルを選択'):tr('저장된 싸이클 없음','No saved cycles','保存されたサイクルなし')}</option>
-              {presetNames.map(preset=><option key={preset} value={preset}>{preset}</option>)}
+              {[...presetNames].sort((a,b)=>a.localeCompare(b,'ko')).map(preset=><option key={preset} value={preset}>{preset}</option>)}
             </select></label>
             <div className="party-cycle-preset-actions">
               <button type="button" disabled={!selectedPreset} onClick={restoreNamedCycle}>{tr('불러오기','Load','読み込む')}</button>
