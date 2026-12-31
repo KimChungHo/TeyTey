@@ -19,9 +19,6 @@ const weapons = new Map(catalog.weapon.map(w=>[w.id,w.key]))
 const sets = new Map(catalog.artifact.map(s=>[s.id,s.key]))
 export const getCombatCharacter = (character:Character)=>characterCatalog.find(c=>c.id===character.id&&c.element===elements[character.element]) ?? (character.id!==10000005&&character.id!==10000007?characterCatalog.find(c=>c.id===character.id):undefined)
 export function getCharacterSimulationNote(id:number,combatRole:CombatRole='sub'):LocalizedText|undefined {
-  if(id===ANASTASYA_ID)return combatRole==='main'
-    ?['명예 형태(E 홀드) 기준. 평타 단계별 봉인 단축과 파티원별 특수 E를 적용합니다. 공격 타이밍 및 일부 돌파·별 반응 효과는 근사입니다.','Honor form (hold E). Seal recovery follows normal attack stages, with a special E per ally. Attack timing and some constellation and Stellar effects are approximate.','名誉形態（E長押し）。通常攻撃の段数による封印短縮と味方ごとの特殊Eを適用します。攻撃タイミングと一部の命ノ星座・星反応効果は近似です。']
-    :undefined
   if(id===10000100)return combatRole==='main'
     ?['탑승 팽이 기준. 공격 타이밍과 원소 입자 생성 확률은 근사합니다.','Mounted Turbo Twirly mode. Attack timing and particle generation probability are estimates.','搭乗コマモード。攻撃タイミングと粒子生成確率は近似です。']
     :['독립 팽이 기준. 공격 타이밍과 원소 입자 생성 확률은 근사합니다.','Independent Turbo Twirly mode. Attack timing and particle generation probability are estimates.','独立コマモード。攻撃タイミングと粒子生成確率は近似です。']
