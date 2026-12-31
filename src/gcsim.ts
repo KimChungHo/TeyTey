@@ -980,6 +980,7 @@ export const customCycleActions={
   anastasyaSkillTap:['E 터치','Tap E','E短押し'],
   anastasyaSkillHold:['E 홀드','Hold E','E長押し'],
   anastasyaHonorNormals:['명예 형태가 끝날 때까지 평타','Normal attacks until Honor form ends','名誉形態終了まで通常攻撃'],
+  anastasyaDoom:['동료 얼음 봉인 해제 시 특수스킬 사용','Use special skill when allies unseal','味方の氷の封印解除時に特殊スキルを使用'],
   xilonenSkill:['E 이후 평타 2회','E then 2 normal attacks','E後に通常攻撃2回'],
   furinaBurst:['Q 이후 평타 6회','Q then 6 normal attacks','Q後に通常攻撃6回'],
   mavuikaCharge:['오토바이 1싸이클','1 Flamestrider charged attack cycle','バイク重撃1サイクル'],
@@ -1006,7 +1007,7 @@ export function getDefaultCustomCycleAction(character:Character):CustomCycleActi
 export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   const key=getCombatCharacter(character)?.key
   const actions:CustomCycleAction[]=['swap',getDefaultCustomCycleAction(character)]
-  if(key==='anastasya')actions.push('anastasyaSkillHold','anastasyaHonorNormals')
+  if(key==='anastasya')actions.push('anastasyaSkillHold','anastasyaHonorNormals','anastasyaDoom')
   actions.push('burst','normal','charge')
   if(key==='xilonen')actions.push('xilonenSkill')
   if(key==='furina'&&character.actived_constellation_num>=6)actions.push('furinaBurst')
@@ -1021,7 +1022,8 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   actions.push(...getSpecialActions(key,character.actived_constellation_num??0))
   return actions
 }
-function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,hasAnastasya:boolean){
+function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,partyKeys:readonly string[]){
+  const hasAnastasya=partyKeys.includes('anastasya')
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${key} ${action}${params}; ${after} }`
   const burstCost=getCombatCharacter(member.character)?.cost??0
   // These characters have a fixed energy cost. Other bursts may use a special
@@ -1056,6 +1058,14 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
     case 'anastasyaSkillTap':actions=cast('skill','[hold=0]');break
     case 'anastasyaSkillHold':actions=cast('skill','[hold=1]');break
     case 'anastasyaHonorNormals':actions=`while .anastasya.honor { if .anastasya.attack.ready { anastasya attack; } else { sleep(12); } }`;break
+    case 'anastasyaDoom':{
+      const {stateCast,stateAttack}=createActionContext(key,castBurst,1)
+      const sealedAllies=partyKeys.filter(memberKey=>memberKey!==key).map(memberKey=>`.anastasya.sealed.${memberKey}`).join(' || ')
+      const doom='.anastasya.doom'
+      const honor='.anastasya.honor'
+      actions=`while ${honor} && (${doom} || ${sealedAllies}) { if ${doom} { ${stateCast(doom,'skill','[hold=0]')} } else { ${stateAttack(`${honor} && (${sealedAllies}) && !${doom}`)} } }`
+      break
+    }
     case 'xilonenSkill':actions=cast('skill','',normals(2));break
     case 'furinaBurst':actions=castBurst(normals(6));break
     case 'mavuikaCharge':{
@@ -1084,8 +1094,9 @@ export const MAX_PARTY_SIZE=4
 export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS){
   if(members.length<2||members.length>MAX_PARTY_SIZE)throw new Error('Party simulation requires 2 to 4 characters.')
   const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
-  const hasAnastasya=configs.some(c=>c.key==='anastasya')
-  if(new Set(configs.map(c=>c.key)).size!==members.length)throw new Error('Party characters must be unique.')
+  const partyKeys=configs.map(c=>c.key)
+  const hasAnastasya=partyKeys.includes('anastasya')
+  if(new Set(partyKeys).size!==members.length)throw new Error('Party characters must be unique.')
   const startupCycle=options.startupCycle??[]
   const customCycle=options.customCycle??[]
   const trackNeuvilletteDroplets=options.cycleMode==='custom'&&[...startupCycle,...customCycle].some(step=>step.action==='neuvilletteDropletCharge')
@@ -1095,7 +1106,7 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
       if(step.memberIndex===null||step.action===null)throw new Error('Invalid custom cycle action.')
       const member=members[step.memberIndex],config=configs[step.memberIndex]
       if(!member||!config||!getCustomCycleActions(member.character).includes(step.action)&&!(config.key==='anastasya'&&step.action==='skill'))throw new Error('Invalid custom cycle action.')
-      lines.push(`${indent}${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,hasAnastasya)}`)
+      lines.push(`${indent}${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,partyKeys)}`)
     }
   }
   if(options.cycleMode==='custom'){
