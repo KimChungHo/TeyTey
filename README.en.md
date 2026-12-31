@@ -58,9 +58,9 @@ Select **Save party card** on the party screen to download a PNG containing each
 
 ## Data storage and privacy
 
-- Your latest imported character data and language catalogs are saved in your current browser.
+- Your latest imported character data is saved in your current browser.
 - Your data will be available when you return. After changing equipment, sync again with TeyTey Sync to update it.
-- Select **Backup** to download a JSON file containing the original character data, language catalogs, character edits, party presets, and custom cycles (including startup cycles and named presets) for personal and demo modes. Restore it through **Import** on another device or browser. Matching character edits, presets, and cycles for the same party are updated from the backup, while other saved entries are retained.
+- Select **Backup** to download a JSON file containing the original character data, character edits, party presets, and custom cycles (including startup cycles and named presets) for personal and demo modes. Restore it through **Import** on another device or browser. Matching character edits, presets, and cycles for the same party are updated from the backup, while other saved entries are retained.
 - Clearing the website's stored data removes your saved data from that browser.
 - The default TeyTey viewer processes game data in your browser without storing it on a developer server.
 
@@ -74,7 +74,7 @@ Sync your characters with TeyTey Sync or import an existing JSON file.
 
 **Why are some character or equipment names missing translations?**
 
-Sync again with the extension or import a language catalog JSON file.
+Sync again with the extension.
 
 **Why haven't my equipment changes appeared?**
 

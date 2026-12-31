@@ -19,7 +19,7 @@ const workspaceBackupSchema=z.object({
   partyCycles:partyCycleBackupSchema,
 })
 
-export const workspaceBackupSections=['snapshot','catalogs','edits','partyPresets','partyCycles'] as const
+export const workspaceBackupSections=['snapshot','edits','partyPresets','partyCycles'] as const
 export type WorkspaceBackupSection=typeof workspaceBackupSections[number]
 export type WorkspaceBackup=z.infer<typeof workspaceBackupSchema>
 
@@ -44,12 +44,12 @@ export async function restoreWorkspaceBackup(input:unknown,sections:readonly Wor
   const previousCycles=new Map<string,string|null>()
   try{
     await db.transaction('rw',db.snapshots,db.catalogs,db.edits,db.characterPresets,async()=>{
-      if(sections.includes('catalogs')){
+      if(sections.includes('snapshot')&&backup.snapshot){
         const existing=await db.catalogs.get('current')
-        const catalogs=mergeCatalogs(existing?.catalogs??{},backup.snapshot?legacyCatalogs(backup.snapshot):{},backup.catalogs)
+        const catalogs=mergeCatalogs(existing?.catalogs??{},legacyCatalogs(backup.snapshot),backup.catalogs)
         await db.catalogs.put({key:'current',catalogs})
+        await db.snapshots.put({key:'current',data:backup.snapshot})
       }
-      if(sections.includes('snapshot')&&backup.snapshot)await db.snapshots.put({key:'current',data:backup.snapshot})
       if(sections.includes('edits'))await db.edits.bulkPut(backup.edits)
       if(sections.includes('partyPresets'))await db.characterPresets.bulkPut(backup.partyPresets)
       // Restore localStorage before IndexedDB commits, so a storage error aborts the transaction.
@@ -70,7 +70,9 @@ export async function restoreWorkspaceBackup(input:unknown,sections:readonly Wor
   const [snapshot,catalogs,edits]=await Promise.all([
     db.snapshots.get('current'),db.catalogs.get('current'),db.edits.toArray(),
   ])
-  if(sections.includes('snapshot')&&backup.snapshot&&snapshot)useViewer.getState().setData(snapshot.data)
-  if(sections.includes('catalogs')&&catalogs)useViewer.getState().setCatalogs(catalogs.catalogs)
+  if(sections.includes('snapshot')&&backup.snapshot&&snapshot){
+    useViewer.getState().setData(snapshot.data)
+    if(catalogs)useViewer.getState().setCatalogs(catalogs.catalogs)
+  }
   return edits
 }

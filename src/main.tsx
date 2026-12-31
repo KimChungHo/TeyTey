@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { ArrowDownToLine, ArrowUpFromLine, ArrowLeft, ChevronDown, Flame, Gem, Globe, Plus, Search, Shield, SlidersHorizontal, Sparkles, Swords, WandSparkles, X, Repeat2 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { toPng } from 'html-to-image'
-import { format, receiveFromExtension, saveSnapshot, saveCatalogs, loadStoredData, useViewer, db, type Artifact, type Character, type CharacterEdit, type PartyPreset, type SavedEdit } from './data'
+import { format, receiveFromExtension, saveSnapshot, loadStoredData, useViewer, db, type Artifact, type Character, type CharacterEdit, type PartyPreset, type SavedEdit } from './data'
 import { artifactValue, describeWeights, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
 import {label,hasLocalizedLabel,elementNames,slotNames,initialLanguage,localeIndex,type LocalizedText,type Language,type CatalogGroup} from './localization'
 import { DpsSimulator } from './DpsSimulator'
@@ -22,7 +22,6 @@ import './style.css'
 const elements: Record<string, [string,string]> = { Pyro:['불','#f5a171'], Hydro:['물','#63c4e9'], Electro:['번개','#c69aea'], Cryo:['얼음','#a0dae4'], Anemo:['바람','#83d8bc'], Geo:['바위','#eac67f'], Dendro:['풀','#b6d77a'] }
 const backupSectionLabels:Record<WorkspaceBackupSection,LocalizedText>={
   snapshot:['캐릭터 및 장비 원본 데이터','Original character and equipment data','キャラクター・装備の元データ'],
-  catalogs:['언어 사전','Language catalogs','言語辞書'],
   edits:['캐릭터 수정 정보','Character edits','キャラクター編集情報'],
   partyPresets:['파티 프리셋','Party presets','パーティプリセット'],
   partyCycles:['전투 커스텀 패턴','Custom combat cycles','カスタム戦闘サイクル'],
@@ -330,7 +329,6 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     setBackupBusy(true)
     try {
       const value=JSON.parse(await file.text())
-      if(value?.type==='genshin-catalogs'){await saveCatalogs(value.catalogs);setStatus(['언어 사전 가져오기 완료','Language catalogs imported','言語辞書のインポート完了']);return}
       if(value?.type==='teytey-backup'){
         const backup=parseWorkspaceBackup(value)
         setPendingBackup(backup)
@@ -407,7 +405,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
       <p>{demoMode?tr('추천 장비로 구성한 샘플 캐릭터','Sample characters with recommended gear','おすすめ装備のサンプルキャラクター'):data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
       {current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card','カードを保存')}</button>}
     </div><div role="status" className="notice">{tr(...status)}</div>
-    {data && data.characters.some(c=>!hasLocalizedLabel(catalogs,language,'characters',c.id) || (c.weapon&&!hasLocalizedLabel(catalogs,language,'weapons',c.weapon.id)) || c.artifacts?.some(a=>!hasLocalizedLabel(catalogs,language,'artifacts',a.id)||!hasLocalizedLabel(catalogs,language,'sets',a.set.id))) && <div className="notice warning">{tr('일부 항목의 번역이 없습니다. 확장 프로그램에서 다시 동기화하거나 언어 사전 JSON을 가져오세요.','Some items are missing translations. Sync again from the extension or import a language catalog JSON file.','一部の項目に翻訳がありません。拡張機能から再同期するか、言語辞書JSONをインポートしてください。')}</div>}
+    {data && data.characters.some(c=>!hasLocalizedLabel(catalogs,language,'characters',c.id) || (c.weapon&&!hasLocalizedLabel(catalogs,language,'weapons',c.weapon.id)) || c.artifacts?.some(a=>!hasLocalizedLabel(catalogs,language,'artifacts',a.id)||!hasLocalizedLabel(catalogs,language,'sets',a.set.id))) && <div className="notice warning">{tr('일부 항목의 번역이 없습니다. 확장 프로그램에서 다시 동기화하세요.','Some items are missing translations. Sync again from the extension.','一部の項目に翻訳がありません。拡張機能から再同期してください。')}</div>}
     {data && (data.report.missing.length>0||data.report.issues.length>0) && <div className="notice warning">{tr('일부 데이터 확인 필요','Some data needs review','一部のデータを確認してください')} · {tr('누락','Missing','未取得')} {data.report.missing.length} · {tr('오류','Issues','要確認')} {data.report.issues.length}</div>}
     {current?<div ref={card} className="capture"><Build key={current.id} character={current} gear={demoMode?demoSnapshot.characters:[...(originalData?.characters??[]),...demoSnapshot.characters]} onChange={editing?edit=>void updateEdit(current,edit):undefined}/></div>:data?<section className="collection-panel">
       <div className="collection-toolbar">

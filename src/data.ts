@@ -94,16 +94,6 @@ function withoutNames(data: Snapshot): Snapshot {
     }
   })}
 }
-export async function saveCatalogs(input: unknown) {
-  const incoming=catalogSchema.parse(input)
-  let catalogs:Catalogs={}
-  await db.transaction('rw',db.catalogs,async()=>{
-    const current=await db.catalogs.get('current')
-    catalogs=mergeCatalogs(current?.catalogs ?? {},incoming)
-    await db.catalogs.put({key:'current',catalogs})
-  })
-  useViewer.getState().setCatalogs(catalogs)
-}
 export async function loadStoredData() {
   const [existing,catalogs]=await Promise.all([db.snapshots.get('current'),db.catalogs.get('current')])
   if(catalogs) useViewer.getState().setCatalogs(catalogs.catalogs)
