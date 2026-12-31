@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type {LocalizedText} from './localization'
+import {burstReady,particleAction,waitForSkillParticles} from './gcsimEnergy'
 
 type ActionContext = ReturnType<typeof createActionContext>
 
 export function createActionContext(key:string,castBurst:(after?:string)=>string,repeatCount:number){
-  const ready=(action:string)=>`.${key}.${action}.ready`
+  const ready=(action:string)=>action==='burst'?burstReady(key):`.${key}.${action}.ready`
   const status=(name:string)=>`.${key}.status.${name} > 0`
-  const act=(action:string)=>`${key} ${action};`
-  const cast=(action:string,params='',after='')=>`if ${ready(action)} { ${act(action+params)} ${after} }`
+  const act=(action:string)=>particleAction(key,action)
+  const cast=(action:string,params='',after='')=>action==='burst'&&!params?castBurst(after):`if ${ready(action)} { ${act(action+params)} ${after} }`
   const normals=(count:number)=>Array.from({length:count},()=>cast('attack')).join(' ')
   const repeat=(count:number,body:string)=>`for let j = 0; j < ${count}; j = j + 1 { ${body} }`
   const window=(condition:string,body:string)=>`while ${condition} { ${body} }`
@@ -19,7 +20,7 @@ export function createActionContext(key:string,castBurst:(after?:string)=>string
   const during=(condition:string,body=stateAttack(condition))=>window(condition,body)
   const infusion=(name:string)=>`.${key}.infusion.${name}`
   const nightsoul=`.${key}.nightsoul.state`
-  return {key,ready,status,act,cast,normals,repeat,guard,stateAttack,stateCast,combo,during,infusion,nightsoul,burst:castBurst,repeatCount}
+  return {key,ready,status,act,cast,normals,repeat,guard,stateAttack,stateCast,combo,during,infusion,nightsoul,burst:castBurst,waitForBurst:()=>waitForSkillParticles(key),repeatCount}
 }
 
 type SpecialAction={characters:readonly string[];label:LocalizedText;build:(context:ActionContext)=>string;minCons?:number;maxCons?:number}
@@ -124,12 +125,12 @@ export const specialActions={
   tartagliaExitMelee:define('tartaglia',['근접 상태일 때 E로 원거리 상태 복귀','Return to ranged stance with E when melee','近接状態でEから遠隔状態へ'],c=>c.guard(c.status('tartagliamelee'),c.cast('skill'))),
   keqingDoubleSkill:skillSequence('keqing',['E 설치 이후 사용 가능 시 E 재발동','Place E then recast when ready','E設置後、使用可能時にE再発動'],c=>c.cast('skill')),
   ayakaDash:define('kamisatoayaka',['대시 후 얼음 원소 부여','Dash for Cryo infusion','ダッシュで氷元素付与'],c=>c.cast('dash')),
-  ayatoBurstOrSkill:define('kamisatoayato',['Q 사용 가능 시 Q, 불가능하면 E 이후 평타 3회','Q when ready, otherwise E then 3 normals','Q使用可能時にQ、不可ならE後通常3回'],c=>`if ${c.ready('burst')} { ${c.act('burst')} } else { ${c.cast('skill','',c.normals(3))} }`),
+  ayatoBurstOrSkill:define('kamisatoayato',['Q 사용 가능 시 Q, 불가능하면 E 이후 평타 3회','Q when ready, otherwise E then 3 normals','Q使用可能時にQ、不可ならE後通常3回'],c=>`${c.waitForBurst()} if ${c.ready('burst')} { ${c.act('burst')} } else { ${c.cast('skill','',c.normals(3))} }`),
   qiqiSkillHeal:skillSequence('qiqi',['E 이후 평타 4회로 치유','E then 4 normals for healing','E後に通常4回で回復'],c=>c.normals(4)),
   skillTap:define('mavuika kachina shenhe candace mika charlotte kirara sayu bennett',['E 터치','Tap E','E短押し'],c=>c.cast('skill','[hold=0]')),
   skillHold:define('mavuika kachina zhongli diona yunjin lisa eula skirk chevreuse lauma nahida shenhe candace mika charlotte kirara sayu jean yelan lynette navia aetheranemo lumineanemo',['E 홀드','Hold E','E長押し'],c=>c.key==='lauma'?c.guard('.verdant-dew > 0',c.cast('skill','[hold=1]')):c.cast('skill','[hold=1]')),
   yelanC6BurstNormals:define('yelan',['Q 사용 가능 시 Q 이후 강화 평타 5회','Q when ready then 5 enhanced normals','Q使用可能時にQ後強化通常5回'],c=>c.burst(c.normals(5)),6),
-  emilieC6Normals:define('emilie',['Q 사용 가능 시 Q, 불가능하면 E 사용 후 강화 평타 4회','Q or E when ready then 4 enhanced normals','Q使用可能時にQ、不可ならE後強化通常4回'],c=>{const enhanced=c.repeat(4,c.stateCast(c.status('emilie-c6'),'attack'));return `if ${c.ready('burst')} { ${c.act('burst')} ${enhanced} } else { ${c.cast('skill','',enhanced)} }`},6),
+  emilieC6Normals:define('emilie',['Q 사용 가능 시 Q, 불가능하면 E 사용 후 강화 평타 4회','Q or E when ready then 4 enhanced normals','Q使用可能時にQ、不可ならE後強化通常4回'],c=>{const enhanced=c.repeat(4,c.stateCast(c.status('emilie-c6'),'attack'));return `${c.waitForBurst()} if ${c.ready('burst')} { ${c.act('burst')} ${enhanced} } else { ${c.cast('skill','',enhanced)} }`},6),
   doriC6SkillNormals:skillSequence('dori',['E 이후 번개 원소 부여 평타 3회','E then 3 Electro-infused normals','E後に雷付与通常3回'],c=>c.repeat(3,c.stateCast(c.infusion('dori-c6'),'attack')),6),
   kazuhaC6Combo:stateCombo('kaedeharakazuha',c=>c.status('kazuha-c6-dmgup'),2,['강화 상태가 끝날 때까지 평타 2회 + 강공격 반복','Repeat 2 normals + charged attack until enhancement ends','強化終了まで通常2回＋重撃'],6),
   lynetteC6Normals:statusNormals('lynette','lynette-c6-buff',['E 바람 원소 부여 강화 상태가 끝날 때까지 평타','Normals until E Anemo infusion ends','E風付与強化終了まで通常攻撃'],6),
