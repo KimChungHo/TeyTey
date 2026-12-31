@@ -192,7 +192,16 @@ export function getPartyDefaultRole(character:Character):CombatRole|undefined {
   return roles.includes(preferred)?preferred:roles[0]
 }
 
-function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defaultRoleForKey(key)){
+function anastasyaDoomRotation(partyKeys:readonly string[],useNormals:boolean){
+  const {stateCast,stateAttack}=createActionContext('anastasya',()=>'',1)
+  const honor='.anastasya.honor'
+  const doom='.anastasya.doom'
+  const pending=[doom,...partyKeys.filter(key=>key!=='anastasya').map(key=>`.anastasya.sealed.${key}`)].join(' || ')
+  const condition=`${honor} && (${pending})`
+  return `while ${condition} { if ${doom} { ${stateCast(doom,'skill','[hold=0]')} } else { ${useNormals?stateAttack(`${condition} && !${doom}`):'sleep(12);'} } }`
+}
+
+function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defaultRoleForKey(key),partyKeys:readonly string[]=[]){
   const skillThenBurst:LocalizedText=['E → Q','E → Q','E → Q']
   const burstThenSkill:LocalizedText=['Q → E','Q → E','Q → E']
   const rotation=(actions:string,description:LocalizedText,skillOnly=description)=>({actions,description:useNormals?description:skillOnly})
@@ -209,12 +218,10 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
   if(key==='anastasya'){
     if(combatRole!=='main')return rotation(cast('skill','[hold=0]'),['E 터치 → 교대','Tap E → swap','E短押し → 交代'])
     const honor='.anastasya.honor'
-    const doom='.anastasya.doom'
-    const honorActions=`if ${doom} { ${stateCast(doom,'skill','[hold=0]')} } else { ${useNormals?stateAttack(`${honor} && !${doom}`):'sleep(12);'} }`
     return rotation(
-      cast('skill','[hold=1]',`${attacks(normals(9))} ${Q} ${window(honor,honorActions)}`),
-      ['E 홀드 → 평타 9회 → 사용 가능 시 Q → 명예 형태 종료까지 평타, 파티원 봉인 해제 시 특수 E → 교대','Hold E → 9 normals → Q when ready → normals during Honor, special E when allies unseal → swap','E長押し → 通常攻撃9回 → 使用可能時にQ → 名誉形態中は通常攻撃、味方の封印解除時に特殊E → 交代'],
-      ['E 홀드 → 사용 가능 시 Q → 명예 형태 종료까지 대기, 파티원 봉인 해제 시 특수 E → 교대','Hold E → Q when ready → wait during Honor, special E when allies unseal → swap','E長押し → 使用可能時にQ → 名誉形態終了まで待機、味方の封印解除時に特殊E → 交代'],
+      cast('skill','[hold=1]',`${attacks(normals(9))} ${burst(anastasyaDoomRotation(partyKeys,useNormals))} else { ${window(honor)} }`),
+      ['E 홀드 → 평타 9회 → 사용 가능 시 Q → 동료 봉인 해제까지 평타, 특수 E 모두 사용 후 교대 (Q 불가 시 명예 형태 종료까지 평타)','Hold E → 9 normals → Q when ready → normals until allies unseal, use all special E casts → swap (normals until Honor ends if Q is unavailable)','E長押し → 通常攻撃9回 → 使用可能時にQ → 味方の封印解除まで通常攻撃、特殊Eを全て使用して交代（Q不可なら名誉形態終了まで通常攻撃）'],
+      ['E 홀드 → 사용 가능 시 Q → 동료 봉인 해제까지 대기, 특수 E 모두 사용 후 교대 (Q 불가 시 명예 형태 종료까지 대기)','Hold E → Q when ready → wait until allies unseal, use all special E casts → swap (wait until Honor ends if Q is unavailable)','E長押し → 使用可能時にQ → 味方の封印解除まで待機、特殊Eを全て使用して交代（Q不可なら名誉形態終了まで待機）'],
     )
   }
 
@@ -1058,14 +1065,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
     case 'anastasyaSkillTap':actions=cast('skill','[hold=0]');break
     case 'anastasyaSkillHold':actions=cast('skill','[hold=1]');break
     case 'anastasyaHonorNormals':actions=`while .anastasya.honor { if .anastasya.attack.ready { anastasya attack; } else { sleep(12); } }`;break
-    case 'anastasyaDoom':{
-      const {stateCast,stateAttack}=createActionContext(key,castBurst,1)
-      const sealedAllies=partyKeys.filter(memberKey=>memberKey!==key).map(memberKey=>`.anastasya.sealed.${memberKey}`).join(' || ')
-      const doom='.anastasya.doom'
-      const honor='.anastasya.honor'
-      actions=`while ${honor} && (${doom} || ${sealedAllies}) { if ${doom} { ${stateCast(doom,'skill','[hold=0]')} } else { ${stateAttack(`${honor} && (${sealedAllies}) && !${doom}`)} } }`
-      break
-    }
+    case 'anastasyaDoom':actions=anastasyaDoomRotation(partyKeys,true);break
     case 'xilonenSkill':actions=cast('skill','',normals(2));break
     case 'furinaBurst':actions=castBurst(normals(6));break
     case 'mavuikaCharge':{
@@ -1118,7 +1118,7 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
     appendCustomSteps(customCycle,startupCycle.length,'  ')
   }else configs.forEach(({key},index)=>{
     const role=getPartyMemberRole(members[index])
-    const turn=`if !.${key}.onfield { ${key} swap; } ${partyRotation(key,options.useNormals,role).actions}`
+    const turn=`if !.${key}.onfield { ${key} swap; } ${partyRotation(key,options.useNormals,role,partyKeys).actions}`
     lines.push(hasAnastasya?`  if !.anastasya.sealed.${key} { ${turn} }`:`  ${turn}`)
   })
   lines.push('  if f() == cycleStart { sleep(12); }')
