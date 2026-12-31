@@ -982,7 +982,7 @@ export const customCycleActions={
   anastasyaHonorNormals:['명예 형태가 끝날 때까지 평타','Normal attacks until Honor form ends','名誉形態終了まで通常攻撃'],
   xilonenSkill:['E 이후 평타 2회','E then 2 normal attacks','E後に通常攻撃2回'],
   furinaBurst:['Q 이후 평타 6회','Q then 6 normal attacks','Q後に通常攻撃6回'],
-  mavuikaCharge:['열소 게이지 끝날 때까지 강공격','Charged attacks until Nightsoul ends','夜魂ゲージ終了まで重撃'],
+  mavuikaCharge:['오토바이 1싸이클','1 Flamestrider charged attack cycle','バイク重撃1サイクル'],
   mizukiFloat:['부유 상태가 끝날 때까지 지속','Stay until Dreamdrifter state ends','夢見状態が終了するまで継続'],
   raidenBurstNormals:['몽상의 일심 상태가 끝날 때까지 평타','Normal attacks until Musou Isshin ends','夢想の一心状態が終了するまで通常攻撃'],
   neuvilletteDropletCharge:['원천의 방울이 3개 이상일 때 강공격 반복','Repeat charged attacks while at least 3 Sourcewater Droplets remain','源水の雫が3個以上の間、重撃を繰り返す'],
@@ -1054,7 +1054,12 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
     case 'anastasyaHonorNormals':actions=`while .anastasya.honor { if .anastasya.attack.ready { anastasya attack; } else { sleep(12); } }`;break
     case 'xilonenSkill':actions=cast('skill','',normals(2));break
     case 'furinaBurst':actions=castBurst(normals(6));break
-    case 'mavuikaCharge':actions=`while .mavuika.nightsoul.state { if .mavuika.charge.ready { mavuika charge[hold=45]; } else { sleep(12); } }`;break
+    case 'mavuikaCharge':{
+      const {stateCast}=createActionContext(key,castBurst,1)
+      // The charge can be canceled after the cyclic hit, 46 frames before the final hit.
+      actions=stateCast('.mavuika.nightsoul.state','charge','','sleep(47);')
+      break
+    }
     case 'mizukiFloat':actions='while .yumemizukimizuki.status.dreamdrifter-state > 0 { sleep(12); }';break
     case 'raidenBurstNormals':actions='while .raidenshogun.status.raidenburst > 0 { if .raidenshogun.attack.ready { raidenshogun attack; } else { sleep(12); } }';break
     case 'neuvilletteDropletCharge':actions='while f() < neuvilletteDropletReadyFrame { sleep(1); } while .neuvillette.droplets >= 3 { if .neuvillette.charge.ready { neuvillette charge; } else { sleep(12); } }';break
