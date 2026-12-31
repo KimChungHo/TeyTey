@@ -20,8 +20,8 @@ const sets = new Map(catalog.artifact.map(s=>[s.id,s.key]))
 export const getCombatCharacter = (character:Character)=>characterCatalog.find(c=>c.id===character.id&&c.element===elements[character.element]) ?? (character.id!==10000005&&character.id!==10000007?characterCatalog.find(c=>c.id===character.id):undefined)
 export function getCharacterSimulationNote(id:number,combatRole:CombatRole='sub'):LocalizedText|undefined {
   if(id===ANASTASYA_ID)return combatRole==='main'
-    ?['명예 형태(E 홀드) 기준. 공격 타이밍, 봉인 및 일부 돌파·별 반응 효과는 근사입니다.','Honor form (hold E). Attack timing, sealing and some constellation and Stellar effects are approximate.','名誉形態（E長押し）。攻撃タイミング・封印・一部の命ノ星座と星反応効果は近似です。']
-    :['자애 형태(E 짧게 누르기) 기준. 공격 타이밍, 봉인 단축 및 일부 돌파·별 반응 효과는 근사 또는 미구현입니다.','Love form (tap E). Attack timing, seal reduction and some constellation and Stellar effects are approximate or unimplemented.','慈愛形態（E短押し）。攻撃タイミング・封印短縮・一部の命ノ星座と星反応効果は近似または未実装です。']
+    ?['명예 형태(E 홀드) 기준. 평타 단계별 봉인 단축과 파티원별 특수 E를 적용합니다. 공격 타이밍 및 일부 돌파·별 반응 효과는 근사입니다.','Honor form (hold E). Seal recovery follows normal attack stages, with a special E per ally. Attack timing and some constellation and Stellar effects are approximate.','名誉形態（E長押し）。通常攻撃の段数による封印短縮と味方ごとの特殊Eを適用します。攻撃タイミングと一部の命ノ星座・星反応効果は近似です。']
+    :['자애 형태(E 짧게 누르기) 기준. 별빛 반응 피해 타격에 따른 봉인 단축을 적용합니다. 공격 타이밍 및 일부 돌파·별 반응 효과는 근사입니다.','Love form (tap E). Stellar damage hits accelerate seal recovery. Attack timing and some constellation and Stellar effects are approximate.','慈愛形態（E短押し）。星反応ダメージの命中による封印短縮を適用します。攻撃タイミングと一部の命ノ星座・星反応効果は近似です。']
   if(id===10000100)return combatRole==='main'
     ?['탑승 팽이 기준. 공격 타이밍과 원소 입자 생성 확률은 근사합니다.','Mounted Turbo Twirly mode. Attack timing and particle generation probability are estimates.','搭乗コマモード。攻撃タイミングと粒子生成確率は近似です。']
     :['독립 팽이 기준. 공격 타이밍과 원소 입자 생성 확률은 근사합니다.','Independent Turbo Twirly mode. Attack timing and particle generation probability are estimates.','独立コマモード。攻撃タイミングと粒子生成確率は近似です。']
@@ -1021,7 +1021,7 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   actions.push(...getSpecialActions(key,character.actived_constellation_num??0))
   return actions
 }
-function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number){
+function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,hasAnastasya:boolean){
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${key} ${action}${params}; ${after} }`
   const burstCost=getCombatCharacter(member.character)?.cost??0
   // These characters have a fixed energy cost. Other bursts may use a special
@@ -1032,8 +1032,12 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
     const skipped=`print("teytey-q-skip|${stepNumber}|${key}|", .${key}.energy);`
     return `if ${ready} { ${key} burst; ${after} }${burstCost>0?` else { ${skipped} }`:''}`
   }
-  const available=key==='anastasya'?' && !.anastasya.sealed':''
-  const swap=`if !.${key}.onfield${available} { ${key} swap; }`
+  const available=hasAnastasya?` && !.anastasya.sealed.${key}`:''
+  const triumph=key==='anastasya'?' if .anastasya.triumph { anastasya skill[hold=0]; }':''
+  const swap=`if !.${key}.onfield${available} { ${key} swap;${triumph} }`
+  const withDoomSwap=(body:string)=>hasAnastasya&&key!=='anastasya'
+    ?`if .anastasya.doom.${key} { if !.anastasya.onfield { anastasya swap; } if .anastasya.doom.${key} { anastasya skill[hold=0,doom_slot=${step.memberIndex!+1}]; } } else { ${body} }`
+    :body
   const normals=(count:number)=>`${key} attack;`.repeat(count)
   const repeatAttack=(action:string)=>`for let i = 0; i < ${getCustomCycleRepeatCount(step)} && .${key}.${action}.ready; i = i + 1 { ${key} ${action}; }`
   const role=getPartyMemberRole(member)
@@ -1044,7 +1048,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
   let actions:string
   if(isSpecialAction(step.action))actions=buildSpecialAction(step.action,key,castBurst,getCustomCycleRepeatCount(step))
   else switch(step.action){
-    case 'swap':return swap
+    case 'swap':return withDoomSwap(swap)
     case 'skill':actions=cast('skill',holdSkill?'[hold=1]':'',waitForDropletSpawn(12));break
     case 'burst':actions=castBurst(waitForDropletSpawn(24));break
     case 'normal':actions=repeatAttack('attack');break
@@ -1073,13 +1077,14 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
       // A non-damaging action completes the engine's landing transition after flight points run out.
       actions='while .wanderer.status.windfavored-state > 0 && .wanderer.skydweller-points > 0 { if .wanderer.attack.ready { wanderer attack; } else { sleep(12); } } if .wanderer.status.windfavored-state > 0 && .wanderer.skydweller-points <= 0 { wanderer walk; }';break
   }
-  return `${swap} if .${key}.onfield${available} { ${actions} }`
+  return withDoomSwap(`${swap} if .${key}.onfield${available} { ${actions} }`)
 }
 export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>&{cycleMode?:'basic'|'custom';customCycle?:readonly CustomCycleStep[];startupCycle?:readonly CustomCycleStep[]}
 export const MAX_PARTY_SIZE=4
 export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS){
   if(members.length<2||members.length>MAX_PARTY_SIZE)throw new Error('Party simulation requires 2 to 4 characters.')
   const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
+  const hasAnastasya=configs.some(c=>c.key==='anastasya')
   if(new Set(configs.map(c=>c.key)).size!==members.length)throw new Error('Party characters must be unique.')
   const startupCycle=options.startupCycle??[]
   const customCycle=options.customCycle??[]
@@ -1090,7 +1095,7 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
       if(step.memberIndex===null||step.action===null)throw new Error('Invalid custom cycle action.')
       const member=members[step.memberIndex],config=configs[step.memberIndex]
       if(!member||!config||!getCustomCycleActions(member.character).includes(step.action)&&!(config.key==='anastasya'&&step.action==='skill'))throw new Error('Invalid custom cycle action.')
-      lines.push(`${indent}${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1)}`)
+      lines.push(`${indent}${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,hasAnastasya)}`)
     }
   }
   if(options.cycleMode==='custom'){
@@ -1103,7 +1108,7 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
   }else configs.forEach(({key},index)=>{
     const role=getPartyMemberRole(members[index])
     const turn=`if !.${key}.onfield { ${key} swap; } ${partyRotation(key,options.useNormals,role).actions}`
-    lines.push(key==='anastasya'?`  if !.anastasya.sealed { ${turn} }`:`  ${turn}`)
+    lines.push(hasAnastasya?`  if !.anastasya.sealed.${key} { ${turn} }`:`  ${turn}`)
   })
   lines.push('  if f() == cycleStart { sleep(12); }')
   return [...lines,'}'].join('\n')

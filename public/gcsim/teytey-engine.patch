@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..ec633ac
 --- /dev/null
 +++ b/internal/characters/anastasya/anastasya.go
-@@ -0,0 +1,465 @@
+@@ -0,0 +1,554 @@
 +package anastasya
 +
 +import (
@@ -24,10 +24,16 @@ index 0000000..ec633ac
 +
 +type char struct {
 +	*tmpl.Character
-+	crownUntil, crownSrc, burstUntil, sealedUntil, accoladeUntil int
-+	honorUntil, honorSealedUntil                                 int
-+	doomCount, doomUsed                                           int
-+	triumphReady, sealPending                                    bool
++	crownUntil, crownSrc, burstUntil, sealedUntil, accoladeUntil   int
++	honorUntil, honorSealStart, honorSealProgress, honorPauseUntil int
++	honorSeals                                                     []honorSeal
++	doomUsed                                                       int
++	triumphReady, sealPending                                      bool
++}
++
++type honorSeal struct {
++	until, shareUntil int
++	pending           bool
 +}
 +
 +func init() { core.RegisterCharFunc(keys.Anastasya, NewChar) }
@@ -47,6 +53,7 @@ index 0000000..ec633ac
 +}
 +
 +func (c *char) Init() error {
++	c.honorSeals = make([]honorSeal, len(c.Core.Player.Chars()))
 +	c.Core.Flags.Custom[reactable.StellarConductEnableKey] = 1
 +	c.Core.Flags.Custom[reactable.StellarSwirlEnableKey] = 1
 +	if c.Base.Ascension >= 4 {
@@ -68,36 +75,16 @@ index 0000000..ec633ac
 +				AffectedStat: stat,
 +				Amount: func() []float64 {
 +					result := make([]float64, attributes.EndStatType)
-+					if c.Core.F >= c.accoladeUntil {
-+						return nil
++					scale := c.accoladeScale(member.Index())
++					if c.Base.Cons >= 4 {
++						scale *= 1.30
 +					}
-+					scale := 1.0
-+					if c.Core.F < c.sealedUntil {
-+						if member.Index() == c.Index() && c.Base.Cons < 1 {
-+							return nil
-+						}
-+						if member.Index() != c.Index() {
-+							if c.Base.Cons >= 1 {
-+								scale = 3
-+							} else {
-+								scale = 2
-+							}
-+						}
-+						if c.honorSealedUntil > 0 && c.Core.F < c.honorSealedUntil+8*60 {
-+							if member.Index() == c.Index() {
-+								scale = float64(len(c.Core.Player.Chars()))
-+							} else if c.Core.F < c.honorSealedUntil && c.Base.Cons < 1 {
-+								return nil
-+							}
-+						}
++					if scale == 0 {
++						return nil
 +					}
 +					switch stat {
 +					case attributes.CD:
 +						if c.Base.Ascension >= 1 {
-+							if c.Base.Cons >= 4 {
-+								result[stat] = .30 * scale
-+								return result
-+							}
 +							result[stat] = .12 * scale
 +							return result
 +						}
@@ -136,17 +123,15 @@ index 0000000..ec633ac
 +			return
 +		}
 +		a.Info.BaseDmgBonus += min(c.TotalAtk()/100*.007, .14)
-+		if (c.Core.F < c.sealedUntil || c.Core.F < c.honorSealedUntil) && !c.StatusIsActive("anastasya-seal-reduction") {
-+			c.AddStatus("anastasya-seal-reduction", 30, true)
-+			if c.Core.F < c.sealedUntil {
-+				c.sealedUntil = max(c.Core.F, c.sealedUntil-60)
-+			}
-+			if c.Core.F < c.honorSealedUntil {
-+				c.honorSealedUntil = max(c.Core.F, c.honorSealedUntil-60)
-+			}
-+		}
 +	}
-+	c.Core.Events.Subscribe(event.OnEnemyHit, stellarBonus, "anastasya-stellar")
++	c.Core.Events.Subscribe(event.OnEnemyHit, func(args ...any) {
++		stellarBonus(args...)
++		a := args[1].(*info.AttackEvent)
++		// Love gains two points per actual Stellar hit, equivalent to 24 frames at five points per second.
++		if stellar(a.Info.AttackTag) && c.Core.F < c.sealedUntil {
++			c.sealedUntil = max(c.Core.F, c.sealedUntil-24)
++		}
++	}, "anastasya-stellar")
 +	elevation := func(a *info.AttackEvent) {
 +		if !stellar(a.Info.AttackTag) {
 +			return
@@ -178,24 +163,106 @@ index 0000000..ec633ac
 +		prev := args[0].(int)
 +		if prev == c.Index() && c.sealPending && c.Core.F < c.burstUntil {
 +			c.sealPending = false
-+			c.sealedUntil = c.Core.F + 14*60
++			c.sealedUntil = c.Core.F + 20*60
 +			c.triumphReady = true
-+			c.accoladeUntil = max(c.accoladeUntil, c.sealedUntil+8*60)
 +		}
 +	}, "anastasya-seal")
 +	return nil
 +}
 +
-+func (c *char) doomReady() bool {
-+	return c.Core.F < c.honorUntil && c.Core.F >= c.honorSealedUntil && c.doomUsed < c.doomCount
++// All Honor allies share the recovery gauge, but each has a separate Doom charge and Accolade return time.
++func (c *char) advanceHonorSeal(points int) {
++	if c.Core.F >= c.honorPauseUntil {
++		return
++	}
++	c.honorSealProgress += points
++	until := max(c.Core.F, c.honorSealStart+(120-c.honorSealProgress)*12)
++	for i := range c.honorSeals {
++		s := &c.honorSeals[i]
++		if c.Core.F < s.until {
++			s.until = min(s.until, until)
++			s.shareUntil = s.until + 8*60
++		}
++	}
++}
++
++func (c *char) doomMember(index int) bool {
++	s := c.honorSeals[index]
++	return c.Core.F < c.honorUntil && s.pending && c.Core.F >= s.until && c.Core.F < s.until+8*60
++}
++
++func (c *char) nextDoom() int {
++	for i := range c.honorSeals {
++		if c.doomMember(i) {
++			return i
++		}
++	}
++	return -1
++}
++
++func (c *char) doomReady() bool { return c.nextDoom() >= 0 }
++
++func (c *char) accoladeScale(index int) float64 {
++	f := c.Core.F
++	base := 0.0
++	if f < c.accoladeUntil {
++		base = 1
++	}
++	if c.sealedUntil > 0 && f < c.sealedUntil+8*60 {
++		if index == c.Index() && c.Base.Cons < 1 {
++			return 0
++		}
++		if index != c.Index() {
++			if c.Base.Cons >= 1 {
++				return 3
++			}
++			return base + 1/float64(len(c.honorSeals)-1)
++		}
++	}
++	shared, recipients := 0, 0
++	for _, seal := range c.honorSeals {
++		if f < seal.shareUntil {
++			shared++
++		} else {
++			recipients++
++		}
++	}
++	if f < c.honorSeals[index].shareUntil {
++		if c.Base.Cons < 1 {
++			return 0
++		}
++		return base
++	}
++	if recipients > 0 {
++		return base + float64(shared)/float64(recipients)
++	}
++	return base
 +}
 +
 +func (c *char) Condition(fields []string) (any, error) {
++	if len(fields) > 1 && (fields[0] == "doom" || fields[0] == "sealed") {
++		for i, member := range c.Core.Player.Chars() {
++			if member.Base.Key.String() != fields[1] {
++				continue
++			}
++			if fields[0] == "doom" {
++				return c.doomMember(i), nil
++			}
++			if i == c.Index() {
++				return c.Core.F < c.sealedUntil, nil
++			}
++			return c.Core.F < c.honorSeals[i].until, nil
++		}
++		return false, nil
++	}
 +	if len(fields) > 0 && fields[0] == "doom" {
 +		return c.doomReady(), nil
 +	}
 +	if len(fields) > 0 && fields[0] == "sealed" {
 +		return c.Core.F < c.sealedUntil, nil
++	}
++	if len(fields) > 0 && fields[0] == "triumph" {
++		return c.triumphAvailable(), nil
 +	}
 +	if len(fields) > 0 && fields[0] == "honor" {
 +		return c.Core.F < c.honorUntil, nil
@@ -203,8 +270,12 @@ index 0000000..ec633ac
 +	return c.Character.Condition(fields)
 +}
 +
++func (c *char) triumphAvailable() bool {
++	return c.triumphReady && c.Core.F >= c.sealedUntil && c.Core.F < c.sealedUntil+8*60
++}
++
 +func (c *char) ActionReady(a action.Action, p map[string]int) (bool, action.Failure) {
-+	if a == action.ActionBurst && ((c.Core.F >= c.crownUntil && c.Core.F >= c.honorUntil) || c.triumphReady) {
++	if a == action.ActionBurst && ((c.Core.F >= c.crownUntil && c.Core.F >= c.honorUntil) || c.triumphAvailable()) {
 +		return false, action.BurstCD
 +	}
 +	if a == action.ActionSkill && c.Core.F < c.honorUntil {
@@ -213,7 +284,7 @@ index 0000000..ec633ac
 +		}
 +		return false, action.SkillCD
 +	}
-+	if a == action.ActionSkill && c.triumphReady && c.Core.F >= c.sealedUntil {
++	if a == action.ActionSkill && c.triumphAvailable() {
 +		return true, action.NoFailure
 +	}
 +	return c.Character.ActionReady(a, p)
@@ -266,6 +337,7 @@ index 0000000..ec633ac
 +func (c *char) honorAttack() (action.Info, error) {
 +	lvl := c.TalentLvlSkill()
 +	index := c.NormalCounter
++	c.advanceHonorSeal([...]int{10, 20, 20, 30, 30}[index])
 +	hits := [...]int{1, 2, 1, 3, 3}[index]
 +	scale := 1.0
 +	if c.StatusIsActive("anastasya-honor-c2") {
@@ -307,6 +379,13 @@ index 0000000..ec633ac
 +
 +func (c *char) Skill(p map[string]int) (action.Info, error) {
 +	if c.doomReady() {
++		index := c.nextDoom()
++		if target := p["doom_slot"] - 1; target >= 0 && target < len(c.honorSeals) && c.doomMember(target) {
++			index = target
++		}
++		s := &c.honorSeals[index]
++		s.pending = false
++		s.shareUntil = c.Core.F + 8*60
 +		lvl := c.TalentLvlBurst()
 +		scale := 1.0
 +		if c.StatusIsActive("anastasya-honor-c2") {
@@ -320,9 +399,13 @@ index 0000000..ec633ac
 +		param := 10 + 2*c.doomUsed
 +		c.stellarHit("Palestar Edict: Doom", burstParams[param][lvl]*scale, burstParams[param+1][lvl]*scale, 35, true)
 +		c.doomUsed++
++		if c.doomUsed == len(c.honorSeals)-1 && c.Core.F < c.honorPauseUntil {
++			c.honorUntil -= c.honorPauseUntil - c.Core.F
++			c.honorPauseUntil = c.Core.F
++		}
 +		return actionInfo(action.SkillState, 45), nil
 +	}
-+	if c.triumphReady && c.Core.F >= c.sealedUntil {
++	if c.triumphAvailable() {
 +		c.triumphReady = false
 +		q := c.TalentLvlBurst()
 +		c.stellarHit("Sovereign Triumph", burstParams[5][q], burstParams[6][q], 20, true)
@@ -348,8 +431,9 @@ index 0000000..ec633ac
 +		c.burstUntil = 0
 +		c.sealPending = false
 +		c.honorUntil = c.Core.F + 15*60
-+		c.honorSealedUntil = 0
-+		c.doomCount = 0
++		c.honorPauseUntil = 0
++		c.honorSealStart = 0
++		c.honorSealProgress = 0
 +		c.doomUsed = 0
 +		c.accoladeUntil = c.Core.F + 20*60
 +		c.ResetNormalCounter()
@@ -396,10 +480,15 @@ index 0000000..ec633ac
 +		c.ConsumeEnergy(35)
 +		c.SetCDWithDelay(action.ActionBurst, 18*60, 0)
 +		c.honorUntil += 14 * 60
-+		c.honorSealedUntil = c.Core.F + 14*60
-+		c.doomCount = min(3, len(c.Core.Player.Chars())-1)
++		c.honorSealStart = c.Core.F
++		c.honorSealProgress = 0
++		c.honorPauseUntil = c.Core.F + 14*60
 +		c.doomUsed = 0
-+		c.accoladeUntil = max(c.accoladeUntil, c.honorSealedUntil+8*60)
++		for i := range c.honorSeals {
++			if i != c.Index() {
++				c.honorSeals[i] = honorSeal{until: c.honorPauseUntil, shareUntil: c.honorPauseUntil + 8*60, pending: true}
++			}
++		}
 +		return actionInfo(action.BurstState, 80), nil
 +	}
 +	c.hit("Elemental Burst", attacks.AttackTagElementalBurst, attributes.Cryo, burstParams[1][lvl], 35)
