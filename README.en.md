@@ -42,6 +42,18 @@ Results include average DPS, total damage, and cumulative damage over time. Part
 
 Party simulations require characters supported by gcsim. Some characters are available for solo simulations only. Results are based on automatic rotations against a single enemy and may differ from actual gameplay. Some character and equipment effects are partially supported or approximated.
 
+### Saving party DPS results as an image
+
+Select **Save party card** on the party screen to download a PNG containing each member's equipment, talents, detailed stats, average party DPS, total damage, and duration. Once the party DPS simulation is complete, the adjacent **Save all** button becomes available. It saves the party card and the following analysis details together in a single PNG image.
+
+- Rotation (basic attack patterns or custom startup and repeating cycles)
+- Combat conditions (duration, enemy level and resistance, starting energy, etc.)
+- Cumulative damage graph and character swap timeline
+- DPS, damage, damage share, field time, and action counts for each character
+- Elemental reaction records
+- E/Q cast log (representative sample)
+- Detailed damage and hit counts by damage source for every party member
+
 ## Data storage and privacy
 
 - Your latest imported character data and language catalogs are saved in your current browser.
