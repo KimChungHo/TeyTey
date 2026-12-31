@@ -5,7 +5,7 @@ import {PartyCard} from './PartyCard'
 import type {Character} from './data'
 import {localizeDamageSource,type CatalogGroup,type LocalizedText} from './localization'
 import {localizeCharacterDamageSource} from './characterSkillNames'
-import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,MAX_CUSTOM_CYCLE_REPEATS,getCombatCharacter,getCharacterSimulationNote,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,customCycleActions,getCustomCycleActions,getDefaultCustomCycleAction,getCustomCycleRepeatCount,isRepeatableCustomCycleAction,type CustomCycleStep,type CustomCycleAction,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
+import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,MAX_CUSTOM_CYCLE_REPEATS,getCombatCharacter,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,customCycleActions,getCustomCycleActions,getDefaultCustomCycleAction,getCustomCycleRepeatCount,isRepeatableCustomCycleAction,type CustomCycleStep,type CustomCycleAction,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
 import {loadPartyCycle,savePartyCycle,loadNamedPartyCycle,saveNamedPartyCycle,renameNamedPartyCycle,deleteNamedPartyCycle,type PartyCycleSettings,type PartyCycleStorageStatus} from './partyCycleStorage'
 
@@ -319,7 +319,6 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
             const skillFormRole=character.id===MAVUIKA_ID||character.id===ANASTASYA_ID
             const original=initialTalentLevels(character)
             const modified=talentFields.some(({key})=>original[key]!==talents[key])
-            const note=getCharacterSimulationNote(character.id,combatRole)
             return <article className="party-combat-member" key={character.id} style={{'--element':color(character.element)} as React.CSSProperties}>
               <div className="party-member-header"><div className="party-member-avatar" data-rarity={character.rarity}>{character.icon?<img src={character.icon} alt=""/>:<Sparkles size={26}/>}<span>{index+1}</span></div><div><h3>{name('characters',character.id)}</h3><small>Lv. {character.level} · C{character.actived_constellation_num}</small><p>{name('weapons',character.weapon?.id)} · R{character.weapon?.affix_level??'—'}</p></div></div>
               {combatRole&&<label className="party-role-control">{tr('전투 역할','Combat role','戦闘ロール')}<select value={combatRole} disabled={availableRoles.length===1} onChange={e=>{const role=availableRoles.find(value=>value===e.target.value);if(role)updateMember(index,{combatRole:role})}}>
@@ -327,7 +326,6 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
                 {availableRoles.includes('sub')&&<option value="sub">{skillFormRole?tr('서브딜 (E 짧게 누르기)','Sub DPS (tap E)','サブDPS（E短押し）'):tr('서브딜','Sub DPS','サブDPS')}</option>}
                 {availableRoles.includes('support')&&<option value="support">{skillFormRole?tr('서포터 (E 짧게 누르기)','Support (tap E)','サポート（E短押し）'):tr('서포터','Support','サポート')}</option>}
               </select></label>}
-              {note&&<small className="dps-warning">{tr(...note)}</small>}
               {!customMode&&<div className="party-attack-pattern">
                 <span className="party-attack-pattern-label">{combatRole==='support'?tr('지원 패턴','Support pattern','支援パターン'):tr('공격 패턴','Attack pattern','攻撃パターン')}</span>
                 <p>{tr(...getPartyAttackPattern(character,options.useNormals,combatRole))}</p>

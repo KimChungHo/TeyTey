@@ -18,10 +18,6 @@ const characterCatalog = catalog.character
 const weapons = new Map(catalog.weapon.map(w=>[w.id,w.key]))
 const sets = new Map(catalog.artifact.map(s=>[s.id,s.key]))
 export const getCombatCharacter = (character:Character)=>characterCatalog.find(c=>c.id===character.id&&c.element===elements[character.element]) ?? (character.id!==10000005&&character.id!==10000007?characterCatalog.find(c=>c.id===character.id):undefined)
-export function getCharacterSimulationNote(id:number,combatRole:CombatRole='sub'):LocalizedText|undefined {
-  if(id===10000044&&combatRole==='main')return ['현재 엔진의 강공격 미지원으로 평타 중심 패턴을 사용합니다.','The engine uses a normal-attack pattern because charged attacks are unavailable.','エンジンの重撃未対応により通常攻撃中心のパターンを使用します。']
-  if(id===10000103&&combatRole==='main')return ['파티 원소 구성에 따라 샘플러가 활성화되면 밤혼 상태가 조기에 종료될 수 있습니다.','Depending on party elements, activating Source Samples may end Nightsoul early.','編成元素によりサンプラーが起動し、夜魂状態が早期終了する場合があります。']
-}
 
 // HoYoLAB reports artifact main/substats as flat values or display percentages.
 // Pass the original pieces to gcsim so base stats, weapon and set passives are calculated once.
