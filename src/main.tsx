@@ -29,9 +29,8 @@ const backupSectionLabels:Record<WorkspaceBackupSection,LocalizedText>={
 const LanguageContext=createContext<Language>('ko')
 function useLabels(){
   const language=useContext(LanguageContext)
-  const catalogs=useViewer(state=>state.catalogs)
   const tr=(...names:LocalizedText)=>names[localeIndex[language]]
-  return {language,catalogs,tr,name:(group:CatalogGroup,id:number|undefined)=>label(catalogs,language,group,id),slots:slotNames.map(names=>tr(...names)),elementName:(key:string)=>elementNames[key]?tr(...elementNames[key]):key}
+  return {language,tr,name:(group:CatalogGroup,id:number|undefined)=>label(language,group,id),slots:slotNames.map(names=>tr(...names)),elementName:(key:string)=>elementNames[key]?tr(...elementNames[key]):key}
 }
 const weaponTypes: Record<number,LocalizedText> = {
   1:['한손검','Sword','片手剣'],
@@ -66,8 +65,8 @@ function ArtifactCard({artifact, slot, profile}:{artifact?:Artifact,slot:number,
 
 function Build({character:c,gear,onChange}:{character:Character;gear:Character[];onChange?:(edit:CharacterEdit)=>void}) {
   const [expanded,setExpanded]=useState(false)
-  const {tr,name,slots,elementName,catalogs,language}=useLabels()
-  const profile = valueProfile(c,catalogs,language)
+  const {tr,name,slots,elementName,language}=useLabels()
+  const profile = valueProfile(c,language)
   const characterName=name('characters',c.id)
   const knownWeapons=gear.flatMap(character=>character.weapon&&characterWeaponType(character)===characterWeaponType(c)?[character.weapon]:[]).filter((weapon,index,all)=>all.findIndex(item=>item.id===weapon.id&&item.level===weapon.level&&item.affix_level===weapon.affix_level&&item.promote_level===weapon.promote_level)===index)
   const weaponChoices=[...knownWeapons,...weaponTemplates.filter(weapon=>weaponTypeByIdPrefix[Math.floor(weapon.id/1000)]===characterWeaponType(c)&&!knownWeapons.some(item=>item.id===weapon.id))].sort((a,b)=>b.rarity-a.rarity||name('weapons',a.id).localeCompare(name('weapons',b.id),language))
@@ -77,7 +76,7 @@ function Build({character:c,gear,onChange}:{character:Character;gear:Character[]
   const sets = new Map<number,number>()
   for(const a of c.artifacts ?? []) { const key=a.set.id?artifactSetId(a.set.id):0; sets.set(key,(sets.get(key) ?? 0)+1) }
   return <motion.div initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:.2}} className="build" style={{'--element': color(c.element)} as React.CSSProperties}>
-    <section className="hero"><div className="hero-portrait"><img src={c.icon} alt={characterName} crossOrigin="anonymous"/></div><div className="hero-info"><div className="element-label"><span className="dot"/>{tr(elementName(c.element)+' 원소',elementName(c.element),elementName(c.element)+'元素')}</div><h1>{characterName}</h1><div className="hero-meta"><span className="stars">{stars(c.rarity)}</span><span>Lv. {c.level}</span><span>{tr('C','C','命ノ星座 ')}{c.actived_constellation_num}</span></div><div className="constellations">{Array.from({length:6},(_,i)=><Sparkles key={i} size={18} className={i<c.actived_constellation_num?'active':''}/>)}</div></div><div className="hero-total"><small>{tr('전체 성유물 밸류','Total artifact value','聖遺物合計スコア')}</small><strong>{totalArtifactValue(c,catalogs).toFixed(1)}</strong><span>{c.artifacts?.length ?? 0} / 5 {tr('장착','equipped','装備中')}</span></div></section>
+    <section className="hero"><div className="hero-portrait"><img src={c.icon} alt={characterName} crossOrigin="anonymous"/></div><div className="hero-info"><div className="element-label"><span className="dot"/>{tr(elementName(c.element)+' 원소',elementName(c.element),elementName(c.element)+'元素')}</div><h1>{characterName}</h1><div className="hero-meta"><span className="stars">{stars(c.rarity)}</span><span>Lv. {c.level}</span><span>{tr('C','C','命ノ星座 ')}{c.actived_constellation_num}</span></div><div className="constellations">{Array.from({length:6},(_,i)=><Sparkles key={i} size={18} className={i<c.actived_constellation_num?'active':''}/>)}</div></div><div className="hero-total"><small>{tr('전체 성유물 밸류','Total artifact value','聖遺物合計スコア')}</small><strong>{totalArtifactValue(c).toFixed(1)}</strong><span>{c.artifacts?.length ?? 0} / 5 {tr('장착','equipped','装備中')}</span></div></section>
     <section className="card talent-card">
       <div className="talent-heading">
         <h2 className="section-title"><Sparkles size={17}/>{tr('특성 레벨','Talent levels','天賦レベル')}</h2>
@@ -139,7 +138,7 @@ function App() {
 }
 function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const {data:personalData,selected:personalSelected,select}=useViewer()
-  const {tr,name,catalogs,language,elementName}=useLabels()
+  const {tr,name,language,elementName}=useLabels()
   const [demoMode,setDemoMode]=useState(false)
   const [demoSelected,setDemoSelected]=useState<number|null>(null)
   const [editing,setEditing]=useState(false)
@@ -367,7 +366,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     (!elementFilter.length||elementFilter.includes(c.element)) &&
     (!weaponFilter.length||weaponFilter.includes(characterWeaponType(c) ?? -1)) &&
     name('characters',c.id).toLowerCase().includes(query.trim().toLowerCase())
-  ).sort((a,b)=>sort==='name'?name('characters',a.id).localeCompare(name('characters',b.id),language):sort==='value'?totalArtifactValue(b,catalogs)-totalArtifactValue(a,catalogs):sort==='levelAsc'?a.level-b.level||b.rarity-a.rarity:b.level-a.level||b.rarity-a.rarity)
+  ).sort((a,b)=>sort==='name'?name('characters',a.id).localeCompare(name('characters',b.id),language):sort==='value'?totalArtifactValue(b)-totalArtifactValue(a):sort==='levelAsc'?a.level-b.level||b.rarity-a.rarity:b.level-a.level||b.rarity-a.rarity)
   const current=detailOpen?data?.characters.find(c=>c.id===selected):undefined
   const filterCount=elementFilter.length+weaponFilter.length
   const guideHref=import.meta.env.BASE_URL+tr('guide.html','guide.en.html','guide.ja.html')
@@ -405,7 +404,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
       <p>{demoMode?tr('추천 장비로 구성한 샘플 캐릭터','Sample characters with recommended gear','おすすめ装備のサンプルキャラクター'):data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
       {current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card','カードを保存')}</button>}
     </div><div role="status" className="notice">{tr(...status)}</div>
-    {data && data.characters.some(c=>!hasLocalizedLabel(catalogs,language,'characters',c.id) || (c.weapon&&!hasLocalizedLabel(catalogs,language,'weapons',c.weapon.id)) || c.artifacts?.some(a=>!hasLocalizedLabel(catalogs,language,'artifacts',a.id)||!hasLocalizedLabel(catalogs,language,'sets',a.set.id))) && <div className="notice warning">{tr('일부 항목의 번역이 없습니다. 확장 프로그램에서 다시 동기화하세요.','Some items are missing translations. Sync again from the extension.','一部の項目に翻訳がありません。拡張機能から再同期してください。')}</div>}
+    {data && data.characters.some(c=>!hasLocalizedLabel(language,'characters',c.id) || (c.weapon&&!hasLocalizedLabel(language,'weapons',c.weapon.id)) || c.artifacts?.some(a=>!hasLocalizedLabel(language,'artifacts',a.id)||!hasLocalizedLabel(language,'sets',a.set.id))) && <div className="notice warning">{tr('일부 항목의 내장 번역이 없어 ID가 표시됩니다.','Some items are missing built-in translations and are displayed by ID.','一部の項目に内蔵翻訳がないため、IDで表示されます。')}</div>}
     {data && (data.report.missing.length>0||data.report.issues.length>0) && <div className="notice warning">{tr('일부 데이터 확인 필요','Some data needs review','一部のデータを確認してください')} · {tr('누락','Missing','未取得')} {data.report.missing.length} · {tr('오류','Issues','要確認')} {data.report.issues.length}</div>}
     {current?<div ref={card} className="capture"><Build key={current.id} character={current} gear={demoMode?demoSnapshot.characters:[...(originalData?.characters??[]),...demoSnapshot.characters]} onChange={editing?edit=>void updateEdit(current,edit):undefined}/></div>:data?<section className="collection-panel">
       <div className="collection-toolbar">

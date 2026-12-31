@@ -1,6 +1,6 @@
 import type { Artifact, Character, Property } from './data'
 import { characterProfiles } from './characterProfiles'
-import { label, localeIndex, type LocalizedText, type Catalogs, type Language } from './localization'
+import { label, localeIndex, type LocalizedText, type Language } from './localization'
 
 // Points per maximum 5-star enhancement roll, before character weighting.
 const options: Record<number, { key: string; max: number }> = {
@@ -18,8 +18,8 @@ const options: Record<number, { key: string; max: number }> = {
 
 type Profile = { label: string; weights: Record<string, number> }
 
-export function valueProfile(character: Pick<Character,'id' | 'element'>, catalogs:Catalogs, language:Language='ko'): Profile {
-  const name=label(catalogs,'ko','characters',character.id)
+export function valueProfile(character: Pick<Character,'id' | 'element'>, language:Language='ko'): Profile {
+  const name=label('ko','characters',character.id)
   const key = name === '여행자' ? '여행자:' + character.element : name
   const profile = characterProfiles[key] ?? {
     label: name,
@@ -32,7 +32,7 @@ export function valueProfile(character: Pick<Character,'id' | 'element'>, catalo
   if (weights.crit_rate && weights.crit_dmg) {
     weights.crit_rate = weights.crit_dmg = Math.max(weights.crit_rate, weights.crit_dmg)
   }
-  return {label:language==='ko'?profile.label:label(catalogs,language,'characters',character.id), weights}
+  return {label:language==='ko'?profile.label:label(language,'characters',character.id), weights}
 }
 
 export function propertyValue(property: Property, profile: Profile): number {
@@ -52,8 +52,8 @@ export function artifactValue(artifact: Artifact, profile: Profile): number {
   return Math.round(total * 10) / 10
 }
 
-export function totalArtifactValue(character: Character,catalogs:Catalogs): number {
-  const profile = valueProfile(character,catalogs)
+export function totalArtifactValue(character: Character): number {
+  const profile = valueProfile(character)
   return (character.artifacts ?? []).reduce((sum, artifact) => sum + artifactValue(artifact, profile), 0)
 }
 

@@ -74,7 +74,7 @@ Sync your characters with TeyTey Sync or import an existing JSON file.
 
 **Why are some character or equipment names missing translations?**
 
-Sync again with the extension.
+Items without built-in translations are displayed by ID.
 
 **Why haven't my equipment changes appeared?**
 

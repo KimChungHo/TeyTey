@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import Dexie, { type Table } from 'dexie'
 import { create } from 'zustand'
-import { catalogSchema, mergeCatalogs, legacyCatalogs, type Catalogs } from './localization'
 
 const icon = z.string().url().refine(url => {
   const u = new URL(url)
@@ -48,7 +47,6 @@ export type PartyPreset = {key:string; scope:string; name:string; members:Pick<C
 
 class ViewerDB extends Dexie {
   snapshots!: Table<{ key: string; data: Snapshot }, string>
-  catalogs!: Table<{ key: string; catalogs: Catalogs }, string>
   edits!: Table<SavedEdit,string>
   characterPresets!: Table<PartyPreset,string>
   constructor() {
@@ -68,9 +66,8 @@ class ViewerDB extends Dexie {
   }
 }
 export const db = new ViewerDB()
-export const useViewer = create<{ data: Snapshot | null; catalogs: Catalogs; setCatalogs: (catalogs:Catalogs)=>void; selected: number | null; setData: (data: Snapshot) => void; select: (id: number) => void }>(set => ({
-  data: null, catalogs: {}, selected: null,
-  setCatalogs: catalogs=>set({catalogs}),
+export const useViewer = create<{ data: Snapshot | null; selected: number | null; setData: (data: Snapshot) => void; select: (id: number) => void }>(set => ({
+  data: null, selected: null,
   setData: data => set(state => ({ data, selected: data.characters.some(c => c.id === state.selected) ? state.selected : data.characters[0].id })),
   select: selected => set({ selected }),
 }))
@@ -95,24 +92,15 @@ function withoutNames(data: Snapshot): Snapshot {
   })}
 }
 export async function loadStoredData() {
-  const [existing,catalogs]=await Promise.all([db.snapshots.get('current'),db.catalogs.get('current')])
-  if(catalogs) useViewer.getState().setCatalogs(catalogs.catalogs)
+  const existing=await db.snapshots.get('current')
   if(existing?.data.version===1) await saveSnapshot(existing.data)
   else if(existing) useViewer.getState().setData(snapshotSchema.parse(existing.data))
   return Boolean(existing)
 }
-export async function saveSnapshot(input: unknown, catalogInput?: unknown) {
+export async function saveSnapshot(input: unknown) {
   const parsed=snapshotSchema.parse(input)
   const data=withoutNames(parsed)
-  const extra=catalogInput===undefined?{}:catalogSchema.parse(catalogInput)
-  let catalogs:Catalogs={}
-  await db.transaction('rw',db.snapshots,db.catalogs,async()=>{
-    const current=await db.catalogs.get('current')
-    catalogs=mergeCatalogs(current?.catalogs ?? {},legacyCatalogs(parsed),extra)
-    await db.catalogs.put({key:'current',catalogs})
-    await db.snapshots.put({key:'current',data})
-  })
-  useViewer.getState().setCatalogs(catalogs)
+  await db.snapshots.put({key:'current',data})
   useViewer.getState().setData(data)
   return data
 }
@@ -122,7 +110,7 @@ export async function receiveFromExtension() {
   const token = query.get('import')
   if (!extension || !token) return false
   if (!/^[a-p]{32}$/.test(extension) || !/^[a-f0-9-]{36}$/.test(token)) throw Error('잘못된 연동 링크입니다.')
-  function request(type:'GET_EXPORT'|'ACK_EXPORT'):Promise<{ok:boolean;data?:unknown;catalogs?:unknown;error?:string}> {
+  function request(type:'GET_EXPORT'|'ACK_EXPORT'):Promise<{ok:boolean;data?:unknown;error?:string}> {
     return new Promise((resolve,reject)=>{
       const cleanup=()=>{window.removeEventListener('message',receive);clearInterval(retry);clearTimeout(timeout)}
       const receive=(event:MessageEvent)=>{
@@ -138,7 +126,7 @@ export async function receiveFromExtension() {
       send()
     })
   }
-  const legacyRequest = (type:'GET_EXPORT'|'ACK_EXPORT'):Promise<{ok:boolean;data?:unknown;catalogs?:unknown;error?:string}> =>
+  const legacyRequest = (type:'GET_EXPORT'|'ACK_EXPORT'):Promise<{ok:boolean;data?:unknown;error?:string}> =>
     new Promise((resolve,reject)=>{
       if(!globalThis.chrome?.runtime?.sendMessage){reject(Error('직접 연결을 지원하지 않습니다.'));return}
       const timeout=window.setTimeout(()=>reject(Error('직접 연결 시간이 초과되었습니다.')),2000)
@@ -149,14 +137,14 @@ export async function receiveFromExtension() {
       })
     })
   let direct = false
-  let response: {ok:boolean;data?:unknown;catalogs?:unknown;error?:string} | undefined
+  let response: {ok:boolean;data?:unknown;error?:string} | undefined
   try {
     response = await legacyRequest('GET_EXPORT')
     direct = Boolean(response?.ok)
   } catch {}
   if (!direct) response = await request('GET_EXPORT')
   if (!response?.ok) throw Error(response?.error || '데이터 전송이 만료되었습니다.')
-  await saveSnapshot(response.data,response.catalogs)
+  await saveSnapshot(response.data)
   history.replaceState(null, '', location.pathname + location.search)
   await (direct?legacyRequest('ACK_EXPORT'):request('ACK_EXPORT')).catch(() => {})
   return true
