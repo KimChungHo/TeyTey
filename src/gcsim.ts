@@ -1055,9 +1055,11 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
     case 'xilonenSkill':actions=cast('skill','',normals(2));break
     case 'furinaBurst':actions=castBurst(normals(6));break
     case 'mavuikaCharge':{
-      const {stateCast}=createActionContext(key,castBurst,1)
-      // The charge can be canceled after the cyclic hit, 46 frames before the final hit.
-      actions=stateCast('.mavuika.nightsoul.state','charge','','sleep(47);')
+      const {stateCast,nightsoul}=createActionContext(key,castBurst,1)
+      // Three cyclic hits followed by the explicit finisher form one bike combo.
+      actions=stateCast(nightsoul,'charge')+
+        stateCast(nightsoul,'charge','[hold=45]').repeat(2)+
+        stateCast(nightsoul,'charge','[final=1]')
       break
     }
     case 'mizukiFloat':actions='while .yumemizukimizuki.status.dreamdrifter-state > 0 { sleep(12); }';break
