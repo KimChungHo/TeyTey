@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
+import {flushSync} from 'react-dom'
 import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles,Plus,Trash2,GripVertical,Undo2,Redo2} from 'lucide-react'
 import {toPng} from 'html-to-image'
 import {PartyCard} from './PartyCard'
@@ -46,7 +47,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
-  const [savingCard,setSavingCard]=useState(false)
+  const [savingCard,setSavingCard]=useState<'card'|'all'|null>(null)
   const [cardStatus,setCardStatus]=useState<LocalizedText|null>(null)
   const [cycleDrag,setCycleDrag]=useState<{from:CyclePosition;before:CyclePosition|null}|null>(null)
   const cycleRows=useRef<HTMLDivElement>(null)
@@ -255,17 +256,17 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   }
   function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'combatRole'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
   function updateTalent(index:number,key:keyof TalentLevels,value:number){updateMember(index,{talents:{...members[index].talents,[key]:integer(value,1,10)}})}
-  async function savePartyCard(){
-    if(!partyCard.current||savingCard)return
-    setSavingCard(true);setCardStatus(null)
+  async function savePartyCard(mode:'card'|'all'){
+    if(!partyCard.current||savingCard||(mode==='all'&&!result))return
+    flushSync(()=>{setSavingCard(mode);setCardStatus(null)})
     try{
       const url=await toPng(partyCard.current,{pixelRatio:2,backgroundColor:'#101620'})
       const link=document.createElement('a')
-      link.href=url;link.download=`TeyTey-${demoMode?'demo-':''}party-${Date.now()}.png`;link.click()
-      setCardStatus(['파티 카드 저장 완료','Party card saved','パーティカードを保存しました'])
+      link.href=url;link.download=`TeyTey-${demoMode?'demo-':''}party-${mode==='all'?'all-':''}${Date.now()}.png`;link.click()
+      setCardStatus(mode==='all'?['전체 이미지 저장 완료','Full image saved','全体画像を保存しました']:['파티 카드 저장 완료','Party card saved','パーティカードを保存しました'])
     }catch{
-      setCardStatus(['파티 카드 저장에 실패했습니다. 이미지 서버 연결을 확인하세요.','Could not save the party card. Check the image server connection.','パーティカードを保存できませんでした。画像サーバーへの接続を確認してください。'])
-    }finally{setSavingCard(false)}
+      setCardStatus(mode==='all'?['전체 이미지 저장에 실패했습니다.','Could not save the full image.','全体画像を保存できませんでした。']:['파티 카드 저장에 실패했습니다. 이미지 서버 연결을 확인하세요.','Could not save the party card. Check the image server connection.','パーティカードを保存できませんでした。画像サーバーへの接続を確認してください。'])
+    }finally{setSavingCard(null)}
   }
   async function measure(){
     if(running||currentRun.current||(customMode&&!canRunCustomCycle))return
@@ -294,12 +295,63 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     [tr('총 피해량','Total damage','合計ダメージ'),result?format(result.total):'—'],
     [tr('측정 시간','Duration','測定時間'),`${result?.duration??options.duration}s`],
   ] as const
+  const renderResults=(expanded=false)=>result&&<>
+      <section className="card"><h2 className="section-title">{tr('시간별 누적 피해와 교대','Cumulative damage and swaps','累積ダメージと交代')}</h2><div className="dps-chart"><svg viewBox="0 0 700 200" role="img" aria-label={tr('시간별 누적 파티 피해량','Party cumulative damage over time','時間別パーティ累積ダメージ')} preserveAspectRatio="none"><path d="M 0 199 H 700 M 0 100 H 700 M 0 1 H 700" stroke="#485568" strokeDasharray="5 5" fill="none"/><polyline points={result.timeline.map(point=>`${point.time/result.duration*700},${199-point.damage/max*198}`).join(' ')} stroke="#e9bc83" strokeWidth="3" fill="none"/></svg><div className="party-field-timeline" aria-label={tr('대표 전투 교대 타임라인','Sample field-time timeline','代表戦闘の交代タイムライン')}>{fieldStarts.map((start,index)=>{const end=fieldStarts[index+1]?.time??result.duration;return <span key={index} style={{flexGrow:Math.max(0,end-start.time),background:memberColor(start.key)}} title={`${memberName(start.key)} · ${start.time.toFixed(1)}–${end.toFixed(1)}s`}/>})}</div><div className="dps-chart-label"><span>0s</span><span className="damage-legend">● {tr('평균 누적 피해','Mean cumulative damage','平均累積ダメージ')}</span><span>{result.duration}s</span></div><div className="party-chart-legend">{characters.map(character=><span key={character.id}><i style={{background:color(character.element)}}/>{name('characters',character.id)}</span>)}</div></div></section>
+      <section className="card"><h2 className="section-title">{tr('캐릭터별 피해량과 행동 횟수','Damage and actions by character','キャラクター別ダメージと行動回数')}</h2><div className="party-result-scroll"><table className="dps-breakdown party-result-table"><thead><tr><th>{tr('캐릭터','Character','キャラクター')}</th><th>DPS</th><th>{tr('총 피해량','Damage','ダメージ')}</th><th>{tr('비중','Share','割合')}</th><th>{tr('필드 시간','Field time','出場時間')}</th><th>N / E / Q</th></tr></thead><tbody>{result.members.map(member=>{const share=result.total?member.damage/result.total*100:0;return <tr key={member.key}><th><span className="dps-breakdown-name" style={{'--element':memberColor(member.key)} as React.CSSProperties}><span className="dot"/>{memberName(member.key)}</span></th><td>{format(member.dps)}</td><td>{format(member.damage)}</td><td><div className="party-share"><span>{share.toFixed(1)}%</span><i style={{width:`${Math.min(100,share)}%`,background:memberColor(member.key)}}/></div></td><td>{member.fieldTime.toFixed(1)}s</td><td>{average(member.castCounts.N)} / {average(member.castCounts.E)} / {average(member.castCounts.Q)}</td></tr>})}</tbody></table></div></section>
+      <section className="card"><h2 className="section-title">{tr('원소 반응','Elemental reactions','元素反応')} <span className="dps-count">{average(reactionCount)} {tr('회 평균','avg.','回平均')}</span></h2>{result.reactions.length?<div className="party-reactions">{result.reactions.map(reaction=><div key={reaction.name}><strong>{reactionName(reaction.name)}</strong><span>{average(reaction.count)} {tr('회','times','回')}</span><small>{result.members.flatMap(member=>member.reactions.filter(r=>r.name===reaction.name).map(r=>`${memberName(member.key)} ${average(r.count)}`)).join(' · ')}</small></div>)}</div>:<p className="party-rotation-note">{tr('이번 전투에서는 원소 반응이 발생하지 않았습니다.','No elemental reactions occurred in this simulation.','この戦闘では元素反応が発生しませんでした。')}</p>}</section>
+      <section className="card"><h2 className="section-title">{tr('E/Q 사용 기록 (대표 샘플)','E/Q casts (sample)','E/Q使用履歴（サンプル）')}</h2><div className="dps-log">{events.map((event,index)=>{
+        const skippedE=event.action==='E-skip'
+        const skippedQ=event.action==='Q-skip'
+        const skipped=skippedE||skippedQ
+        const label=skippedE?tr('E 건너뜀','E skipped','Eスキップ'):tr('Q 건너뜀','Q skipped','Qスキップ')
+        return <div key={index}><strong>{event.time.toFixed(2)}s</strong><span style={{color:memberColor(event.key)}}>{memberName(event.key)} · {skipped?`${label} (${event.stepNumber}${tr('번',' step','番')})`:event.action}</span><small>{skippedE?tr('발동 조건 미충족','Cast unavailable','発動条件未達'):event.cost>0?`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}${skippedQ&&event.energy>=event.cost?` · ${tr('발동 조건 미충족','Cast unavailable','発動条件未達')}`:''}`:''}</small></div>
+      })}</div></section>
+      <section className="card"><h2 className="section-title">{tr('피해원별 상세 피해량','Detailed damage sources','ダメージ源の詳細')}</h2><div className="party-source-details">{result.members.map(member=><details key={member.key} open={expanded||undefined}><summary>{memberName(member.key)} <strong>{format(member.damage)}</strong></summary><table className="dps-breakdown dps-source-table"><thead><tr><th>{tr('피해원','Damage source','ダメージ源')}</th><th>{tr('적중 횟수','Hits','命中回数')}</th><th>{tr('피해량','Damage','ダメージ')}</th></tr></thead><tbody>{member.sources.map(source=>{const label=localizeCharacterDamageSource(source,tr,member.key);return <tr key={source.name}><th title={label}>{label}</th><td>{average(source.hits)}</td><td>{format(source.damage)}</td></tr>})}</tbody></table></details>)}</div></section>
+    </>
   return <div className="dps-page">
     <div className="dps-heading"><button className="back-button" onClick={onBack}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button><h1>{tr('파티 DPS','Party DPS','パーティDPS')}</h1><p>{tr('선택 순서에 따라 교대하며 스킬, 원소 반응, 파티 버프와 원소 공명을 계산합니다.','Calculate skills, elemental reactions, party buffs and resonance with ordered character swaps.','選択順に交代し、スキル・元素反応・パーティバフ・元素共鳴を計算します。')}</p></div>
     <section className="card">
-      <div className="dps-panel-heading"><h2 className="section-title"><Repeat2 size={18}/>{tr('딜 사이클','Rotation','ローテーション')} <span className="dps-count">{members.length} / 4</span></h2><div className="party-card-actions"><button onClick={()=>void savePartyCard()} disabled={savingCard}><ArrowDownToLine size={16}/>{savingCard?tr('저장 중…','Saving…','保存中…'):tr('파티 카드 저장','Save party card','パーティカードを保存')}</button><button onClick={onEdit}>{tr('파티 변경','Change party','パーティ変更')}</button></div></div>
+      <div className="dps-panel-heading"><h2 className="section-title"><Repeat2 size={18}/>{tr('딜 사이클','Rotation','ローテーション')} <span className="dps-count">{members.length} / 4</span></h2><div className="party-card-actions"><button onClick={()=>void savePartyCard('card')} disabled={savingCard!==null}><ArrowDownToLine size={16}/>{savingCard==='card'?tr('저장 중…','Saving…','保存中…'):tr('파티 카드 저장','Save party card','パーティカードを保存')}</button><button onClick={()=>void savePartyCard('all')} disabled={savingCard!==null||!result}><ArrowDownToLine size={16}/>{savingCard==='all'?tr('저장 중…','Saving…','保存中…'):tr('모두 저장','Save all','すべて保存')}</button><button onClick={onEdit}>{tr('파티 변경','Change party','パーティ変更')}</button></div></div>
       {cardStatus&&<p className="notice" role="status">{tr(...cardStatus)}</p>}
-      <PartyCard members={members} metrics={metrics} tr={tr} name={name} color={color} captureRef={partyCard}/>
+      <PartyCard members={members} metrics={metrics} tr={tr} name={name} color={color} captureRef={partyCard}>
+        {savingCard==='all'&&<div className="dps-page party-card-report">
+          <section className="card">
+            <h2 className="section-title"><Repeat2 size={18}/>{tr('딜 사이클','Rotation','ローテーション')} · {customMode?tr('커스텀 싸이클','Custom cycle','カスタムサイクル'):tr('기본 싸이클','Basic cycle','基本サイクル')}</h2>
+            <div className="party-report-rotation">
+              {members.map((member,index)=>{
+                const role=getPartyMemberRole(member)
+                return <div key={member.character.id}>
+                  <strong style={{color:color(member.character.element)}}>{index+1}. {name('characters',member.character.id)}</strong>
+                  {role&&<small>{role==='main'?tr('메인딜','Main DPS','メインDPS'):role==='sub'?tr('서브딜','Sub DPS','サブDPS'):tr('서포터','Support','サポート')}</small>}
+                  {!customMode&&<span>{tr(...getPartyAttackPattern(member.character,options.useNormals,role))}</span>}
+                </div>
+              })}
+            </div>
+            {customMode&&<div className="party-cycle-sections">
+              {cycleSections.map(section=><section className="party-cycle-section" key={section}>
+                <h4>{section==='startupCycle'?tr('시동 싸이클','Startup cycle','始動サイクル'):tr('반복 싸이클','Repeating cycle','反復サイクル')}</h4>
+                <ol className="party-report-steps" start={section==='customCycle'?startupCycle.length+1:1}>
+                  {cycles[section].map((step,index)=><li key={index}>
+                    <strong>{step.memberIndex===null?'—':name('characters',members[step.memberIndex]?.character.id)}</strong> · {step.action===null?'—':tr(customCycleActions[step.action][0],customCycleActions[step.action][1],customCycleActions[step.action][2])}{isRepeatableCustomCycleAction(step.action)&&` ×${getCustomCycleRepeatCount(step)}`}
+                  </li>)}
+                </ol>
+                {!cycles[section].length&&<small>—</small>}
+              </section>)}
+            </div>}
+          </section>
+          <section className="card">
+            <h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
+            <dl className="dps-conditions">
+              <div><dt>{tr('측정 시간 (초)','Duration (s)','測定時間 (秒)')}</dt><dd>{options.duration}s</dd></div>
+              <div><dt>{tr('적 레벨','Enemy level','敵レベル')}</dt><dd>{options.enemyLevel}</dd></div>
+              <div><dt>{tr('적 내성 (%)','Enemy RES (%)','敵耐性 (%)')}</dt><dd>{options.resistance}%</dd></div>
+              <div><dt>{tr('파티 전원 원소 에너지 가득 충전','Start all members with full energy','全員の元素エネルギー満タンで開始')}</dt><dd>{options.fullEnergy?tr('사용','On','オン'):tr('미사용','Off','オフ')}</dd></div>
+              {!customMode&&<div><dt>{tr('스킬 사이 일반/강공격 사용','Use normal/charged attacks between skills','スキル間に通常・重撃を使用')}</dt><dd>{options.useNormals?tr('사용','On','オン'):tr('미사용','Off','オフ')}</dd></div>}
+            </dl>
+          </section>
+          {renderResults(true)}
+        </div>}
+      </PartyCard>
       <fieldset className="dps-fieldset" disabled={running}>
         <div className="party-cycle-mode" role="group" aria-label={tr('싸이클 방식','Rotation mode','ローテーション方式')}>
           <button type="button" aria-pressed={!customMode} onClick={()=>updateCycle({cycleMode:'basic'})}>{tr('기본 싸이클','Basic cycle','基本サイクル')}</button>
@@ -413,19 +465,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       {running&&<progress className="dps-progress" value={progress||undefined} max={ITERATIONS}/>}{error&&<p className="dps-warning" role="alert">{tr('시뮬레이션 오류','Simulation error','シミュレーションエラー')} · {error}</p>}
     </section>
     <div className="dps-metrics">{metrics.map(([label,value],index)=><section className={'card dps-metric'+(index===0?' dps-metric-primary':'')} key={label}><h2>{label}</h2><strong>{value}</strong></section>)}</div>
-    {result&&<>
-      <section className="card"><h2 className="section-title">{tr('시간별 누적 피해와 교대','Cumulative damage and swaps','累積ダメージと交代')}</h2><div className="dps-chart"><svg viewBox="0 0 700 200" role="img" aria-label={tr('시간별 누적 파티 피해량','Party cumulative damage over time','時間別パーティ累積ダメージ')} preserveAspectRatio="none"><path d="M 0 199 H 700 M 0 100 H 700 M 0 1 H 700" stroke="#485568" strokeDasharray="5 5" fill="none"/><polyline points={result.timeline.map(point=>`${point.time/result.duration*700},${199-point.damage/max*198}`).join(' ')} stroke="#e9bc83" strokeWidth="3" fill="none"/></svg><div className="party-field-timeline" aria-label={tr('대표 전투 교대 타임라인','Sample field-time timeline','代表戦闘の交代タイムライン')}>{fieldStarts.map((start,index)=>{const end=fieldStarts[index+1]?.time??result.duration;return <span key={index} style={{flexGrow:Math.max(0,end-start.time),background:memberColor(start.key)}} title={`${memberName(start.key)} · ${start.time.toFixed(1)}–${end.toFixed(1)}s`}/>})}</div><div className="dps-chart-label"><span>0s</span><span className="damage-legend">● {tr('평균 누적 피해','Mean cumulative damage','平均累積ダメージ')}</span><span>{result.duration}s</span></div><div className="party-chart-legend">{characters.map(character=><span key={character.id}><i style={{background:color(character.element)}}/>{name('characters',character.id)}</span>)}</div></div></section>
-      <section className="card"><h2 className="section-title">{tr('캐릭터별 피해량과 행동 횟수','Damage and actions by character','キャラクター別ダメージと行動回数')}</h2><div className="party-result-scroll"><table className="dps-breakdown party-result-table"><thead><tr><th>{tr('캐릭터','Character','キャラクター')}</th><th>DPS</th><th>{tr('총 피해량','Damage','ダメージ')}</th><th>{tr('비중','Share','割合')}</th><th>{tr('필드 시간','Field time','出場時間')}</th><th>N / E / Q</th></tr></thead><tbody>{result.members.map(member=>{const share=result.total?member.damage/result.total*100:0;return <tr key={member.key}><th><span className="dps-breakdown-name" style={{'--element':memberColor(member.key)} as React.CSSProperties}><span className="dot"/>{memberName(member.key)}</span></th><td>{format(member.dps)}</td><td>{format(member.damage)}</td><td><div className="party-share"><span>{share.toFixed(1)}%</span><i style={{width:`${Math.min(100,share)}%`,background:memberColor(member.key)}}/></div></td><td>{member.fieldTime.toFixed(1)}s</td><td>{average(member.castCounts.N)} / {average(member.castCounts.E)} / {average(member.castCounts.Q)}</td></tr>})}</tbody></table></div></section>
-      <section className="card"><h2 className="section-title">{tr('원소 반응','Elemental reactions','元素反応')} <span className="dps-count">{average(reactionCount)} {tr('회 평균','avg.','回平均')}</span></h2>{result.reactions.length?<div className="party-reactions">{result.reactions.map(reaction=><div key={reaction.name}><strong>{reactionName(reaction.name)}</strong><span>{average(reaction.count)} {tr('회','times','回')}</span><small>{result.members.flatMap(member=>member.reactions.filter(r=>r.name===reaction.name).map(r=>`${memberName(member.key)} ${average(r.count)}`)).join(' · ')}</small></div>)}</div>:<p className="party-rotation-note">{tr('이번 전투에서는 원소 반응이 발생하지 않았습니다.','No elemental reactions occurred in this simulation.','この戦闘では元素反応が発生しませんでした。')}</p>}</section>
-      <section className="card"><h2 className="section-title">{tr('E/Q 사용 기록 (대표 샘플)','E/Q casts (sample)','E/Q使用履歴（サンプル）')}</h2><div className="dps-log">{events.map((event,index)=>{
-        const skippedE=event.action==='E-skip'
-        const skippedQ=event.action==='Q-skip'
-        const skipped=skippedE||skippedQ
-        const label=skippedE?tr('E 건너뜀','E skipped','Eスキップ'):tr('Q 건너뜀','Q skipped','Qスキップ')
-        return <div key={index}><strong>{event.time.toFixed(2)}s</strong><span style={{color:memberColor(event.key)}}>{memberName(event.key)} · {skipped?`${label} (${event.stepNumber}${tr('번',' step','番')})`:event.action}</span><small>{skippedE?tr('발동 조건 미충족','Cast unavailable','発動条件未達'):event.cost>0?`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}${skippedQ&&event.energy>=event.cost?` · ${tr('발동 조건 미충족','Cast unavailable','発動条件未達')}`:''}`:''}</small></div>
-      })}</div></section>
-      <section className="card"><h2 className="section-title">{tr('피해원별 상세 피해량','Detailed damage sources','ダメージ源の詳細')}</h2><div className="party-source-details">{result.members.map(member=><details key={member.key}><summary>{memberName(member.key)} <strong>{format(member.damage)}</strong></summary><table className="dps-breakdown dps-source-table"><thead><tr><th>{tr('피해원','Damage source','ダメージ源')}</th><th>{tr('적중 횟수','Hits','命中回数')}</th><th>{tr('피해량','Damage','ダメージ')}</th></tr></thead><tbody>{member.sources.map(source=>{const label=localizeCharacterDamageSource(source,tr,member.key);return <tr key={source.name}><th title={label}>{label}</th><td>{average(source.hits)}</td><td>{format(source.damage)}</td></tr>})}</tbody></table></details>)}</div></section>
-    </>}
+    {renderResults()}
     <section className="card dps-notes"><h2 className="section-title">{tr('계산 기준','Calculation assumptions','計算条件')}</h2><p>{tr('gcsim에서 파티원 사이의 원소 부착과 반응, 오프필드 피해, 에너지 입자 분배, 버프 지속 시간, 무기 및 성유물 조건부 효과와 원소 공명을 계산합니다.','gcsim calculates party elemental application, reactions, off-field damage, particle sharing, buff durations, equipment effects and resonance.','gcsimで元素付着・元素反応・控えダメージ・元素粒子分配・バフ持続・装備効果・元素共鳴を計算します。')}</p><p>{tr('단일 적, 외부 원소·적 공격·드롭 입자 없음. 32회 반복 평균이며 자동 행동은 캐릭터별 최적 로테이션과 차이가 있을 수 있습니다. 운명의 자리에 따른 특성 보너스는 자동 적용됩니다.','Single target, no external aura, enemy attacks or dropped particles. Mean of 32 runs; the automatic rotation may differ from optimal play. Constellation talent bonuses apply automatically.','単一敵、外部元素・敵攻撃・ドロップ粒子なし。32回の平均で、自動ローテーションは最適な行動と異なる場合があります。命ノ星座の天賦ボーナスは自動適用されます。')}</p>{coverageWarnings.length>0&&<p className="dps-warning">{tr('일부 장비 효과 미지원 또는 부분 적용','Some equipment effects are unsupported or partial','一部装備効果は未対応または部分対応')} · {coverageWarnings.map(({character,id})=>`${name('characters',character)}: ${name('sets',id)}`).join(', ')}</p>}<a href={`https://github.com/genshinsim/gcsim/tree/${ENGINE_COMMIT}`} target="_blank" rel="noreferrer">gcsim · {ENGINE_COMMIT.slice(0,7)}</a> · <a href={`${import.meta.env.BASE_URL}gcsim/LICENSE.txt`} target="_blank" rel="noreferrer">GNU AGPL v3+</a> · <a href={`${import.meta.env.BASE_URL}gcsim/NOTICE.md`} target="_blank" rel="noreferrer">{tr('엔진 수정 소스','Engine source modifications','エンジン修正ソース')}</a></section>
   </div>
 }

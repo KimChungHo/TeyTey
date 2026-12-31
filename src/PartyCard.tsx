@@ -1,4 +1,4 @@
-import type {CSSProperties, Ref} from 'react'
+import type {CSSProperties, Ref, ReactNode} from 'react'
 import {Gem, Sparkles, Swords, Zap} from 'lucide-react'
 import {format, type Artifact} from './data'
 import type {PartyMemberOptions} from './gcsim'
@@ -12,12 +12,13 @@ type Props={
   name:(group:CatalogGroup,id:number|undefined)=>string
   color:(element:string)=>string
   captureRef:Ref<HTMLDivElement>
+  children?:ReactNode
 }
 
 const statIds=[2000,2001,2002,28,20,22,23]
 const talentIcons=[Swords,Sparkles,Zap]
 
-export function PartyCard({members,metrics,tr,name,color,captureRef}:Props){
+export function PartyCard({members,metrics,tr,name,color,captureRef,children}:Props){
   return <div className="party-card-offscreen" aria-hidden="true">
     <div className="party-card-image" ref={captureRef}>
       {members.map(({character,talents})=>{
@@ -77,6 +78,7 @@ export function PartyCard({members,metrics,tr,name,color,captureRef}:Props){
           <strong>{value}</strong>
         </div>)}
       </div>
+      {children}
     </div>
   </div>
 }
