@@ -19,7 +19,7 @@ export function CharacterPresets({scope,characters,party,tr,characterName,onLoad
   const [status,setStatus]=useState<LocalizedText>()
   const [busy,setBusy]=useState(false)
   const filteredCharacters=characters.filter(c=>characterName(c.id).toLowerCase().includes(characterQuery.trim().toLowerCase()))
-  const filteredPresets=presets.filter(p=>p.name.toLowerCase().includes(presetQuery.trim().toLowerCase()))
+  const filteredPresets=presets.filter(p=>p.name.toLowerCase().includes(presetQuery.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name,'ko'))
   const members=slots.map(id=>characters.find(c=>c.id===id)).filter((c):c is Character=>!!c)
   const selected=filteredPresets.find(p=>p.key===selectedKey)
   const trimmedName=presetName.trim()
