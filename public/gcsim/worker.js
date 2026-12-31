@@ -107,11 +107,11 @@ function summarizeParty(statistics, sample, request) {
     const state=states[log.char_index];
     const time=log.frame/60;
     if (time<0 || time>duration) continue;
-    if (log.event==='user' && log.msg?.startsWith('teytey-q-skip|')) {
+    if (log.event==='user' && (log.msg?.startsWith('teytey-q-skip|') || log.msg?.startsWith('teytey-e-skip|'))) {
       const [,step,key,energy]=log.msg.split('|');
       const member=states.find(state=>state.key===key);
       if (member && Number.isFinite(Number(energy))) {
-        events.push({time,key,action:'Q-skip',energy:Number(energy),cost:member.cost,stepNumber:Number(step)});
+        events.push({time,key,action:log.msg.startsWith('teytey-e-skip|')?'E-skip':'Q-skip',energy:Number(energy),cost:member.cost,stepNumber:Number(step)});
       }
       continue;
     }
