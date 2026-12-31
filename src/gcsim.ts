@@ -206,11 +206,21 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
   const active=(name:string,body?:string)=>attacks(window(status(name),body))
   const special=(id:SpecialActionId)=>buildSpecialAction(id,key,burst)
 
+  if(key==='anastasya'){
+    if(combatRole!=='main')return rotation(cast('skill','[hold=0]'),['E 터치 → 교대','Tap E → swap','E短押し → 交代'])
+    const honor='.anastasya.honor'
+    const doom='.anastasya.doom'
+    const honorActions=`if ${doom} { ${stateCast(doom,'skill','[hold=0]')} } else { ${useNormals?stateAttack(`${honor} && !${doom}`):'sleep(12);'} }`
+    return rotation(
+      cast('skill','[hold=1]',`${attacks(normals(9))} ${Q} ${window(honor,honorActions)}`),
+      ['E 홀드 → 평타 9회 → 사용 가능 시 Q → 명예 형태 종료까지 평타, 파티원 봉인 해제 시 특수 E → 교대','Hold E → 9 normals → Q when ready → normals during Honor, special E when allies unseal → swap','E長押し → 通常攻撃9回 → 使用可能時にQ → 名誉形態中は通常攻撃、味方の封印解除時に特殊E → 交代'],
+      ['E 홀드 → 사용 가능 시 Q → 명예 형태 종료까지 대기, 파티원 봉인 해제 시 특수 E → 교대','Hold E → Q when ready → wait during Honor, special E when allies unseal → swap','E長押し → 使用可能時にQ → 名誉形態終了まで待機、味方の封印解除時に特殊E → 交代'],
+    )
+  }
+
   if(combatRole==='support')switch(key){
     case 'mavuika':
       return rotation(`${E} ${Q}`,['E 짧게 누르기 → 사용 가능 시 Q로 피해 보너스 제공 → 교대','Tap E → Q when ready for DMG Bonus → swap','E短押し → 使用可能時にQでダメージバフ → 交代'])
-    case 'anastasya':
-      return rotation(`${E} ${Q}`,['봉인 해제 상태에서 E 짧게 누르기 → Q로 파티 버프 → 교대','Tap E while unsealed → Q for party buff → swap','封印解除中にE短押し → Qでパーティバフ → 交代'])
     case 'raidenshogun':
       return rotation(
         `${E} ${Q} ${active('raidenburst')}`,
@@ -906,16 +916,6 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       return rotation(
         `${cast('skill','[hold=1]')} ${Q}`,
         ["E 홀드 → Q","Hold E → Q","E長押し → Q"],
-      )
-    case 'anastasya':
-      if(combatRole==='main')return rotation(
-        cast('skill','[hold=1]',`${Q} ${window('.anastasya.honor')}`),
-        ['E 홀드 → 사용 가능 시 Q → E 강화 상태 종료까지 평타','Hold E → Q when ready → normal attacks until enhanced state ends','E長押し → 使用可能時にQ → 強化状態終了まで通常攻撃'],
-        ['E 홀드 → 사용 가능 시 Q → E 강화 상태 종료까지 대기','Hold E → Q when ready → wait until enhanced state ends','E長押し → 使用可能時にQ → 強化状態終了まで待機'],
-      )
-      return rotation(
-        `${E} ${Q}`,
-        ['봉인 해제 상태에서 E 짧게 누르기 → Q','Tap E → Q while unsealed','封印解除中にE短押し → Q'],
       )
     case 'yumemizukimizuki':
       return rotation(

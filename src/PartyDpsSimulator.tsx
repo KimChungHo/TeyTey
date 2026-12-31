@@ -319,11 +319,10 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
             const skillFormRole=character.id===MAVUIKA_ID||character.id===ANASTASYA_ID
             const original=initialTalentLevels(character)
             const modified=talentFields.some(({key})=>original[key]!==talents[key])
-            const explicitAnastasyaSkill=customMode&&character.id===ANASTASYA_ID
-            const note:LocalizedText|undefined=explicitAnastasyaSkill?['E 터치로 자애 형태, E 홀드로 명예 형태를 선택합니다. 공격 타이밍, 봉인 및 일부 돌파·별 반응 효과는 근사입니다.','Tap E selects Love form and hold E selects Honor form. Attack timing, sealing and some constellation and Stellar effects are approximate.','E短押しで慈愛形態、E長押しで名誉形態を選択します。攻撃タイミング・封印・一部の命ノ星座と星反応効果は近似です。']:getCharacterSimulationNote(character.id,combatRole)
+            const note=getCharacterSimulationNote(character.id,combatRole)
             return <article className="party-combat-member" key={character.id} style={{'--element':color(character.element)} as React.CSSProperties}>
               <div className="party-member-header"><div className="party-member-avatar" data-rarity={character.rarity}>{character.icon?<img src={character.icon} alt=""/>:<Sparkles size={26}/>}<span>{index+1}</span></div><div><h3>{name('characters',character.id)}</h3><small>Lv. {character.level} · C{character.actived_constellation_num}</small><p>{name('weapons',character.weapon?.id)} · R{character.weapon?.affix_level??'—'}</p></div></div>
-              {combatRole&&!explicitAnastasyaSkill&&<label className="party-role-control">{tr('전투 역할','Combat role','戦闘ロール')}<select value={combatRole} disabled={availableRoles.length===1} onChange={e=>{const role=availableRoles.find(value=>value===e.target.value);if(role)updateMember(index,{combatRole:role})}}>
+              {combatRole&&<label className="party-role-control">{tr('전투 역할','Combat role','戦闘ロール')}<select value={combatRole} disabled={availableRoles.length===1} onChange={e=>{const role=availableRoles.find(value=>value===e.target.value);if(role)updateMember(index,{combatRole:role})}}>
                 {availableRoles.includes('main')&&<option value="main">{skillFormRole?tr('메인딜 (E 홀드)','Main DPS (hold E)','メインDPS（E長押し）'):tr('메인딜','Main DPS','メインDPS')}</option>}
                 {availableRoles.includes('sub')&&<option value="sub">{skillFormRole?tr('서브딜 (E 짧게 누르기)','Sub DPS (tap E)','サブDPS（E短押し）'):tr('서브딜','Sub DPS','サブDPS')}</option>}
                 {availableRoles.includes('support')&&<option value="support">{skillFormRole?tr('서포터 (E 짧게 누르기)','Support (tap E)','サポート（E短押し）'):tr('서포터','Support','サポート')}</option>}

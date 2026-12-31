@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..ec633ac
 --- /dev/null
 +++ b/internal/characters/anastasya/anastasya.go
-@@ -0,0 +1,430 @@
+@@ -0,0 +1,465 @@
 +package anastasya
 +
 +import (
@@ -26,6 +26,7 @@ index 0000000..ec633ac
 +	*tmpl.Character
 +	crownUntil, crownSrc, burstUntil, sealedUntil, accoladeUntil int
 +	honorUntil, honorSealedUntil                                 int
++	doomCount, doomUsed                                           int
 +	triumphReady, sealPending                                    bool
 +}
 +
@@ -185,7 +186,14 @@ index 0000000..ec633ac
 +	return nil
 +}
 +
++func (c *char) doomReady() bool {
++	return c.Core.F < c.honorUntil && c.Core.F >= c.honorSealedUntil && c.doomUsed < c.doomCount
++}
++
 +func (c *char) Condition(fields []string) (any, error) {
++	if len(fields) > 0 && fields[0] == "doom" {
++		return c.doomReady(), nil
++	}
 +	if len(fields) > 0 && fields[0] == "sealed" {
 +		return c.Core.F < c.sealedUntil, nil
 +	}
@@ -198,6 +206,12 @@ index 0000000..ec633ac
 +func (c *char) ActionReady(a action.Action, p map[string]int) (bool, action.Failure) {
 +	if a == action.ActionBurst && ((c.Core.F >= c.crownUntil && c.Core.F >= c.honorUntil) || c.triumphReady) {
 +		return false, action.BurstCD
++	}
++	if a == action.ActionSkill && c.Core.F < c.honorUntil {
++		if c.doomReady() {
++			return true, action.NoFailure
++		}
++		return false, action.SkillCD
 +	}
 +	if a == action.ActionSkill && c.triumphReady && c.Core.F >= c.sealedUntil {
 +		return true, action.NoFailure
@@ -292,6 +306,22 @@ index 0000000..ec633ac
 +}
 +
 +func (c *char) Skill(p map[string]int) (action.Info, error) {
++	if c.doomReady() {
++		lvl := c.TalentLvlBurst()
++		scale := 1.0
++		if c.StatusIsActive("anastasya-honor-c2") {
++			scale = 1.30
++		}
++		if c.doomUsed == 0 {
++			for i := 0; i < 5; i++ {
++				c.hit("Palestar Edict: Doom", attacks.AttackTagElementalArt, attributes.Cryo, burstParams[9][lvl]*scale, 10+i*5)
++			}
++		}
++		param := 10 + 2*c.doomUsed
++		c.stellarHit("Palestar Edict: Doom", burstParams[param][lvl]*scale, burstParams[param+1][lvl]*scale, 35, true)
++		c.doomUsed++
++		return actionInfo(action.SkillState, 45), nil
++	}
 +	if c.triumphReady && c.Core.F >= c.sealedUntil {
 +		c.triumphReady = false
 +		q := c.TalentLvlBurst()
@@ -318,6 +348,9 @@ index 0000000..ec633ac
 +		c.burstUntil = 0
 +		c.sealPending = false
 +		c.honorUntil = c.Core.F + 15*60
++		c.honorSealedUntil = 0
++		c.doomCount = 0
++		c.doomUsed = 0
 +		c.accoladeUntil = c.Core.F + 20*60
 +		c.ResetNormalCounter()
 +		if c.Base.Cons >= 2 {
@@ -364,6 +397,8 @@ index 0000000..ec633ac
 +		c.SetCDWithDelay(action.ActionBurst, 18*60, 0)
 +		c.honorUntil += 14 * 60
 +		c.honorSealedUntil = c.Core.F + 14*60
++		c.doomCount = min(3, len(c.Core.Player.Chars())-1)
++		c.doomUsed = 0
 +		c.accoladeUntil = max(c.accoladeUntil, c.honorSealedUntil+8*60)
 +		return actionInfo(action.BurstState, 80), nil
 +	}
