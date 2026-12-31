@@ -334,7 +334,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
       if(value?.type==='teytey-backup'){
         const backup=parseWorkspaceBackup(value)
         setPendingBackup(backup)
-        setBackupSections(workspaceBackupSections.filter(section=>section!=='snapshot'||backup.snapshot!==null))
+        setBackupSections(backup.snapshot?['snapshot']:[])
         setBackupError('')
         backupDialog.current?.showModal()
         return
