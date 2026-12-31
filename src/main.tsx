@@ -16,10 +16,17 @@ import {applyEdit, artifactTemplates, editFields, replaceArtifact, weaponTemplat
 import {maxWeaponLevel,maxWeaponRefinement,setWeaponLevel,setWeaponRefinement} from './weaponStats'
 import {ArtifactEditor} from './ArtifactEditor'
 import {CharacterPresets} from './CharacterPresets'
-import {exportWorkspaceBackup,restoreWorkspaceBackup} from './workspaceBackup'
+import {exportWorkspaceBackup,parseWorkspaceBackup,restoreWorkspaceBackup,workspaceBackupSections,type WorkspaceBackup,type WorkspaceBackupSection} from './workspaceBackup'
 import './style.css'
 
 const elements: Record<string, [string,string]> = { Pyro:['불','#f5a171'], Hydro:['물','#63c4e9'], Electro:['번개','#c69aea'], Cryo:['얼음','#a0dae4'], Anemo:['바람','#83d8bc'], Geo:['바위','#eac67f'], Dendro:['풀','#b6d77a'] }
+const backupSectionLabels:Record<WorkspaceBackupSection,LocalizedText>={
+  snapshot:['캐릭터 및 장비 원본 데이터','Original character and equipment data','キャラクター・装備の元データ'],
+  catalogs:['언어 사전','Language catalogs','言語辞書'],
+  edits:['캐릭터 수정 정보','Character edits','キャラクター編集情報'],
+  partyPresets:['파티 프리셋','Party presets','パーティプリセット'],
+  partyCycles:['전투 커스텀 패턴','Custom combat cycles','カスタム戦闘サイクル'],
+}
 const LanguageContext=createContext<Language>('ko')
 function useLabels(){
   const language=useContext(LanguageContext)
@@ -257,6 +264,10 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const [status,setStatus]=useState<LocalizedText>(['저장된 데이터를 확인하는 중…','Checking saved data…','保存されたデータを確認中…'])
   const [ready,setReady]=useState(false)
   const [backupBusy,setBackupBusy]=useState(false)
+  const backupDialog=useRef<HTMLDialogElement>(null)
+  const [pendingBackup,setPendingBackup]=useState<WorkspaceBackup|null>(null)
+  const [backupSections,setBackupSections]=useState<WorkspaceBackupSection[]>([])
+  const [backupError,setBackupError]=useState('')
   const input=useRef<HTMLInputElement>(null), card=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     async function init() {
@@ -321,18 +332,38 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
       const value=JSON.parse(await file.text())
       if(value?.type==='genshin-catalogs'){await saveCatalogs(value.catalogs);setStatus(['언어 사전 가져오기 완료','Language catalogs imported','言語辞書のインポート完了']);return}
       if(value?.type==='teytey-backup'){
-        const restoredEdits=await restoreWorkspaceBackup(value)
-        const restoredDemo=!useViewer.getState().data
-        setEdits(Object.fromEntries(restoredEdits.map(edit=>[edit.key,edit])))
-        switchDemo(restoredDemo)
-        setEditing(restoredEdits.some(edit=>edit.scope===(restoredDemo?'demo':'personal')))
-        setStatus(['백업 복원 완료','Backup restored','バックアップの復元完了'])
+        const backup=parseWorkspaceBackup(value)
+        setPendingBackup(backup)
+        setBackupSections(workspaceBackupSections.filter(section=>section!=='snapshot'||backup.snapshot!==null))
+        setBackupError('')
+        backupDialog.current?.showModal()
         return
       }
       await saveSnapshot(value);switchDemo(false);setStatus(['JSON 가져오기 완료','JSON imported','JSONのインポート完了'])
     }
     catch(e){setStatus(['가져오기 실패 · '+(e instanceof Error?e.message:'파일을 확인하세요.'),'Import failed · '+(e instanceof Error?e.message:'Check the file.'),'インポートに失敗しました · '+(e instanceof Error?e.message:'ファイルを確認してください。')])}
     finally{setBackupBusy(false);if(input.current) input.current.value=''}
+  }
+  async function confirmBackupRestore(){
+    if(!pendingBackup||!backupSections.length||backupBusy)return
+    setBackupBusy(true)
+    setBackupError('')
+    try{
+      const restoredEdits=await restoreWorkspaceBackup(pendingBackup,backupSections)
+      const restoredSnapshot=backupSections.includes('snapshot')&&pendingBackup.snapshot!==null
+      if(restoredSnapshot){
+        switchDemo(false)
+        if(!demoMode)setEditing(editing)
+      }
+      if(backupSections.includes('edits')){
+        setEdits(Object.fromEntries(restoredEdits.map(edit=>[edit.key,edit])))
+        setEditing(restoredEdits.some(edit=>edit.scope===(restoredSnapshot?'personal':scope)))
+      }
+      if(backupSections.includes('edits')||backupSections.includes('partyCycles'))setModeRevision(value=>value+1)
+      setStatus(['선택한 백업 항목을 복원했습니다.','Selected backup items restored.','選択したバックアップ項目を復元しました。'])
+      backupDialog.current?.close()
+    }catch(e){setBackupError(e instanceof Error?e.message:tr('백업을 복원하지 못했습니다.','Could not restore backup.','バックアップを復元できませんでした。'))}
+    finally{setBackupBusy(false)}
   }
   const chars=(data?.characters ?? []).filter(c=>
     (!elementFilter.length||elementFilter.includes(c.element)) &&
@@ -406,6 +437,20 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
       </button>)}</div>:<div className="blank"><Search size={32}/><h2>{tr('검색 결과가 없습니다','No search results','検索結果がありません')}</h2><p>{tr('검색어나 필터를 변경하세요.','Change the search or filters.','検索条件またはフィルターを変更してください。')}</p><button onClick={()=>{setQuery('');resetFilters()}}>{tr('전체 보기','Show all','すべて表示')}</button></div>}
     </section>:<div className="blank"><div className="blank-icon"><Flame size={38}/></div><h2>{ready?tr('캐릭터 정보를 가져오세요','Import character data','キャラクターデータをインポート'):tr('데이터를 불러오는 중','Loading data','データを読み込み中')}</h2><p>{tr('호요랩 원신 전적에서 확장 프로그램을 실행하거나 저장한 JSON을 선택하세요.','Run the extension on the HoYoLAB Battle Chronicle or select a saved JSON file.','HoYoLABの原神戦績で拡張機能を実行するか、保存済みのJSONを選択してください。')}</p><button className="primary" onClick={()=>input.current?.click()}><ArrowUpFromLine size={18}/> JSON {tr('가져오기','Import','インポート')}</button></div>}
     </>}
+    <dialog ref={backupDialog} className="filter-dialog" aria-labelledby="backup-title" onCancel={e=>{if(backupBusy)e.preventDefault()}} onClose={()=>setPendingBackup(null)}>
+      <div className="filter-dialog-body">
+        <div className="filter-dialog-heading"><h2 id="backup-title">{tr('백업 복원','Restore backup','バックアップ復元')}</h2><button type="button" disabled={backupBusy} onClick={()=>backupDialog.current?.close()} aria-label={tr('닫기','Close','閉じる')}><X size={20}/></button></div>
+        <fieldset disabled={backupBusy}>
+          <legend>{tr('복원할 항목을 선택하세요.','Select items to restore.','復元する項目を選択してください。')}</legend>
+          <p className="backup-restore-note">{tr('선택한 항목의 동일한 저장값은 덮어쓰고 나머지 데이터는 유지합니다.','Matching saved entries in selected items will be overwritten. All other data is kept.','選択した項目の一致する保存データを上書きし、それ以外のデータは保持します。')}</p>
+          <div className="filter-options backup-restore-options">
+            {workspaceBackupSections.map(section=><label key={section}><input type="checkbox" disabled={section==='snapshot'&&!pendingBackup?.snapshot} checked={backupSections.includes(section)} onChange={e=>setBackupSections(previous=>e.target.checked?[...previous,section]:previous.filter(item=>item!==section))}/>{tr(...backupSectionLabels[section])}</label>)}
+          </div>
+        </fieldset>
+        {backupError&&<p className="backup-restore-note" role="alert">{backupError}</p>}
+        <div className="filter-dialog-actions"><button type="button" disabled={backupBusy} onClick={()=>backupDialog.current?.close()}>{tr('취소','Cancel','キャンセル')}</button><button type="button" className="primary" disabled={backupBusy||!backupSections.length} onClick={()=>void confirmBackupRestore()}>{tr('복원','Restore','復元')}</button></div>
+      </div>
+    </dialog>
     <dialog ref={filterDialog} className="filter-dialog" aria-labelledby="filter-title" onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
       <div className="filter-dialog-body">
         <div className="filter-dialog-heading"><h2 id="filter-title">{tr('필터','Filters','フィルター')}</h2><button onClick={()=>filterDialog.current?.close()} aria-label={tr('닫기','Close','閉じる')}><X size={20}/></button></div>

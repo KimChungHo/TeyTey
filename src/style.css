@@ -66,6 +66,10 @@
 .filter-options label{display:flex;align-items:center;gap:9px;padding:12px 10px;border:1px solid #405069;border-radius:8px;background:#263345;cursor:pointer;min-width:0;font-size:14px}
 .filter-options label:has(input:checked){border-color:var(--option-color,#e9bc83);background:#384151;color:#f6e6d1}
 .filter-options input{width:15px;height:15px;flex:none;accent-color:#e9bc83;margin:0}
+.backup-restore-options{grid-template-columns:1fr}
+.backup-restore-options label:has(input:disabled){opacity:.55;cursor:default}
+.backup-restore-note{margin:0 0 14px;color:#b9c5d5;font-size:14px;line-height:1.5}
+.backup-restore-note[role=alert]{color:#ffb4a5;overflow-wrap:anywhere}
 .option-dot{width:8px;height:8px;background:var(--option-color);border-radius:50%;flex:none}
 .filter-dialog-actions{display:flex;gap:12px;margin-top:8px}
 .filter-dialog-actions button{flex:1;padding:12px}

@@ -19,6 +19,14 @@ const workspaceBackupSchema=z.object({
   partyCycles:partyCycleBackupSchema,
 })
 
+export const workspaceBackupSections=['snapshot','catalogs','edits','partyPresets','partyCycles'] as const
+export type WorkspaceBackupSection=typeof workspaceBackupSections[number]
+export type WorkspaceBackup=z.infer<typeof workspaceBackupSchema>
+
+export function parseWorkspaceBackup(input:unknown):WorkspaceBackup {
+  return workspaceBackupSchema.parse(input)
+}
+
 export async function exportWorkspaceBackup(){
   return db.transaction('r',db.snapshots,db.catalogs,db.edits,db.characterPresets,async()=>{
     const [snapshot,catalogs,edits,partyPresets]=await Promise.all([
@@ -31,19 +39,21 @@ export async function exportWorkspaceBackup(){
   })
 }
 
-export async function restoreWorkspaceBackup(input:unknown){
-  const backup=workspaceBackupSchema.parse(input)
+export async function restoreWorkspaceBackup(input:unknown,sections:readonly WorkspaceBackupSection[]=workspaceBackupSections){
+  const backup=parseWorkspaceBackup(input)
   const previousCycles=new Map<string,string|null>()
   try{
     await db.transaction('rw',db.snapshots,db.catalogs,db.edits,db.characterPresets,async()=>{
-      const existing=await db.catalogs.get('current')
-      const catalogs=mergeCatalogs(existing?.catalogs??{},backup.snapshot?legacyCatalogs(backup.snapshot):{},backup.catalogs)
-      await db.catalogs.put({key:'current',catalogs})
-      if(backup.snapshot)await db.snapshots.put({key:'current',data:backup.snapshot})
-      await db.edits.bulkPut(backup.edits)
-      await db.characterPresets.bulkPut(backup.partyPresets)
+      if(sections.includes('catalogs')){
+        const existing=await db.catalogs.get('current')
+        const catalogs=mergeCatalogs(existing?.catalogs??{},backup.snapshot?legacyCatalogs(backup.snapshot):{},backup.catalogs)
+        await db.catalogs.put({key:'current',catalogs})
+      }
+      if(sections.includes('snapshot')&&backup.snapshot)await db.snapshots.put({key:'current',data:backup.snapshot})
+      if(sections.includes('edits'))await db.edits.bulkPut(backup.edits)
+      if(sections.includes('partyPresets'))await db.characterPresets.bulkPut(backup.partyPresets)
       // Restore localStorage before IndexedDB commits, so a storage error aborts the transaction.
-      for(const [key,value] of Object.entries(backup.partyCycles)){
+      if(sections.includes('partyCycles'))for(const [key,value] of Object.entries(backup.partyCycles)){
         const previous=localStorage.getItem(key)
         localStorage.setItem(key,JSON.stringify(value))
         previousCycles.set(key,previous)
@@ -60,7 +70,7 @@ export async function restoreWorkspaceBackup(input:unknown){
   const [snapshot,catalogs,edits]=await Promise.all([
     db.snapshots.get('current'),db.catalogs.get('current'),db.edits.toArray(),
   ])
-  if(snapshot)useViewer.getState().setData(snapshot.data)
-  if(catalogs)useViewer.getState().setCatalogs(catalogs.catalogs)
+  if(sections.includes('snapshot')&&backup.snapshot&&snapshot)useViewer.getState().setData(snapshot.data)
+  if(sections.includes('catalogs')&&catalogs)useViewer.getState().setCatalogs(catalogs.catalogs)
   return edits
 }
