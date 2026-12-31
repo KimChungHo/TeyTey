@@ -28,6 +28,8 @@ If you already have a JSON export from TeyTey Sync or a TeyTey backup, select **
 - **Artifact evaluation** — See individual artifact scores and total artifact value based on character-specific effective substat weights.
 - **DPS analysis** — Simulate combat with an individual character or a party of up to four using your imported equipment.
 - **Build cards** — Select **Save card** on a character's details page to download a PNG of the build.
+- **Save party card** — Download a PNG containing party members' builds, detailed stats, and DPS results.
+- **Save all** — After a party DPS simulation, download the party card, rotation, combat conditions, and full damage analysis in a single PNG image.
 - **Backup and restore** — Save character data, edits, party presets, and custom cycles in a JSON file and import it again later.
 - **Multilingual support** — Switch between Korean, English, and Japanese at the top of the website.
 
