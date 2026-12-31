@@ -336,7 +336,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
           })}
         </div>
       </fieldset>
-      {customMode?<fieldset className="dps-fieldset party-custom-cycle" disabled={running}>
+      {customMode&&<fieldset className="dps-fieldset party-custom-cycle" disabled={running}>
         <div className="party-cycle-heading"><h3 className="section-title">{tr('전투 시나리오','Combat scenario','戦闘シナリオ')}</h3><small role="status" className={cycleStorageWarning?'party-cycle-storage-warning':'party-cycle-storage-status'}>{tr(...cycleStorageLabels[cycleStorageStatus])}</small></div>
         <div className="party-cycle-presets">
           <div className="party-cycle-preset-group">
@@ -398,7 +398,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
             </section>
           })}
         </div>
-      </fieldset>:<p className="party-rotation-note">{tr('캐릭터와 돌파 조건에 따라 메인딜·서브딜·서포터 역할을 선택할 수 있습니다. 선택한 역할의 공격 또는 지원 패턴이 끝나면 자동 교대합니다. E/Q는 사용 가능할 때 발동하며, 형태 전환과 지원 효과에 필요한 연계 공격은 수행합니다. 일부 강공격은 스태미나에 따라 생략됩니다.','Choose Main DPS, Sub DPS or Support depending on the character and their constellations. The party automatically swaps after the selected role’s attack or support sequence. E/Q are cast when ready, including required form-changing and support attacks. Some charged attacks depend on stamina.','キャラクターと命ノ星座に応じてメインDPS・サブDPS・サポートを選択できます。選択したロールの攻撃・支援パターンが終わると自動交代します。E/Qは使用可能時に発動し、形態変更や支援に必要な連携攻撃を行います。一部の重撃はスタミナによって省略されます。')}</p>}
+      </fieldset>}
     </section>
     <section className="card"><h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
       <fieldset className="dps-fieldset" disabled={running}>
