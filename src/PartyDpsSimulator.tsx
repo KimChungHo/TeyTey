@@ -41,7 +41,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [selectedPreset,setSelectedPreset]=useState(initialCycle.activeName??initialCycle.presetNames[0]??'')
   const [cycleName,setCycleName]=useState(initialCycle.activeName??'')
   const [renameValue,setRenameValue]=useState<string|null>(null)
-  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',startupCycle:[],customCycle:characters.map((character,memberIndex)=>({memberIndex,action:getDefaultCustomCycleAction(character)})),...initialCycle.settings}))
+  const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:90,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',startupCycle:[],customCycle:[],...initialCycle.settings}))
   const [cycleHistory,setCycleHistory]=useState<{past:CycleSteps[];future:CycleSteps[]}>({past:[],future:[]})
   const [result,setResult]=useState<PartyResult|null>(null)
   const [progress,setProgress]=useState<number|null>(null)
