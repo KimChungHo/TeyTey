@@ -980,7 +980,7 @@ export const customCycleActions={
   anastasyaSkillTap:['E 터치','Tap E','E短押し'],
   anastasyaSkillHold:['E 홀드','Hold E','E長押し'],
   anastasyaHonorNormals:['명예 형태가 끝날 때까지 평타','Normal attacks until Honor form ends','名誉形態終了まで通常攻撃'],
-  anastasyaDoom:['동료 얼음 봉인 해제 시 특수스킬 사용','Use special skill when allies unseal','味方の氷の封印解除時に特殊スキルを使用'],
+  anastasyaDoom:['동료 얼음 봉인 해제까지 평타 후 특수스킬 사용','Normal attacks until allies unseal, then use special skill','味方の氷の封印解除まで通常攻撃後、特殊スキルを使用'],
   xilonenSkill:['E 이후 평타 2회','E then 2 normal attacks','E後に通常攻撃2回'],
   furinaBurst:['Q 이후 평타 6회','Q then 6 normal attacks','Q後に通常攻撃6回'],
   mavuikaCharge:['오토바이 1싸이클','1 Flamestrider charged attack cycle','バイク重撃1サイクル'],
