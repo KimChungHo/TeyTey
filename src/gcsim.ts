@@ -191,6 +191,14 @@ function anastasyaDoomRotation(partyKeys:readonly string[],useNormals:boolean){
   return `while ${condition} { if ${doom} { ${stateCast(doom,'skill','[hold=0]')} } else { ${useNormals?stateAttack(`${condition} && !${doom}`):'sleep(12);'} } }`
 }
 
+function kazuhaPlunge(hold:boolean,waitForBurst:boolean){
+  const plunge='kaedeharakazuha high_plunge;'
+  if(!waitForBurst)return plunge
+  // Particles can arrive after the plunge animation (43 frames for tap, 27 for hold).
+  // Give the next burst time to receive them if only energy is missing.
+  return `${plunge} let particleDeadline = f() + ${hold?36:48}; while .kaedeharakazuha.energy < 60 && .kaedeharakazuha.burst.cd <= 0 && f() < particleDeadline { sleep(1); }`
+}
+
 function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defaultRoleForKey(key),partyKeys:readonly string[]=[]){
   const skillThenBurst:LocalizedText=['E → Q','E → Q','E → Q']
   const burstThenSkill:LocalizedText=['Q → E','Q → E','Q → E']
@@ -241,6 +249,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
     case 'kujousara':
       return rotation(`${cast('skill','',`if .kujousara.cons < 2 { ${action('aim')} }`)} ${Q}`,['E → 2돌 미만은 조준 사격 → Q로 공격력 버프 → 교대','E → aimed shot below C2 → Q for ATK buff → swap','E → 2凸未満は狙い撃ち → Qで攻撃力バフ → 交代'])
     case 'kaedeharakazuha':
+      return rotation(`${cast('skill','[hold=0]',kazuhaPlunge(false,true))} ${Q}`,['E → 낙하 공격 → Q로 파티 지원 → 교대','E → plunge → Q for party support → swap','E → 落下攻撃 → Qでパーティ支援 → 交代'])
     case 'xianyun':
       return rotation(`${cast('skill','',action('high_plunge'))} ${Q}`,['E → 낙하 공격 → Q로 파티 지원 → 교대','E → plunge → Q for party support → swap','E → 落下攻撃 → Qでパーティ支援 → 交代'])
     case 'zhongli':
@@ -547,7 +556,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
         )
       case 'kaedeharakazuha':
         return rotation(
-          `${cast('skill','',action('high_plunge'))} ${Q} ${attacks(special('kazuhaC6Combo'))}`,
+          `${cast('skill','[hold=0]',kazuhaPlunge(false,true))} ${Q} ${attacks(special('kazuhaC6Combo'))}`,
           ['E + 낙하 공격 → Q → 6돌 강화 상태 중 평타 2회 + 강공격','E + plunge → Q → 2 normals + charge during C6 buff','E＋落下攻撃 → Q → 6凸強化中に通常2回＋重撃'],
           ['E + 낙하 공격 → Q','E + plunge → Q','E＋落下攻撃 → Q'],
         )
@@ -891,7 +900,7 @@ function partyRotation(key:string,useNormals:boolean,combatRole:CombatRole=defau
       )
     case 'kaedeharakazuha':
       return rotation(
-        `${cast('skill','',action('high_plunge'))} ${Q}`,
+        `${cast('skill','[hold=0]',kazuhaPlunge(false,true))} ${Q}`,
         ["E → 낙하 공격 → Q","E → plunge → Q","E → 落下攻撃 → Q"],
       )
     case 'xianyun':
@@ -1022,7 +1031,7 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   actions.push(...getSpecialActions(key,character.actived_constellation_num??0))
   return actions
 }
-function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,partyKeys:readonly string[]){
+function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,partyKeys:readonly string[],nextStep:CustomCycleStep|undefined){
   const hasAnastasya=partyKeys.includes('anastasya')
   const skipped=(action:'e'|'q')=>`print("teytey-${action}-skip|${stepNumber}|${key}|", .${key}.energy, "|", .${key}.${action==='e'?'skill':'burst'}.cd);`
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${key} ${action}${params}; ${after} }${action==='skill'?` else { ${skipped('e')} }`:''}`
@@ -1081,8 +1090,8 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
     case 'mizukiFloat':actions='while .yumemizukimizuki.status.dreamdrifter-state > 0 { sleep(12); }';break
     case 'raidenBurstNormals':actions='while .raidenshogun.status.raidenburst > 0 { if .raidenshogun.attack.ready { raidenshogun attack; } else { sleep(12); } }';break
     case 'neuvilletteDropletCharge':actions='while f() < neuvilletteDropletReadyFrame { sleep(1); } while .neuvillette.droplets >= 3 { if .neuvillette.charge.ready { neuvillette charge; } else { sleep(12); } }';break
-    case 'kazuhaTapPlunge':actions=cast('skill','[hold=0]',`${key} high_plunge;`);break
-    case 'kazuhaHoldPlunge':actions=cast('skill','[hold=1]',`${key} high_plunge;`);break
+    case 'kazuhaTapPlunge':actions=cast('skill','[hold=0]',kazuhaPlunge(false,nextStep?.memberIndex===step.memberIndex&&nextStep.action==='burst'));break
+    case 'kazuhaHoldPlunge':actions=cast('skill','[hold=1]',kazuhaPlunge(true,nextStep?.memberIndex===step.memberIndex&&nextStep.action==='burst'));break
     case 'ayatoSkillNormals':actions='while .kamisatoayato.status.soukaikanka > 0 { if .kamisatoayato.attack.ready { kamisatoayato attack; } else { sleep(12); } }';break
     case 'yoimiyaSkillNormals':actions='while .yoimiya.status.yoimiyaskill > 0 { if .yoimiya.attack.ready { yoimiya attack; } else { sleep(12); } }';break
     case 'wandererSkillNormals':
@@ -1108,7 +1117,7 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
       if(step.memberIndex===null||step.action===null)throw new Error('Invalid custom cycle action.')
       const member=members[step.memberIndex],config=configs[step.memberIndex]
       if(!member||!config||!getCustomCycleActions(member.character).includes(step.action)&&!(config.key==='anastasya'&&step.action==='skill'))throw new Error('Invalid custom cycle action.')
-      lines.push(`${indent}${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,partyKeys)}`)
+      lines.push(`${indent}${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,partyKeys,steps[index+1]??customCycle[0])}`)
     }
   }
   if(options.cycleMode==='custom'){
