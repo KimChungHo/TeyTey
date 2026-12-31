@@ -304,7 +304,15 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
         const skippedQ=event.action==='Q-skip'
         const skipped=skippedE||skippedQ
         const label=skippedE?tr('E 건너뜀','E skipped','Eスキップ'):tr('Q 건너뜀','Q skipped','Qスキップ')
-        return <div key={index}><strong>{event.time.toFixed(2)}s</strong><span style={{color:memberColor(event.key)}}>{memberName(event.key)} · {skipped?`${label} (${tr(`${event.stepNumber}번 행동`,`Step ${event.stepNumber}`,`${event.stepNumber}番目の行動`)})`:event.action}</span><small>{skippedE?tr('발동 조건 미충족','Cast unavailable','発動条件未達'):event.cost>0?`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}${skippedQ&&event.energy>=event.cost?` · ${tr('발동 조건 미충족','Cast unavailable','発動条件未達')}`:''}`:''}</small></div>
+        const reasons:string[]=[]
+        if(skipped&&(event.cooldownFrames??0)>0){
+          const seconds=(event.cooldownFrames!/60).toFixed(2)
+          reasons.push(tr(`쿨타임 ${seconds}초 남음`,`Cooldown: ${seconds}s remaining`,`クールタイム残り${seconds}秒`))
+        }
+        if(skippedQ&&event.cost>0&&event.energy<event.cost)reasons.push(tr('원소 에너지 부족','Insufficient elemental energy','元素エネルギー不足'))
+        if(skipped&&!reasons.length)reasons.push(tr('발동 조건 미충족','Cast unavailable','発動条件未達'))
+        if(!skippedE&&event.cost>0)reasons.push(`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
+        return <div key={index}><strong>{event.time.toFixed(2)}s</strong><span style={{color:memberColor(event.key)}}>{memberName(event.key)} · {skipped?`${label} (${tr(`${event.stepNumber}번 행동`,`Step ${event.stepNumber}`,`${event.stepNumber}番目の行動`)})`:event.action}</span><small>{reasons.join(' · ')}</small></div>
       })}</div></section>
       <section className="card"><h2 className="section-title">{tr('피해원별 상세 피해량','Detailed damage sources','ダメージ源の詳細')}</h2><div className="party-source-details">{result.members.map(member=><details key={member.key} open={expanded||undefined}><summary>{memberName(member.key)} <strong>{format(member.damage)}</strong></summary><table className="dps-breakdown dps-source-table"><thead><tr><th>{tr('피해원','Damage source','ダメージ源')}</th><th>{tr('적중 횟수','Hits','命中回数')}</th><th>{tr('피해량','Damage','ダメージ')}</th></tr></thead><tbody>{member.sources.map(source=>{const label=localizeCharacterDamageSource(source,tr,member.key);return <tr key={source.name}><th title={label}>{label}</th><td>{average(source.hits)}</td><td>{format(source.damage)}</td></tr>})}</tbody></table></details>)}</div></section>
     </>

@@ -1024,7 +1024,7 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
 }
 function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,partyKeys:readonly string[]){
   const hasAnastasya=partyKeys.includes('anastasya')
-  const skipped=(action:'e'|'q')=>`print("teytey-${action}-skip|${stepNumber}|${key}|", .${key}.energy);`
+  const skipped=(action:'e'|'q')=>`print("teytey-${action}-skip|${stepNumber}|${key}|", .${key}.energy, "|", .${key}.${action==='e'?'skill':'burst'}.cd);`
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${key} ${action}${params}; ${after} }${action==='skill'?` else { ${skipped('e')} }`:''}`
   const burstCost=getCombatCharacter(member.character)?.cost??0
   // These characters have a fixed energy cost. Other bursts may use a special
@@ -1131,7 +1131,7 @@ export type SourceDamage={name:string;damage:number;hits:number;attackTag?:numbe
 export type EngineResult={total:number;dps:number;duration:number;iterations:number;castCounts:{N:number;E:number;Q:number};sources:SourceDamage[];timeline:{time:number;damage:number;energy:number}[];events:{time:number;action:'E'|'Q';energy:number}[];energy:number;cost:number;unsupportedSets:number[];partialSets:number[];unsupportedWeapon:boolean;engine:'gcsim'|'fallback'}
 export type EngineProgress={completed:number;total:number}
 export type PartyMemberResult={key:string;damage:number;dps:number;fieldTime:number;castCounts:EngineResult['castCounts'];sources:SourceDamage[];reactions:{name:string;count:number}[]}
-export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q'|'E-skip'|'Q-skip';energy:number;cost:number;stepNumber?:number}[];reactions:{name:string;count:number}[]}
+export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q'|'E-skip'|'Q-skip';energy:number;cost:number;stepNumber?:number;cooldownFrames?:number}[];reactions:{name:string;count:number}[]}
 type EngineRequest={config:string;iterations:number;fullEnergy:boolean;duration:number} & ({mode:'single';cost:number}|{mode:'party';members:{key:string;cost:number}[]})
 function runWorker<T>(request:EngineRequest,onProgress?:(progress:EngineProgress)=>void,signal?:AbortSignal):Promise<T>{
   return new Promise((resolve,reject)=>{
