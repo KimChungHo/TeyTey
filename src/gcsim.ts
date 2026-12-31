@@ -973,6 +973,7 @@ export const customCycleActions={
   skill:['E','E','E'],
   skillWaitNormals:['E 사용 가능할 때까지 평타 후 E','Normal attacks until E is ready, then E','E使用可能まで通常攻撃後、E'],
   burst:['Q','Q','Q'],
+  burstWaitNormals:['Q 사용 가능할 때까지 평타 후 Q','Normal attacks until Q is ready, then Q','Q使用可能まで通常攻撃後、Q'],
   normal:['평타','Normal attack','通常攻撃'],
   charge:['강공격','Charged attack','重撃'],
   anastasyaSkillTap:['E 터치','Tap E','E短押し'],
@@ -1007,7 +1008,7 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   const key=getCombatCharacter(character)?.key
   const actions:CustomCycleAction[]=['swap',getDefaultCustomCycleAction(character),'skillWaitNormals']
   if(key==='anastasya')actions.push('anastasyaSkillHold','anastasyaSkillHoldWaitNormals','anastasyaHonorNormals','anastasyaDoom')
-  actions.push('burst','normal','charge')
+  actions.push('burst','burstWaitNormals','normal','charge')
   if(key==='xilonen')actions.push('xilonenSkill')
   if(key==='furina'&&character.actived_constellation_num>=6)actions.push('furinaBurst')
   if(key==='mavuika')actions.push('mavuikaCharge')
@@ -1029,9 +1030,9 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
   // These characters have a fixed energy cost. Other bursts may use a special
   // resource or a situationally reduced cost, so retain their engine readiness.
   const fixedCostBurst=['furina','raidenshogun','columbina','ineffa','yelan'].includes(key)
+  const burstReady=`.${key}.burst.ready${fixedCostBurst?` && .${key}.energy >= ${burstCost}`:''}`
   const castBurst=(after='')=>{
-    const ready=`.${key}.burst.ready${fixedCostBurst?` && .${key}.energy >= ${burstCost}`:''}`
-    return `if ${ready} { ${key} burst; ${after} }${burstCost>0?` else { ${skipped('q')} }`:''}`
+    return `if ${burstReady} { ${key} burst; ${after} }${burstCost>0?` else { ${skipped('q')} }`:''}`
   }
   const available=hasAnastasya?` && !.anastasya.sealed.${key}`:''
   const triumph=key==='anastasya'?' if .anastasya.triumph { anastasya skill[hold=0]; }':''
@@ -1046,11 +1047,12 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
   const chargedAttack=String(member.character.weapon?.id).startsWith('15')?'aim':'charge'
   // E and Q place droplets shortly after their action can be queued out of.
   const waitForDropletSpawn=(frames:number)=>key==='neuvillette'&&trackNeuvilletteDroplets?`neuvilletteDropletReadyFrame = f() + ${frames};`:''
-  const waitSkillWithNormals=(params='')=>{
+  const waitWithNormals=(ready:string)=>{
     const {stateAttack}=createActionContext(key,castBurst,1)
-    const waiting=`!.${key}.skill.ready`
-    return `while ${waiting} { ${stateAttack(waiting)} } ${key} skill${params}; ${waitForDropletSpawn(12)}`
+    const waiting=`!(${ready})`
+    return `while ${waiting} { ${stateAttack(waiting)} }`
   }
+  const waitSkillWithNormals=(params='')=>`${waitWithNormals(`.${key}.skill.ready`)} ${key} skill${params}; ${waitForDropletSpawn(12)}`
   let actions:string
   if(isSpecialAction(step.action))actions=buildSpecialAction(step.action,key,castBurst,getCustomCycleRepeatCount(step))
   else switch(step.action){
@@ -1058,6 +1060,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
     case 'skill':actions=cast('skill',holdSkill?'[hold=1]':'',waitForDropletSpawn(12));break
     case 'skillWaitNormals':actions=waitSkillWithNormals(key==='anastasya'?'[hold=0]':holdSkill?'[hold=1]':'');break
     case 'burst':actions=castBurst(waitForDropletSpawn(24));break
+    case 'burstWaitNormals':actions=`${waitWithNormals(burstReady)} ${key} burst; ${waitForDropletSpawn(24)}`;break
     case 'normal':actions=repeatAttack('attack');break
     case 'charge':actions=repeatAttack(chargedAttack);break
     case 'anastasyaSkillTap':actions=cast('skill','[hold=0]');break
