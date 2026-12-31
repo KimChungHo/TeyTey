@@ -28,7 +28,7 @@ If you already have a JSON export from TeyTey Sync or a TeyTey backup, select **
 - **Artifact evaluation** — See individual artifact scores and total artifact value based on character-specific effective substat weights.
 - **DPS analysis** — Simulate combat with an individual character or a party of up to four using your imported equipment.
 - **Build cards** — Select **Save card** on a character's details page to download a PNG of the build.
-- **Backup and restore** — Save your character data as a JSON file and import it again later.
+- **Backup and restore** — Save character data, edits, party presets, and custom cycles in a JSON file and import it again later.
 - **Multilingual support** — Switch between Korean, English, and Japanese at the top of the website.
 
 ## How to run a DPS simulation
@@ -46,7 +46,7 @@ Party simulations require characters supported by gcsim. Some characters are ava
 
 - Your latest imported character data and language catalogs are saved in your current browser.
 - Your data will be available when you return. After changing equipment, sync again with TeyTey Sync to update it.
-- Select **Backup** to download a JSON file you can import on another device or browser.
+- Select **Backup** to download a JSON file containing the original character data, language catalogs, character edits, party presets, and custom cycles (including startup cycles and named presets) for personal and demo modes. Restore it through **Import** on another device or browser. Matching character edits, presets, and cycles for the same party are updated from the backup, while other saved entries are retained.
 - Clearing the website's stored data removes your saved data from that browser.
 - The default TeyTey viewer processes game data in your browser without storing it on a developer server.
 

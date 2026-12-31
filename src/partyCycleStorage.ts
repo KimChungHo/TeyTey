@@ -13,6 +13,28 @@ const savedPartyCycles=z.object({draft:savedDraft.optional(),presets:z.array(sav
 type SavedPartyCycles=z.infer<typeof savedPartyCycles>
 type SavedCycleStep=z.infer<typeof savedSteps>[number]
 
+const cyclePrefix='teytey-party-cycle-v2:'
+const legacyCyclePrefix='teytey-party-cycle-v1:'
+const cycleKey=z.string().regex(/^teytey-party-cycle-v2:(personal|demo):\d+:[^,:]+(?:,\d+:[^,:]+)*$/)
+export const partyCycleBackupSchema=z.record(cycleKey,savedPartyCycles)
+export type PartyCycleBackup=z.infer<typeof partyCycleBackupSchema>
+
+export function exportPartyCycles():PartyCycleBackup {
+  const cycles:PartyCycleBackup={}
+  for(let index=0;index<localStorage.length;index++){
+    const key=localStorage.key(index)
+    if(!key)continue
+    const raw=localStorage.getItem(key)
+    if(raw===null)continue
+    if(key.startsWith(cyclePrefix))cycles[key]=savedPartyCycles.parse(JSON.parse(raw))
+    else if(key.startsWith(legacyCyclePrefix)){
+      const currentKey=cyclePrefix+key.slice(legacyCyclePrefix.length)
+      if(localStorage.getItem(currentKey)===null)cycles[currentKey]={draft:savedDraft.parse(JSON.parse(raw)),presets:[]}
+    }
+  }
+  return partyCycleBackupSchema.parse(cycles)
+}
+
 const identity=(character:Character)=>`${character.id}:${character.element}`
 function storageKey(characters:readonly Character[],demoMode:boolean,version=2){
   return `teytey-party-cycle-v${version}:${demoMode?'demo':'personal'}:${characters.map(identity).sort().join(',')}`

@@ -41,6 +41,7 @@ export type Character = z.infer<typeof character>
 export type Artifact = z.infer<typeof artifact>
 export type Property = z.infer<typeof prop>
 export type CharacterEdit = Pick<Character,'talents'|'weapon'|'artifacts'>
+export const characterEditSchema=character.pick({talents:true,weapon:true,artifacts:true})
 export type SavedEdit = {key:string; scope:string; character:CharacterEdit}
 type CharacterPreset = {key:string; scope:string; characterId:number; element:string; name:string; character:CharacterEdit}
 export type PartyPreset = {key:string; scope:string; name:string; members:Pick<CharacterPreset,'characterId'|'element'|'character'>[]}

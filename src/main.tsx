@@ -16,6 +16,7 @@ import {applyEdit, artifactTemplates, editFields, replaceArtifact, weaponTemplat
 import {maxWeaponLevel,maxWeaponRefinement,setWeaponLevel,setWeaponRefinement} from './weaponStats'
 import {ArtifactEditor} from './ArtifactEditor'
 import {CharacterPresets} from './CharacterPresets'
+import {exportWorkspaceBackup,restoreWorkspaceBackup} from './workspaceBackup'
 import './style.css'
 
 const elements: Record<string, [string,string]> = { Pyro:['불','#f5a171'], Hydro:['물','#63c4e9'], Electro:['번개','#c69aea'], Cryo:['얼음','#a0dae4'], Anemo:['바람','#83d8bc'], Geo:['바위','#eac67f'], Dendro:['풀','#b6d77a'] }
@@ -255,6 +256,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const [sort,setSort]=useState('level')
   const [status,setStatus]=useState<LocalizedText>(['저장된 데이터를 확인하는 중…','Checking saved data…','保存されたデータを確認中…'])
   const [ready,setReady]=useState(false)
+  const [backupBusy,setBackupBusy]=useState(false)
   const input=useRef<HTMLInputElement>(null), card=useRef<HTMLDivElement>(null)
   useEffect(()=>{
     async function init() {
@@ -314,13 +316,23 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   }
   async function importFile(file?:File) {
     if(!file)return
+    setBackupBusy(true)
     try {
       const value=JSON.parse(await file.text())
       if(value?.type==='genshin-catalogs'){await saveCatalogs(value.catalogs);setStatus(['언어 사전 가져오기 완료','Language catalogs imported','言語辞書のインポート完了']);return}
+      if(value?.type==='teytey-backup'){
+        const restoredEdits=await restoreWorkspaceBackup(value)
+        const restoredDemo=!useViewer.getState().data
+        setEdits(Object.fromEntries(restoredEdits.map(edit=>[edit.key,edit])))
+        switchDemo(restoredDemo)
+        setEditing(restoredEdits.some(edit=>edit.scope===(restoredDemo?'demo':'personal')))
+        setStatus(['백업 복원 완료','Backup restored','バックアップの復元完了'])
+        return
+      }
       await saveSnapshot(value);switchDemo(false);setStatus(['JSON 가져오기 완료','JSON imported','JSONのインポート完了'])
     }
     catch(e){setStatus(['가져오기 실패 · '+(e instanceof Error?e.message:'파일을 확인하세요.'),'Import failed · '+(e instanceof Error?e.message:'Check the file.'),'インポートに失敗しました · '+(e instanceof Error?e.message:'ファイルを確認してください。')])}
-    finally{if(input.current) input.current.value=''}
+    finally{setBackupBusy(false);if(input.current) input.current.value=''}
   }
   const chars=(data?.characters ?? []).filter(c=>
     (!elementFilter.length||elementFilter.includes(c.element)) &&
@@ -334,14 +346,22 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}))
     const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
-  function download() { if(originalData) downloadFile(originalData,(demoMode?'teytey-demo-':'genshin-')+Date.now()+'.json') }
+  async function download(){
+    setBackupBusy(true)
+    try{
+      downloadFile(await exportWorkspaceBackup(),'teytey-backup-'+Date.now()+'.json')
+      setStatus(['백업 파일을 저장했습니다.','Backup downloaded.','バックアップを保存しました。'])
+    }catch{
+      setStatus(['백업 파일을 저장하지 못했습니다.','Could not create backup.','バックアップを保存できませんでした。'])
+    }finally{setBackupBusy(false)}
+  }
   async function saveImage(){
     if(!card.current||!current)return
     try{const url=await toPng(card.current,{pixelRatio:2,backgroundColor:'#151d29'});const a=document.createElement('a');a.href=url;a.download=(demoMode?'teytey-demo-':'')+name('characters',current.id)+'.png';a.click();setStatus(['빌드 이미지 저장 완료','Build image saved','ビルド画像を保存しました'])}
     catch{setStatus(['이미지를 저장하지 못했습니다. 이미지 서버 연결을 확인하세요.','Could not save the image. Check the image server connection.','画像を保存できませんでした。画像サーバーへの接続を確認してください。'])}
   }
   return <div className="app">
-    <header><div className="brand"><div className="brand-icon"><WandSparkles size={23}/></div><strong>TeyTey</strong></div><div className="header-actions"><div className="language-select"><Globe size={16} aria-hidden="true"/><select aria-label={tr('언어','Language','言語')} value={language} onChange={e=>{setLanguage(e.target.value as Language);setQuery('')}}><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select></div><input ref={input} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/><button type="button" className={editing?'primary':''} aria-pressed={editing} disabled={!ready||!originalData} onClick={toggleEditing}>{editing?tr('호요랩 기반','HoYoLAB build','HoYoLABベース'):tr('캐릭터 수정','Edit characters','キャラクター編集')}</button>{editing&&<button type="button" onClick={()=>void resetEdits()}>{tr('변경 정보 초기화','Reset changes','変更情報をリセット')}</button>}<button onClick={()=>input.current?.click()} className="primary"><ArrowUpFromLine size={16}/> {tr('가져오기','Import','インポート')}</button><button onClick={download} disabled={!data} title={tr('JSON 백업','JSON backup','JSONバックアップ')}><ArrowDownToLine size={16}/><span>{tr('백업','Backup','バックアップ')}</span></button><button type="button" disabled={!ready} className={demoMode?'':'primary'} onClick={()=>switchDemo(!demoMode)}>{demoMode?tr(personalData?'내 데이터로 돌아가기':'체험 종료',personalData?'Return to my data':'Exit demo',personalData?'自分のデータに戻る':'体験を終了'):tr('체험 모드','Demo mode','体験モード')}</button><a className="header-guide" href={guideHref} target="_blank" rel="noreferrer">{tr('사용 가이드','User guide','使い方ガイド')}</a></div></header>
+    <header><div className="brand"><div className="brand-icon"><WandSparkles size={23}/></div><strong>TeyTey</strong></div><div className="header-actions"><div className="language-select"><Globe size={16} aria-hidden="true"/><select aria-label={tr('언어','Language','言語')} value={language} onChange={e=>{setLanguage(e.target.value as Language);setQuery('')}}><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select></div><input ref={input} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/><button type="button" className={editing?'primary':''} aria-pressed={editing} disabled={!ready||!originalData} onClick={toggleEditing}>{editing?tr('호요랩 기반','HoYoLAB build','HoYoLABベース'):tr('캐릭터 수정','Edit characters','キャラクター編集')}</button>{editing&&<button type="button" onClick={()=>void resetEdits()}>{tr('변경 정보 초기화','Reset changes','変更情報をリセット')}</button>}<button onClick={()=>input.current?.click()} disabled={!ready||backupBusy} className="primary"><ArrowUpFromLine size={16}/> {tr('가져오기','Import','インポート')}</button><button onClick={()=>void download()} disabled={!ready||backupBusy} title={tr('JSON 백업','JSON backup','JSONバックアップ')}><ArrowDownToLine size={16}/><span>{tr('백업','Backup','バックアップ')}</span></button><button type="button" disabled={!ready} className={demoMode?'':'primary'} onClick={()=>switchDemo(!demoMode)}>{demoMode?tr(personalData?'내 데이터로 돌아가기':'체험 종료',personalData?'Return to my data':'Exit demo',personalData?'自分のデータに戻る':'体験を終了'):tr('체험 모드','Demo mode','体験モード')}</button><a className="header-guide" href={guideHref} target="_blank" rel="noreferrer">{tr('사용 가이드','User guide','使い方ガイド')}</a></div></header>
     <div className="workspace collection-workspace"><main className={analysisOpen?'collection-main dps-main':current?'detail-main':'collection-main'}>
     {ready&&demoMode&&<div className="demo-banner">
       <strong><Sparkles size={17}/>{tr('체험 모드','Demo mode','体験モード')}</strong><p>{tr('샘플 빌드 · Lv. 90 · 0돌 · 특성 Lv. 1 · 성유물 +20. 장비와 스탯은 체험용 예시입니다.','Sample builds · Lv. 90 · C0 · Talents Lv. 1 · Artifacts +20. Gear and stats are illustrative.','サンプルビルド · Lv. 90 · 無凸 · 天賦 Lv. 1 · 聖遺物 +20。装備とステータスは体験用の例です。')}</p>
