@@ -1070,10 +1070,9 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
     case 'furinaBurst':actions=castBurst(normals(6));break
     case 'mavuikaCharge':{
       const {stateCast,nightsoul}=createActionContext(key,castBurst,1)
-      // Three cyclic hits followed by the explicit finisher form one bike combo.
+      // Hold through the full spin duration so the engine triggers the final hit automatically.
       actions=stateCast(nightsoul,'charge')+
-        stateCast(nightsoul,'charge','[hold=45]').repeat(2)+
-        stateCast(nightsoul,'charge','[final=1]')
+        stateCast(nightsoul,'charge','[hold=45]').repeat(8)
       break
     }
     case 'mizukiFloat':actions='while .yumemizukimizuki.status.dreamdrifter-state > 0 { sleep(12); }';break
