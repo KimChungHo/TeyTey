@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {flushSync} from 'react-dom'
-import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles,Plus,Trash2,GripVertical,Undo2,Redo2,ChevronDown} from 'lucide-react'
+import {createPortal,flushSync} from 'react-dom'
+import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles,Plus,Trash2,GripVertical,Undo2,Redo2,ChevronDown,ExternalLink} from 'lucide-react'
 import {toPng} from 'html-to-image'
 import {PartyCard} from './PartyCard'
 import type {Character} from './data'
@@ -14,6 +14,7 @@ import {loadPartyCycle,savePartyCycle,loadNamedPartyCycle,saveNamedPartyCycle,re
 type CycleSection='startupCycle'|'customCycle'
 type CycleSteps=Pick<PartyCycleSettings,CycleSection>
 type CyclePosition={section:CycleSection;index:number}
+type BuildPopup={window:Window;container:HTMLDivElement}
 const cycleSections:CycleSection[]=['startupCycle','customCycle']
 type Props={characters:Character[];demoMode?:boolean;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;color:(element:string)=>string;onEdit:()=>void;onBack:()=>void}
 const integer=(value:number,min:number,max:number)=>Math.min(max,Math.max(min,Math.round(Number.isFinite(value)?value:min)))
@@ -47,6 +48,8 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [cycleHistory,setCycleHistory]=useState<{past:CycleSteps[];future:CycleSteps[]}>({past:[],future:[]})
   const [result,setResult]=useState<PartyResult|null>(null)
   const [buildOpen,setBuildOpen]=useState(true)
+  const [buildPopup,setBuildPopup]=useState<BuildPopup|null>(null)
+  const [buildPopupBlocked,setBuildPopupBlocked]=useState(false)
   const [buildResult,setBuildResult]=useState<PartyBuildResult|null>(null)
   const [buildError,setBuildError]=useState('')
   const [progress,setProgress]=useState<number|null>(null)
@@ -72,10 +75,26 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const buildSteps=[...startupCycle,...customCycle]
   const incompleteStep=buildSteps.findIndex(step=>step.memberIndex===null||step.action===null)
   const buildStepCount=incompleteStep===-1?buildSteps.length:incompleteStep
+  const buildVisible=buildOpen||buildPopup!==null
+  useEffect(()=>{
+    if(!buildPopup)return
+    const popup=buildPopup.window
+    const handleClose=()=>setBuildPopup(current=>current===buildPopup?null:current)
+    const closePopup=()=>{if(!popup.closed)popup.close()}
+    popup.addEventListener('pagehide',handleClose)
+    window.addEventListener('pagehide',closePopup)
+    const timer=window.setInterval(()=>{if(popup.closed)handleClose()},500)
+    return ()=>{
+      window.clearInterval(timer)
+      popup.removeEventListener('pagehide',handleClose)
+      window.removeEventListener('pagehide',closePopup)
+      closePopup()
+    }
+  },[buildPopup])
   useEffect(()=>{
     setBuildResult(null)
     setBuildError('')
-    if(!buildOpen||!customMode||!buildStepCount||running)return
+    if(!buildVisible||!customMode||!buildStepCount||running)return
     const controller=new AbortController()
     const timer=window.setTimeout(async()=>{
       try{
@@ -84,7 +103,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       }catch(e){if(!controller.signal.aborted)setBuildError(e instanceof Error?e.message:String(e))}
     },250)
     return ()=>{window.clearTimeout(timer);controller.abort()}
-  },[buildOpen,customMode,buildStepCount,members,options,running])
+  },[buildVisible,customMode,buildStepCount,members,options,running])
   useEffect(()=>()=>currentRun.current?.abort(),[])
   useEffect(()=>{
     if(!cycleDragging)return
@@ -282,6 +301,28 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     buildPanel.current?.scrollIntoView({behavior:'smooth',block:'start'})
     buildPanel.current?.querySelector('button')?.focus({preventScroll:true})
   }
+  function openBuildPopup(){
+    if(buildPopup&&!buildPopup.window.closed){buildPopup.window.focus();return}
+    const popup=window.open('','_blank','popup,width=780,height=850')
+    if(!popup){setBuildPopupBlocked(true);return}
+    const popupDocument=popup.document
+    popupDocument.title=tr('전투 빌드','Combat build','戦闘ビルド')
+    popupDocument.documentElement.lang=document.documentElement.lang
+    const viewport=popupDocument.createElement('meta')
+    viewport.name='viewport'
+    viewport.content='width=device-width, initial-scale=1'
+    popupDocument.head.appendChild(viewport)
+    for(const stylesheet of document.querySelectorAll<HTMLStyleElement|HTMLLinkElement>('style,link[rel="stylesheet"]')){
+      const copy=stylesheet.cloneNode(true) as HTMLElement
+      if(stylesheet instanceof HTMLLinkElement)copy.setAttribute('href',stylesheet.href)
+      popupDocument.head.appendChild(copy)
+    }
+    const container=popupDocument.createElement('div')
+    container.className='party-build-popup dps-page'
+    popupDocument.body.appendChild(container)
+    setBuildPopupBlocked(false)
+    setBuildPopup({window:popup,container})
+  }
   async function savePartyCard(mode:'card'|'all'){
     if(!partyCard.current||savingCard||(mode==='all'&&!result))return
     flushSync(()=>{setSavingCard(mode);setCardStatus(null)})
@@ -349,6 +390,11 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     }
     return <div key={index}><strong>{event.time.toFixed(2)}s</strong><span style={{color:memberColor(event.key)}}>{memberName(event.key)} · {label}</span>{reasons.length>0&&<small>{reasons.join(' · ')}</small>}</div>
   })}</div>
+  const renderBuildLog=()=>!customMode?<p className="party-rotation-note">{tr('커스텀 싸이클에서 행동을 추가하면 전투 기록이 표시됩니다.','Add actions in a custom cycle to view the combat log.','カスタムサイクルで行動を追加すると戦闘履歴が表示されます。')}</p>:<>
+    <p className="party-rotation-note">{tr('시동 싸이클을 한 번 실행하고 측정 시간까지 반복 싸이클을 반복한 대표 샘플입니다. 행동을 편집하면 자동 갱신됩니다.','Sample of one startup cycle followed by repeating cycles for the configured duration. Updates automatically when actions are edited.','始動サイクルを1回実行し、測定時間まで反復サイクルを繰り返すサンプルです。行動の編集時に自動更新されます。')}</p>
+    {!buildStepCount?<p className="party-rotation-note">{tr('캐릭터와 행동을 선택하세요.','Select a character and action.','キャラクターと行動を選択してください。')}</p>:running?<p role="status" className="party-rotation-note">{tr('DPS 측정 중…','DPS simulation in progress…','DPS測定中…')}</p>:buildError?<p className="dps-warning" role="alert">{buildError}</p>:!buildResult?<p role="status" className="party-rotation-note">{tr('전투 빌드 계산 중…','Calculating combat build…','戦闘ビルド計算中…')}</p>:buildResult.events.length?renderActionLog(buildResult.events,true):<p className="party-rotation-note">{tr('행동 기록 없음','No action records','行動履歴なし')}</p>}
+    {incompleteStep!==-1&&buildStepCount>0&&<p className="party-rotation-note">{tr(`${incompleteStep+1}번 행동부터 설정을 완료하면 이어서 표시됩니다.`,`Complete step ${incompleteStep+1} to view subsequent actions.`,`${incompleteStep+1}番目の行動を設定すると続きが表示されます。`)}</p>}
+  </>
   const renderResults=(expanded=false)=>result&&<>
       <section className="card"><h2 className="section-title">{tr('시간별 누적 피해와 교대','Cumulative damage and swaps','累積ダメージと交代')}</h2><div className="dps-chart"><svg viewBox="0 0 700 200" role="img" aria-label={tr('시간별 누적 파티 피해량','Party cumulative damage over time','時間別パーティ累積ダメージ')} preserveAspectRatio="none"><path d="M 0 199 H 700 M 0 100 H 700 M 0 1 H 700" stroke="#485568" strokeDasharray="5 5" fill="none"/><polyline points={result.timeline.map(point=>`${point.time/result.duration*700},${199-point.damage/max*198}`).join(' ')} stroke="#e9bc83" strokeWidth="3" fill="none"/></svg><div className="party-field-timeline" aria-label={tr('대표 전투 교대 타임라인','Sample field-time timeline','代表戦闘の交代タイムライン')}>{fieldStarts.map((start,index)=>{const end=fieldStarts[index+1]?.time??result.duration;return <span key={index} style={{flexGrow:Math.max(0,end-start.time),background:memberColor(start.key)}} title={`${memberName(start.key)} · ${start.time.toFixed(1)}–${end.toFixed(1)}s`}/>})}</div><div className="dps-chart-label"><span>0s</span><span className="damage-legend">● {tr('평균 누적 피해','Mean cumulative damage','平均累積ダメージ')}</span><span>{result.duration}s</span></div><div className="party-chart-legend">{characters.map(character=><span key={character.id}><i style={{background:color(character.element)}}/>{name('characters',character.id)}</span>)}</div></div></section>
       <section className="card"><h2 className="section-title">{tr('캐릭터별 피해량과 행동 횟수','Damage and actions by character','キャラクター別ダメージと行動回数')}</h2><div className="party-result-scroll"><table className="dps-breakdown party-result-table"><thead><tr><th>{tr('캐릭터','Character','キャラクター')}</th><th>DPS</th><th>{tr('총 피해량','Damage','ダメージ')}</th><th>{tr('비중','Share','割合')}</th><th>{tr('필드 시간','Field time','出場時間')}</th><th>N / E / Q</th></tr></thead><tbody>{result.members.map(member=>{const share=result.total?member.damage/result.total*100:0;return <tr key={member.key}><th><span className="dps-breakdown-name" style={{'--element':memberColor(member.key)} as React.CSSProperties}><span className="dot"/>{memberName(member.key)}</span></th><td>{format(member.dps)}</td><td>{format(member.damage)}</td><td><div className="party-share"><span>{share.toFixed(1)}%</span><i style={{width:`${Math.min(100,share)}%`,background:memberColor(member.key)}}/></div></td><td>{member.fieldTime.toFixed(1)}s</td><td>{average(member.castCounts.N)} / {average(member.castCounts.E)} / {average(member.castCounts.Q)}</td></tr>})}</tbody></table></div></section>
@@ -501,15 +547,11 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       </fieldset>}
     </section>
     <section id="party-build-panel" className="card party-build-panel" ref={buildPanel}>
-      <h2 className="section-title"><button type="button" className="party-build-toggle" aria-expanded={buildOpen} aria-controls="party-build-log" onClick={()=>setBuildOpen(open=>!open)}><Swords size={18}/>{tr('전투 빌드','Combat build','戦闘ビルド')}<ChevronDown size={18} className={buildOpen?'rotate':''}/></button></h2>
-      {buildOpen&&<div id="party-build-log">
-        {!customMode?<p className="party-rotation-note">{tr('커스텀 싸이클에서 행동을 추가하면 전투 기록이 표시됩니다.','Add actions in a custom cycle to view the combat log.','カスタムサイクルで行動を追加すると戦闘履歴が表示されます。')}</p>:<>
-          <p className="party-rotation-note">{tr('시동 싸이클을 한 번 실행하고 측정 시간까지 반복 싸이클을 반복한 대표 샘플입니다. 행동을 편집하면 자동 갱신됩니다.','Sample of one startup cycle followed by repeating cycles for the configured duration. Updates automatically when actions are edited.','始動サイクルを1回実行し、測定時間まで反復サイクルを繰り返すサンプルです。行動の編集時に自動更新されます。')}</p>
-          {!buildStepCount?<p className="party-rotation-note">{tr('캐릭터와 행동을 선택하세요.','Select a character and action.','キャラクターと行動を選択してください。')}</p>:running?<p role="status" className="party-rotation-note">{tr('DPS 측정 중…','DPS simulation in progress…','DPS測定中…')}</p>:buildError?<p className="dps-warning" role="alert">{buildError}</p>:!buildResult?<p role="status" className="party-rotation-note">{tr('전투 빌드 계산 중…','Calculating combat build…','戦闘ビルド計算中…')}</p>:buildResult.events.length?renderActionLog(buildResult.events,true):<p className="party-rotation-note">{tr('행동 기록 없음','No action records','行動履歴なし')}</p>}
-          {incompleteStep!==-1&&buildStepCount>0&&<p className="party-rotation-note">{tr(`${incompleteStep+1}번 행동부터 설정을 완료하면 이어서 표시됩니다.`,`Complete step ${incompleteStep+1} to view subsequent actions.`,`${incompleteStep+1}番目の行動を設定すると続きが表示されます。`)}</p>}
-        </>}
-      </div>}
+      <div className="party-build-heading"><h2 className="section-title"><button type="button" className="party-build-toggle" aria-expanded={buildOpen} aria-controls="party-build-log" onClick={()=>setBuildOpen(open=>!open)}><Swords size={18}/>{tr('전투 빌드','Combat build','戦闘ビルド')}<ChevronDown size={18} className={buildOpen?'rotate':''}/></button></h2><button type="button" onClick={openBuildPopup}><ExternalLink size={16}/>{buildPopup?tr('별도 창 보기','Show window','別ウィンドウを表示'):tr('별도 창 열기','Open in new window','別ウィンドウで開く')}</button></div>
+      {buildPopupBlocked&&<p className="dps-warning" role="alert">{tr('팝업이 차단되었습니다. 팝업을 허용한 후 다시 시도하세요.','The pop-up was blocked. Allow pop-ups and try again.','ポップアップがブロックされました。許可してから再試行してください。')}</p>}
+      {buildOpen&&<div id="party-build-log">{renderBuildLog()}</div>}
     </section>
+    {buildPopup&&createPortal(<section className="card"><h2 className="section-title"><Swords size={18}/>{tr('전투 빌드','Combat build','戦闘ビルド')}</h2>{renderBuildLog()}</section>,buildPopup.container)}
     <section className="card"><h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
       <fieldset className="dps-fieldset" disabled={running}>
         <div className="dps-inputs">

@@ -231,6 +231,10 @@
 .party-report-steps strong{color:#edf0f5}
 @media(max-width:600px){.dps-panel-heading{flex-wrap:wrap}.party-card-actions{margin-left:auto}}
 .party-build-toggle{width:100%;justify-content:flex-start;padding:0;border:0;background:transparent;font-size:17px;font-weight:800}
+.party-build-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.party-build-heading .section-title{flex:1;min-width:0}
+.party-build-heading>button{flex:none}
+.party-build-popup{padding:16px;min-height:100vh}
 .party-build-panel{scroll-margin-top:90px}
 .party-build-jump{color:#e9bc83;border-color:#a38257}
 .party-build-toggle:hover:not(:disabled){background:transparent}
