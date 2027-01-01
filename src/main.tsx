@@ -366,7 +366,14 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     (!elementFilter.length||elementFilter.includes(c.element)) &&
     (!weaponFilter.length||weaponFilter.includes(characterWeaponType(c) ?? -1)) &&
     name('characters',c.id).toLowerCase().includes(query.trim().toLowerCase())
-  ).sort((a,b)=>sort==='name'?name('characters',a.id).localeCompare(name('characters',b.id),language):sort==='value'?totalArtifactValue(b)-totalArtifactValue(a):sort==='levelAsc'?a.level-b.level||b.rarity-a.rarity:b.level-a.level||b.rarity-a.rarity)
+  ).sort((a,b)=>{
+    if(sort==='name')return name('characters',a.id).localeCompare(name('characters',b.id),language)
+    if(sort==='value')return totalArtifactValue(b)-totalArtifactValue(a)
+    if(sort==='levelAsc')return a.level-b.level||b.rarity-a.rarity
+    if(sort==='constellation')return b.actived_constellation_num-a.actived_constellation_num||b.level-a.level||b.rarity-a.rarity
+    if(sort==='constellationAsc')return a.actived_constellation_num-b.actived_constellation_num||b.level-a.level||b.rarity-a.rarity
+    return b.level-a.level||b.rarity-a.rarity
+  })
   const current=detailOpen?data?.characters.find(c=>c.id===selected):undefined
   const filterCount=elementFilter.length+weaponFilter.length
   const guideHref=import.meta.env.BASE_URL+tr('guide.html','guide.en.html','guide.ja.html')
@@ -413,6 +420,8 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
           <select value={sort} onChange={e=>setSort(e.target.value)} aria-label={tr('캐릭터 정렬','Sort characters','キャラクターの並べ替え')}>
             <option value="level">{tr('레벨 내림차순','Level descending','レベル降順')}</option>
             <option value="levelAsc">{tr('레벨 오름차순','Level ascending','レベル昇順')}</option>
+            <option value="constellation">{tr('돌파 내림차순','Constellation descending','命ノ星座降順')}</option>
+            <option value="constellationAsc">{tr('돌파 오름차순','Constellation ascending','命ノ星座昇順')}</option>
             <option value="name">{tr('이름순','Name','名前順')}</option>
             <option value="value">{tr('성유물 밸류순','Artifact value','聖遺物スコア順')}</option>
           </select>
