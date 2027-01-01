@@ -1091,7 +1091,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
 }
 export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>&{cycleMode?:'basic'|'custom';customCycle?:readonly CustomCycleStep[];startupCycle?:readonly CustomCycleStep[]}
 export const MAX_PARTY_SIZE=4
-export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS){
+export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS,preview=false){
   if(members.length<2||members.length>MAX_PARTY_SIZE)throw new Error('Party simulation requires 2 to 4 characters.')
   const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
   const partyKeys=configs.map(c=>c.key)
@@ -1106,10 +1106,16 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
       if(step.memberIndex===null||step.action===null)throw new Error('Invalid custom cycle action.')
       const member=members[step.memberIndex],config=configs[step.memberIndex]
       if(!member||!config||!getCustomCycleActions(member.character).includes(step.action)&&!(config.key==='anastasya'&&step.action==='skill'))throw new Error('Invalid custom cycle action.')
+      if(preview)lines.push(`${indent}print("teytey-build-step|${offset+index+1}");`)
       lines.push(`${indent}${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,partyKeys)}`)
     }
   }
   if(options.cycleMode==='custom'){
+    if(preview){
+      appendCustomSteps(startupCycle,0,'')
+      appendCustomSteps(customCycle,startupCycle.length,'')
+      return [...lines,'while 1 { sleep(60); }'].join('\n')
+    }
     if(!customCycle.length)throw new Error('Custom cycle requires at least one repeating action.')
     appendCustomSteps(startupCycle,0,'')
   }
@@ -1130,7 +1136,8 @@ export type EngineResult={total:number;dps:number;duration:number;iterations:num
 export type EngineProgress={completed:number;total:number}
 export type PartyMemberResult={key:string;damage:number;dps:number;fieldTime:number;castCounts:EngineResult['castCounts'];sources:SourceDamage[];reactions:{name:string;count:number}[]}
 export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q'|'E-skip'|'Q-skip';energy:number;cost:number;stepNumber?:number;cooldownFrames?:number}[];reactions:{name:string;count:number}[]}
-type EngineRequest={config:string;iterations:number;fullEnergy:boolean;duration:number} & ({mode:'single';cost:number}|{mode:'party';members:{key:string;cost:number}[]})
+export type PartyBuildResult={events:PartyResult['events'];steps:{stepNumber:number;time:number}[]}
+type EngineRequest={config:string;iterations:number;fullEnergy:boolean;duration:number} & ({mode:'single';cost:number}|{mode:'party'|'party-build';members:{key:string;cost:number}[]})
 function runWorker<T>(request:EngineRequest,onProgress?:(progress:EngineProgress)=>void,signal?:AbortSignal):Promise<T>{
   return new Promise((resolve,reject)=>{
     if(signal?.aborted){reject(new DOMException('Aborted','AbortError'));return}
@@ -1156,4 +1163,9 @@ export function runPartyEngine(members:readonly PartyMemberOptions[],options:Par
   const config=buildPartyCombatConfig(members,options)
   const profiles=members.map(({character})=>getCombatCharacter(character)!)
   return runWorker<PartyResult>({mode:'party',config,iterations:ITERATIONS,members:profiles.map(({key,cost})=>({key,cost:cost??0})),fullEnergy:options.fullEnergy,duration:Math.round(options.duration)},onProgress,signal)
+}
+export function runPartyBuild(members:readonly PartyMemberOptions[],options:PartySimulationOptions,signal?:AbortSignal):Promise<PartyBuildResult>{
+  const config=buildPartyCombatConfig(members,options,1,true)
+  const profiles=members.map(({character})=>getCombatCharacter(character)!)
+  return runWorker<PartyBuildResult>({mode:'party-build',config,iterations:1,members:profiles.map(({key,cost})=>({key,cost:cost??0})),fullEnergy:options.fullEnergy,duration:Math.round(options.duration)},undefined,signal)
 }

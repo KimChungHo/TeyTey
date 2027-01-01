@@ -102,11 +102,35 @@ function summarizeParty(statistics, sample, request) {
       reactions:memberReactions,
     };
   });
+  const {events}=partyEvents(sample,request,duration);
+  const timeline=[{time:0,damage:0}];
+  const bucketSize=(statistics.damage_buckets?.bucket_size??30)/60;
+  let damage=0;
+  for (const [index,bucket] of (statistics.damage_buckets?.buckets??[]).entries()) {
+    damage+=bucket.mean;
+    timeline.push({time:Math.min(duration,(index+1)*bucketSize),damage});
+  }
+  if (timeline.at(-1).time<duration)timeline.push({time:duration,damage:statistics.total_damage.mean});
+  return {total:statistics.total_damage.mean,dps:statistics.dps.mean,duration,iterations:statistics.iterations,members,timeline,events,reactions:[...reactions].map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count)};
+}
+
+function partyEvents(sample,request,duration) {
+  const states=(sample.character_details??[]).map(profile=>{
+    const cost=request.members.find(member=>member.key===profile.name)?.cost??0;
+    return {key:profile.name,cost,energy:request.fullEnergy?cost:0};
+  });
   const events = [];
+  const steps = [];
+  let stepNumber;
   for (const log of sample.logs ?? []) {
     const state=states[log.char_index];
     const time=log.frame/60;
     if (time<0 || time>duration) continue;
+    if (log.event==='user' && log.msg?.startsWith('teytey-build-step|')) {
+      stepNumber=Number(log.msg.split('|')[1]);
+      steps.push({stepNumber,time});
+      continue;
+    }
     if (log.event==='user' && (log.msg?.startsWith('teytey-q-skip|') || log.msg?.startsWith('teytey-e-skip|'))) {
       const [,step,key,energy,cooldown]=log.msg.split('|');
       const member=states.find(state=>state.key===key);
@@ -120,24 +144,21 @@ function summarizeParty(statistics, sample, request) {
       state.cost=log.logs.max_energy??state.cost;
       state.energy=log.logs.post_recovery??log.logs.post_drain??state.energy;
     } else if (log.event==='action' && ['swap','skill','burst'].includes(log.logs.action)) {
-      events.push({time,key:state.key,action:log.logs.action==='swap'?'swap':log.logs.action==='skill'?'E':'Q',energy:state.energy,cost:state.cost});
+      events.push({time,key:state.key,action:log.logs.action==='swap'?'swap':log.logs.action==='skill'?'E':'Q',energy:state.energy,cost:state.cost,stepNumber});
     }
   }
-  const timeline=[{time:0,damage:0}];
-  const bucketSize=(statistics.damage_buckets?.bucket_size??30)/60;
-  let damage=0;
-  for (const [index,bucket] of (statistics.damage_buckets?.buckets??[]).entries()) {
-    damage+=bucket.mean;
-    timeline.push({time:Math.min(duration,(index+1)*bucketSize),damage});
-  }
-  if (timeline.at(-1).time<duration)timeline.push({time:duration,damage:statistics.total_damage.mean});
-  return {total:statistics.total_damage.mean,dps:statistics.dps.mean,duration,iterations:statistics.iterations,members,timeline,events,reactions:[...reactions].map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count)};
+  return {events,steps};
 }
 
 self.onmessage=async ({data:request})=>{
   try {
     await loadEngine();
     assertSuccess(validateConfig(request.config));
+    if(request.mode==='party-build'){
+      const example=assertSuccess(sample(request.config,'42'));
+      postMessage({type:'result',result:partyEvents(example,request,request.duration)});
+      return;
+    }
     assertSuccess(initializeWorker(request.config));
     assertSuccess(initializeAggregator(request.config));
     for(let i=0;i<request.iterations;i++) {

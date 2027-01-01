@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
-import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles,Plus,Trash2,GripVertical,Undo2,Redo2} from 'lucide-react'
+import {ArrowDownToLine,ArrowLeft,ArrowRight,Repeat2,SlidersHorizontal,Swords,Sparkles,Plus,Trash2,GripVertical,Undo2,Redo2,ChevronDown} from 'lucide-react'
 import {toPng} from 'html-to-image'
 import {PartyCard} from './PartyCard'
 import type {Character} from './data'
@@ -8,6 +8,7 @@ import {localizeDamageSource,type CatalogGroup,type LocalizedText} from './local
 import {localizeCharacterDamageSource} from './characterSkillNames'
 import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,MAX_CUSTOM_CYCLE_REPEATS,getCombatCharacter,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,customCycleActions,getCustomCycleActions,getDefaultCustomCycleAction,getCustomCycleRepeatCount,isRepeatableCustomCycleAction,type CustomCycleStep,type CustomCycleAction,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
+import {runPartyBuild,type PartyBuildResult} from './gcsim'
 import {loadPartyCycle,savePartyCycle,loadNamedPartyCycle,saveNamedPartyCycle,renameNamedPartyCycle,deleteNamedPartyCycle,type PartyCycleSettings,type PartyCycleStorageStatus} from './partyCycleStorage'
 
 type CycleSection='startupCycle'|'customCycle'
@@ -45,6 +46,9 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:105,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',startupCycle:[],customCycle:[],...initialCycle.settings}))
   const [cycleHistory,setCycleHistory]=useState<{past:CycleSteps[];future:CycleSteps[]}>({past:[],future:[]})
   const [result,setResult]=useState<PartyResult|null>(null)
+  const [buildOpen,setBuildOpen]=useState(true)
+  const [buildResult,setBuildResult]=useState<PartyBuildResult|null>(null)
+  const [buildError,setBuildError]=useState('')
   const [progress,setProgress]=useState<number|null>(null)
   const [error,setError]=useState('')
   const [savingCard,setSavingCard]=useState<'card'|'all'|null>(null)
@@ -64,6 +68,22 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const overwritingCycle=presetNames.includes(trimmedCycleName)
   const cycleStorageWarning=['unavailable','load-error','save-error','name-conflict','invalid-name','preset-missing'].includes(cycleStorageStatus)
   const cycleDragging=cycleDrag!==null
+  const buildSteps=[...startupCycle,...customCycle]
+  const incompleteStep=buildSteps.findIndex(step=>step.memberIndex===null||step.action===null)
+  const buildStepCount=incompleteStep===-1?buildSteps.length:incompleteStep
+  useEffect(()=>{
+    setBuildResult(null)
+    setBuildError('')
+    if(!buildOpen||!customMode||!buildStepCount||running)return
+    const controller=new AbortController()
+    const timer=window.setTimeout(async()=>{
+      try{
+        const preview=await runPartyBuild(members,{...options,startupCycle:startupCycle.slice(0,buildStepCount),customCycle:customCycle.slice(0,Math.max(0,buildStepCount-startupCycle.length))},controller.signal)
+        if(!controller.signal.aborted)setBuildResult(preview)
+      }catch(e){if(!controller.signal.aborted)setBuildError(e instanceof Error?e.message:String(e))}
+    },250)
+    return ()=>{window.clearTimeout(timer);controller.abort()}
+  },[buildOpen,customMode,buildStepCount,members,options,running])
   useEffect(()=>()=>currentRun.current?.abort(),[])
   useEffect(()=>{
     if(!cycleDragging)return
@@ -295,25 +315,26 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     [tr('총 피해량','Total damage','合計ダメージ'),result?format(result.total):'—'],
     [tr('측정 시간','Duration','測定時間'),`${result?.duration??options.duration}s`],
   ] as const
+  const renderCastLog=(events:PartyResult['events'])=><div className="dps-log">{events.map((event,index)=>{
+    const skippedE=event.action==='E-skip'
+    const skippedQ=event.action==='Q-skip'
+    const skipped=skippedE||skippedQ
+    const label=skippedE?tr('E 건너뜀','E skipped','Eスキップ'):tr('Q 건너뜀','Q skipped','Qスキップ')
+    const reasons:string[]=[]
+    if(skipped&&(event.cooldownFrames??0)>0){
+      const seconds=(event.cooldownFrames!/60).toFixed(2)
+      reasons.push(tr(`쿨타임 ${seconds}초 남음`,`Cooldown: ${seconds}s remaining`,`クールタイム残り${seconds}秒`))
+    }
+    if(skippedQ&&event.cost>0&&event.energy<event.cost)reasons.push(tr('원소 에너지 부족','Insufficient elemental energy','元素エネルギー不足'))
+    if(skipped&&!reasons.length)reasons.push(tr('발동 조건 미충족','Cast unavailable','発動条件未達'))
+    if(!skippedE&&event.cost>0)reasons.push(`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
+    return <div key={index}><strong>{event.time.toFixed(2)}s</strong><span style={{color:memberColor(event.key)}}>{memberName(event.key)} · {skipped?`${label} (${tr(`${event.stepNumber}번 행동`,`Step ${event.stepNumber}`,`${event.stepNumber}番目の行動`)})`:event.action}</span><small>{reasons.join(' · ')}</small></div>
+  })}</div>
   const renderResults=(expanded=false)=>result&&<>
       <section className="card"><h2 className="section-title">{tr('시간별 누적 피해와 교대','Cumulative damage and swaps','累積ダメージと交代')}</h2><div className="dps-chart"><svg viewBox="0 0 700 200" role="img" aria-label={tr('시간별 누적 파티 피해량','Party cumulative damage over time','時間別パーティ累積ダメージ')} preserveAspectRatio="none"><path d="M 0 199 H 700 M 0 100 H 700 M 0 1 H 700" stroke="#485568" strokeDasharray="5 5" fill="none"/><polyline points={result.timeline.map(point=>`${point.time/result.duration*700},${199-point.damage/max*198}`).join(' ')} stroke="#e9bc83" strokeWidth="3" fill="none"/></svg><div className="party-field-timeline" aria-label={tr('대표 전투 교대 타임라인','Sample field-time timeline','代表戦闘の交代タイムライン')}>{fieldStarts.map((start,index)=>{const end=fieldStarts[index+1]?.time??result.duration;return <span key={index} style={{flexGrow:Math.max(0,end-start.time),background:memberColor(start.key)}} title={`${memberName(start.key)} · ${start.time.toFixed(1)}–${end.toFixed(1)}s`}/>})}</div><div className="dps-chart-label"><span>0s</span><span className="damage-legend">● {tr('평균 누적 피해','Mean cumulative damage','平均累積ダメージ')}</span><span>{result.duration}s</span></div><div className="party-chart-legend">{characters.map(character=><span key={character.id}><i style={{background:color(character.element)}}/>{name('characters',character.id)}</span>)}</div></div></section>
       <section className="card"><h2 className="section-title">{tr('캐릭터별 피해량과 행동 횟수','Damage and actions by character','キャラクター別ダメージと行動回数')}</h2><div className="party-result-scroll"><table className="dps-breakdown party-result-table"><thead><tr><th>{tr('캐릭터','Character','キャラクター')}</th><th>DPS</th><th>{tr('총 피해량','Damage','ダメージ')}</th><th>{tr('비중','Share','割合')}</th><th>{tr('필드 시간','Field time','出場時間')}</th><th>N / E / Q</th></tr></thead><tbody>{result.members.map(member=>{const share=result.total?member.damage/result.total*100:0;return <tr key={member.key}><th><span className="dps-breakdown-name" style={{'--element':memberColor(member.key)} as React.CSSProperties}><span className="dot"/>{memberName(member.key)}</span></th><td>{format(member.dps)}</td><td>{format(member.damage)}</td><td><div className="party-share"><span>{share.toFixed(1)}%</span><i style={{width:`${Math.min(100,share)}%`,background:memberColor(member.key)}}/></div></td><td>{member.fieldTime.toFixed(1)}s</td><td>{average(member.castCounts.N)} / {average(member.castCounts.E)} / {average(member.castCounts.Q)}</td></tr>})}</tbody></table></div></section>
       <section className="card"><h2 className="section-title">{tr('원소 반응','Elemental reactions','元素反応')} <span className="dps-count">{average(reactionCount)} {tr('회 평균','avg.','回平均')}</span></h2>{result.reactions.length?<div className="party-reactions">{result.reactions.map(reaction=><div key={reaction.name}><strong>{reactionName(reaction.name)}</strong><span>{average(reaction.count)} {tr('회','times','回')}</span><small>{result.members.flatMap(member=>member.reactions.filter(r=>r.name===reaction.name).map(r=>`${memberName(member.key)} ${average(r.count)}`)).join(' · ')}</small></div>)}</div>:<p className="party-rotation-note">{tr('이번 전투에서는 원소 반응이 발생하지 않았습니다.','No elemental reactions occurred in this simulation.','この戦闘では元素反応が発生しませんでした。')}</p>}</section>
-      <section className="card"><h2 className="section-title">{tr('E/Q 사용 기록 (대표 샘플)','E/Q casts (sample)','E/Q使用履歴（サンプル）')}</h2><div className="dps-log">{events.map((event,index)=>{
-        const skippedE=event.action==='E-skip'
-        const skippedQ=event.action==='Q-skip'
-        const skipped=skippedE||skippedQ
-        const label=skippedE?tr('E 건너뜀','E skipped','Eスキップ'):tr('Q 건너뜀','Q skipped','Qスキップ')
-        const reasons:string[]=[]
-        if(skipped&&(event.cooldownFrames??0)>0){
-          const seconds=(event.cooldownFrames!/60).toFixed(2)
-          reasons.push(tr(`쿨타임 ${seconds}초 남음`,`Cooldown: ${seconds}s remaining`,`クールタイム残り${seconds}秒`))
-        }
-        if(skippedQ&&event.cost>0&&event.energy<event.cost)reasons.push(tr('원소 에너지 부족','Insufficient elemental energy','元素エネルギー不足'))
-        if(skipped&&!reasons.length)reasons.push(tr('발동 조건 미충족','Cast unavailable','発動条件未達'))
-        if(!skippedE&&event.cost>0)reasons.push(`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
-        return <div key={index}><strong>{event.time.toFixed(2)}s</strong><span style={{color:memberColor(event.key)}}>{memberName(event.key)} · {skipped?`${label} (${tr(`${event.stepNumber}번 행동`,`Step ${event.stepNumber}`,`${event.stepNumber}番目の行動`)})`:event.action}</span><small>{reasons.join(' · ')}</small></div>
-      })}</div></section>
+      <section className="card"><h2 className="section-title">{tr('E/Q 사용 기록 (대표 샘플)','E/Q casts (sample)','E/Q使用履歴（サンプル）')}</h2>{renderCastLog(events)}</section>
       <section className="card"><h2 className="section-title">{tr('피해원별 상세 피해량','Detailed damage sources','ダメージ源の詳細')}</h2><div className="party-source-details">{result.members.map(member=><details key={member.key} open={expanded||undefined}><summary>{memberName(member.key)} <strong>{format(member.damage)}</strong></summary><table className="dps-breakdown dps-source-table"><thead><tr><th>{tr('피해원','Damage source','ダメージ源')}</th><th>{tr('적중 횟수','Hits','命中回数')}</th><th>{tr('피해량','Damage','ダメージ')}</th></tr></thead><tbody>{member.sources.map(source=>{const label=localizeCharacterDamageSource(source,tr,member.key);return <tr key={source.name}><th title={label}>{label}</th><td>{average(source.hits)}</td><td>{format(source.damage)}</td></tr>})}</tbody></table></details>)}</div></section>
     </>
   return <div className="dps-page">
@@ -459,6 +480,24 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
           })}
         </div>
       </fieldset>}
+    </section>
+    <section className="card party-build-panel">
+      <h2 className="section-title"><button type="button" className="party-build-toggle" aria-expanded={buildOpen} aria-controls="party-build-log" onClick={()=>setBuildOpen(open=>!open)}><Swords size={18}/>{tr('전투 빌드','Combat build','戦闘ビルド')}<ChevronDown size={18} className={buildOpen?'rotate':''}/></button></h2>
+      {buildOpen&&<div id="party-build-log">
+        {!customMode?<p className="party-rotation-note">{tr('커스텀 싸이클에서 행동을 추가하면 E/Q 사용 기록이 표시됩니다.','Add actions in a custom cycle to view E/Q casts.','カスタムサイクルで行動を追加するとE/Q使用履歴が表示されます。')}</p>:<>
+          <p className="party-rotation-note">{tr('시동 및 반복 싸이클을 한 번씩 실행한 대표 샘플입니다. 행동을 편집하면 자동 갱신됩니다.','Sample of one startup and one repeating cycle. Updates automatically when actions are edited.','始動・反復サイクルを1回ずつ実行したサンプルです。行動の編集時に自動更新されます。')}</p>
+          {!buildStepCount?<p className="party-rotation-note">{tr('캐릭터와 행동을 선택하세요.','Select a character and action.','キャラクターと行動を選択してください。')}</p>:running?<p role="status" className="party-rotation-note">{tr('DPS 측정 중…','DPS simulation in progress…','DPS測定中…')}</p>:buildError?<p className="dps-warning" role="alert">{buildError}</p>:!buildResult?<p role="status" className="party-rotation-note">{tr('전투 빌드 계산 중…','Calculating combat build…','戦闘ビルド計算中…')}</p>:<div className="party-build-steps">
+            {buildSteps.slice(0,buildStepCount).map((step,index)=>{
+              const stepNumber=index+1
+              const reached=buildResult.steps.find(row=>row.stepNumber===stepNumber)
+              const castEvents=buildResult.events.filter(event=>event.stepNumber===stepNumber&&event.action!=='swap')
+              const label=customCycleActions[step.action!]
+              return <div className="party-build-step" key={index}><h3><span>{stepNumber}. </span>{name('characters',members[step.memberIndex!].character.id)} · {tr(label[0],label[1],label[2])}{reached&&<small>{reached.time.toFixed(2)}s</small>}</h3>{castEvents.length?renderCastLog(castEvents):<p>{reached?tr('E/Q 사용 기록 없음','No E/Q casts','E/Q使用履歴なし'):tr('측정 시간 내 미실행','Not reached within duration','測定時間内に未実行')}</p>}</div>
+            })}
+          </div>}
+          {incompleteStep!==-1&&buildStepCount>0&&<p className="party-rotation-note">{tr(`${incompleteStep+1}번 행동부터 설정을 완료하면 이어서 표시됩니다.`,`Complete step ${incompleteStep+1} to view subsequent actions.`,`${incompleteStep+1}番目の行動を設定すると続きが表示されます。`)}</p>}
+        </>}
+      </div>}
     </section>
     <section className="card"><h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
       <fieldset className="dps-fieldset" disabled={running}>
