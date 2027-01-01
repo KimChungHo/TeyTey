@@ -47,7 +47,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const [options,setOptions]=useState<PartySimulationOptions>(()=>({duration:60,enemyLevel:105,resistance:10,fullEnergy:false,useNormals:true,cycleMode:'basic',startupCycle:[],customCycle:[],...initialCycle.settings}))
   const [cycleHistory,setCycleHistory]=useState<{past:CycleSteps[];future:CycleSteps[]}>({past:[],future:[]})
   const [result,setResult]=useState<PartyResult|null>(null)
-  const [buildOpen,setBuildOpen]=useState(true)
+  const [buildOpen,setBuildOpen]=useState(false)
   const [buildPopup,setBuildPopup]=useState<BuildPopup|null>(null)
   const [buildPopupBlocked,setBuildPopupBlocked]=useState(false)
   const [buildResult,setBuildResult]=useState<PartyBuildResult|null>(null)
