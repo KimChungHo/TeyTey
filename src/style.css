@@ -240,6 +240,9 @@
 .party-build-toggle:hover:not(:disabled){background:transparent}
 .party-build-toggle svg:last-child{margin-left:auto;color:#a3afc3}
 .dps-log small{font-size:inherit}
+.party-build-log>div{grid-template-columns:48px 80px minmax(0,1fr) minmax(0,1fr)}
+.party-build-log-step{color:#e9bc83;font-weight:700;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.party-build-log>div{grid-template-columns:40px 55px minmax(0,1fr)}.party-build-log small{grid-column:3}}
 
 .substat-label{display:grid;grid-template-columns:14px minmax(0,1fr);gap:4px;align-items:start;min-width:0;overflow-wrap:anywhere}.substat-roll-slot{display:grid;place-items:center;min-height:14px}.substat-roll{display:grid;place-items:center;width:14px;height:14px;border-radius:50%;background:#e9bc83;color:#17202c;font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 

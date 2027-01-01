@@ -996,6 +996,9 @@ export const customCycleActions={
 } satisfies Record<string,LocalizedText>
 export type CustomCycleAction=keyof typeof customCycleActions
 export type CustomCycleStep={memberIndex:number|null;action:CustomCycleAction|null;repeatCount?:number}
+const specialChargeCycles:Partial<Record<string,readonly CustomCycleAction[]>>={
+  mavuika:['mavuikaCharge'],
+}
 export const MAX_CUSTOM_CYCLE_REPEATS=1000
 export const isRepeatableCustomCycleAction=(action:CustomCycleAction|null)=>action==='normal'||action==='charge'||action==='ganyuLevel2Aim'||action==='chioriC6SkillNormals'
 export function getCustomCycleRepeatCount(step:CustomCycleStep):number {
@@ -1105,7 +1108,10 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
       if(step.memberIndex===null||step.action===null)throw new Error('Invalid custom cycle action.')
       const member=members[step.memberIndex],config=configs[step.memberIndex]
       if(!member||!config||!getCustomCycleActions(member.character).includes(step.action)&&!(config.key==='anastasya'&&step.action==='skill'))throw new Error('Invalid custom cycle action.')
-      if(preview)lines.push(`${indent}print("teytey-build-step|${offset+index+1}");`)
+      if(preview){
+        const specialChargeKey=specialChargeCycles[config.key]?.includes(step.action)?config.key:''
+        lines.push(`${indent}print("teytey-build-step|${offset+index+1}|${specialChargeKey}");`)
+      }
       lines.push(`${indent}${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,partyKeys)}`)
     }
   }
@@ -1131,7 +1137,7 @@ export type EngineResult={total:number;dps:number;duration:number;iterations:num
 export type EngineProgress={completed:number;total:number}
 export type PartyMemberResult={key:string;damage:number;dps:number;fieldTime:number;castCounts:EngineResult['castCounts'];sources:SourceDamage[];reactions:{name:string;count:number}[]}
 export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q'|'E-skip'|'Q-skip';energy:number;cost:number;stepNumber?:number;cooldownFrames?:number}[];reactions:{name:string;count:number}[]}
-type PartyBuildEvent=Omit<PartyResult['events'][number],'action'>&{action:PartyResult['events'][number]['action']|'normal'|'charge'|'highPlunge'|'lowPlunge'}
+type PartyBuildEvent=Omit<PartyResult['events'][number],'action'>&{action:PartyResult['events'][number]['action']|'normal'|'charge'|'specialCharge'|'highPlunge'|'lowPlunge'}
 export type PartyBuildResult={events:PartyBuildEvent[];steps:{stepNumber:number;time:number}[]}
 type EngineRequest={config:string;iterations:number;fullEnergy:boolean;duration:number} & ({mode:'single';cost:number}|{mode:'party'|'party-build';members:{key:string;cost:number}[]})
 function runWorker<T>(request:EngineRequest,onProgress?:(progress:EngineProgress)=>void,signal?:AbortSignal):Promise<T>{

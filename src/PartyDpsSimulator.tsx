@@ -362,17 +362,19 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     [tr('총 피해량','Total damage','合計ダメージ'),result?format(result.total):'—'],
     [tr('측정 시간','Duration','測定時間'),`${result?.duration??options.duration}s`],
   ] as const
-  const renderActionLog=(events:PartyBuildResult['events'],buildLog=false)=><div className="dps-log">{events.map((event,index)=>{
+  const renderActionLog=(events:PartyBuildResult['events'],buildLog=false)=><div className={buildLog?'dps-log party-build-log':'dps-log'}>{events.map((event,index)=>{
     const skippedE=event.action==='E-skip'
     const skippedQ=event.action==='Q-skip'
     const skipped=skippedE||skippedQ
     let label:string=event.action
     if(skipped){
       const skippedLabel=skippedE?tr('E 건너뜀','E skipped','Eスキップ'):tr('Q 건너뜀','Q skipped','Qスキップ')
-      label=`${skippedLabel} (${tr(`${event.stepNumber}번 행동`,`Step ${event.stepNumber}`,`${event.stepNumber}番目の行動`)})`
+      label=buildLog?skippedLabel:`${skippedLabel} (${tr(`${event.stepNumber}번 행동`,`Step ${event.stepNumber}`,`${event.stepNumber}番目の行動`)})`
     }else if(event.action==='normal'||event.action==='charge'||event.action==='swap'){
       const actionLabel=customCycleActions[event.action]
       label=tr(actionLabel[0],actionLabel[1],actionLabel[2])
+    }else if(event.action==='specialCharge'){
+      label=tr('특수 강공격','Special charged attack','特殊重撃')
     }else if(event.action==='highPlunge'||event.action==='lowPlunge'){
       label=event.action==='highPlunge'?tr('높은 낙하 공격','High plunging attack','高空落下攻撃'):tr('낮은 낙하 공격','Low plunging attack','低空落下攻撃')
     }
@@ -388,7 +390,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     }else if((event.action==='E'||event.action==='Q'||skippedQ)&&event.cost>0){
       reasons.push(`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
     }
-    return <div key={index}><strong>{event.time.toFixed(2)}s</strong><span style={{color:memberColor(event.key)}}>{memberName(event.key)} · {label}</span>{reasons.length>0&&<small>{reasons.join(' · ')}</small>}</div>
+    return <div key={index}>{buildLog&&<span className="party-build-log-step">{event.stepNumber===undefined?'—':tr(`${event.stepNumber}번`,`#${event.stepNumber}`,`${event.stepNumber}番`)}</span>}<strong>{event.time.toFixed(2)}s</strong><span style={{color:memberColor(event.key)}}>{memberName(event.key)} · {label}</span>{reasons.length>0&&<small>{reasons.join(' · ')}</small>}</div>
   })}</div>
   const renderBuildLog=()=>!customMode?<p className="party-rotation-note">{tr('커스텀 싸이클에서 행동을 추가하면 전투 기록이 표시됩니다.','Add actions in a custom cycle to view the combat log.','カスタムサイクルで行動を追加すると戦闘履歴が表示されます。')}</p>:<>
     <p className="party-rotation-note">{tr('시동 싸이클을 한 번 실행하고 측정 시간까지 반복 싸이클을 반복한 대표 샘플입니다. 행동을 편집하면 자동 갱신됩니다.','Sample of one startup cycle followed by repeating cycles for the configured duration. Updates automatically when actions are edited.','始動サイクルを1回実行し、測定時間まで反復サイクルを繰り返すサンプルです。行動の編集時に自動更新されます。')}</p>
