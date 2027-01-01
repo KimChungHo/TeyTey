@@ -153,9 +153,11 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const [elementFilter,setElementFilter]=useState<string[]>([])
   const [weaponFilter,setWeaponFilter]=useState<number[]>([])
   const [rarityFilter,setRarityFilter]=useState<number[]>([])
+  const [constellationFilter,setConstellationFilter]=useState<number[]>([])
   const [draftElements,setDraftElements]=useState<string[]>([])
   const [draftWeapons,setDraftWeapons]=useState<number[]>([])
   const [draftRarities,setDraftRarities]=useState<number[]>([])
+  const [draftConstellations,setDraftConstellations]=useState<number[]>([])
   const [detailOpen,setDetailOpen]=useState(false)
   const [analysisOpen,setAnalysisOpen]=useState(false)
   const [party,setParty]=useState<(number|null)[]>([])
@@ -243,12 +245,14 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     setDraftElements([...elementFilter])
     setDraftWeapons([...weaponFilter])
     setDraftRarities([...rarityFilter])
+    setDraftConstellations([...constellationFilter])
     filterDialog.current?.showModal()
   }
   function resetFilters(){
     setElementFilter([])
     setWeaponFilter([])
     setRarityFilter([])
+    setConstellationFilter([])
   }
   function openCharacter(id:number){
     collectionScroll.current=window.scrollY
@@ -370,6 +374,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     (!elementFilter.length||elementFilter.includes(c.element)) &&
     (!weaponFilter.length||weaponFilter.includes(characterWeaponType(c) ?? -1)) &&
     (!rarityFilter.length||rarityFilter.includes(c.rarity)) &&
+    (!constellationFilter.length||constellationFilter.includes(c.actived_constellation_num)) &&
     name('characters',c.id).toLowerCase().includes(query.trim().toLowerCase())
   ).sort((a,b)=>{
     if(sort==='name')return name('characters',a.id).localeCompare(name('characters',b.id),language)
@@ -380,7 +385,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     return b.level-a.level||b.rarity-a.rarity
   })
   const current=detailOpen?data?.characters.find(c=>c.id===selected):undefined
-  const filterCount=elementFilter.length+weaponFilter.length+rarityFilter.length
+  const filterCount=elementFilter.length+weaponFilter.length+rarityFilter.length+constellationFilter.length
   const guideHref=import.meta.env.BASE_URL+tr('guide.html','guide.en.html','guide.ja.html')
   function downloadFile(value:unknown,filename:string) {
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}))
@@ -434,7 +439,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
         </div>
       </div>
       <div className="collection-summary"><span>{chars.length} / {data.characters.length} {tr('명','characters','人')}</span>
-        {filterCount>0&&<div className="active-filters">{elementFilter.map(key=><span key={key} style={{color:color(key)}}>{elementName(key)}</span>)}{weaponFilter.map(key=><span key={key}>{tr(...weaponTypes[key])}</span>)}{rarityFilter.map(key=><span key={key}>{tr(`${key}성`,`${key}-star`,`星${key}`)}</span>)}<button onClick={resetFilters}>{tr('필터 초기화','Clear filters','フィルターをクリア')}</button></div>}
+        {filterCount>0&&<div className="active-filters">{elementFilter.map(key=><span key={key} style={{color:color(key)}}>{elementName(key)}</span>)}{weaponFilter.map(key=><span key={key}>{tr(...weaponTypes[key])}</span>)}{rarityFilter.map(key=><span key={key}>{tr(`${key}성`,`${key}-star`,`星${key}`)}</span>)}{constellationFilter.map(key=><span key={key}>{tr(`${key}돌`,`C${key}`,`${key}凸`)}</span>)}<button onClick={resetFilters}>{tr('필터 초기화','Clear filters','フィルターをクリア')}</button></div>}
       </div>
       {chars.length>0?<div className="character-grid">{chars.map(c=><button key={c.id} className="character-card" onClick={()=>openCharacter(c.id)} style={{'--element':color(c.element)} as React.CSSProperties} aria-label={name('characters',c.id)+' · Lv.'+c.level}>
         <div className="character-portrait" data-rarity={c.rarity}>
@@ -468,7 +473,8 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
         <fieldset><legend>{tr('원소','Element','元素')}</legend><div className="filter-options">{Object.keys(elements).map(key=><label key={key} style={{'--option-color':color(key)} as React.CSSProperties}><input type="checkbox" checked={draftElements.includes(key)} onChange={e=>setDraftElements(list=>e.target.checked?[...list,key]:list.filter(item=>item!==key))}/><span className="option-dot"/>{elementName(key)}</label>)}</div></fieldset>
         <fieldset><legend>{tr('무기','Weapon','武器')}</legend><div className="filter-options">{[1,11,12,13,10].map(key=><label key={key}><input type="checkbox" checked={draftWeapons.includes(key)} onChange={e=>setDraftWeapons(list=>e.target.checked?[...list,key]:list.filter(item=>item!==key))}/>{tr(...weaponTypes[key])}</label>)}</div></fieldset>
         <fieldset><legend>{tr('희귀도','Rarity','レアリティ')}</legend><div className="filter-options">{[5,4].map(key=><label key={key}><input type="checkbox" checked={draftRarities.includes(key)} onChange={e=>setDraftRarities(list=>e.target.checked?[...list,key]:list.filter(item=>item!==key))}/>{tr(`${key}성`,`${key}-star`,`星${key}`)}</label>)}</div></fieldset>
-        <div className="filter-dialog-actions"><button onClick={()=>{setDraftElements([]);setDraftWeapons([]);setDraftRarities([])}}>{tr('초기화','Reset','リセット')}</button><button className="primary" onClick={()=>{setElementFilter(draftElements);setWeaponFilter(draftWeapons);setRarityFilter(draftRarities);filterDialog.current?.close()}}>{tr('확인','Apply','確認')}</button></div>
+        <fieldset><legend>{tr('돌파','Constellation','命ノ星座')}</legend><div className="filter-options">{[0,1,2,3,4,5,6].map(key=><label key={key}><input type="checkbox" checked={draftConstellations.includes(key)} onChange={e=>setDraftConstellations(list=>e.target.checked?[...list,key]:list.filter(item=>item!==key))}/>{tr(`${key}돌`,`C${key}`,`${key}凸`)}</label>)}</div></fieldset>
+        <div className="filter-dialog-actions"><button onClick={()=>{setDraftElements([]);setDraftWeapons([]);setDraftRarities([]);setDraftConstellations([])}}>{tr('초기화','Reset','リセット')}</button><button className="primary" onClick={()=>{setElementFilter(draftElements);setWeaponFilter(draftWeapons);setRarityFilter(draftRarities);setConstellationFilter(draftConstellations);filterDialog.current?.close()}}>{tr('확인','Apply','確認')}</button></div>
       </div>
     </dialog>
     <dialog ref={partyDialog} className="party-dialog" aria-labelledby="party-title" onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
