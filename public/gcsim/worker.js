@@ -126,6 +126,7 @@ function partyEvents(sample,request,duration) {
   let stepNumber;
   let specialChargeKey;
   let specialChargeLogged=false;
+  let fightingSpirit;
   for (const log of sample.logs ?? []) {
     const state=states[log.char_index];
     const time=log.frame/60;
@@ -138,11 +139,15 @@ function partyEvents(sample,request,duration) {
       steps.push({stepNumber,time});
       continue;
     }
+    if(log.event==='user'&&log.msg?.startsWith('teytey-fighting-spirit|')){
+      fightingSpirit=Number(log.msg.split('|')[1]);
+      continue;
+    }
     if (log.event==='user' && (log.msg?.startsWith('teytey-q-skip|') || log.msg?.startsWith('teytey-e-skip|'))) {
-      const [,step,key,energy,cooldown]=log.msg.split('|');
+      const [,step,key,energy,cooldown,spirit]=log.msg.split('|');
       const member=states.find(state=>state.key===key);
       if (member && Number.isFinite(Number(energy))) {
-        events.push({time,key,action:log.msg.startsWith('teytey-e-skip|')?'E-skip':'Q-skip',energy:Number(energy),cost:member.cost,stepNumber:Number(step),cooldownFrames:Number.isFinite(Number(cooldown))?Math.max(0,Number(cooldown)):undefined});
+        events.push({time,key,action:log.msg.startsWith('teytey-e-skip|')?'E-skip':'Q-skip',energy:Number(energy),cost:member.cost,stepNumber:Number(step),cooldownFrames:Number.isFinite(Number(cooldown))?Math.max(0,Number(cooldown)):undefined,fightingSpirit:spirit===undefined?undefined:Number(spirit)});
       }
       continue;
     }
@@ -157,7 +162,7 @@ function partyEvents(sample,request,duration) {
         specialChargeLogged=true;
         action='specialCharge';
       }
-      events.push({time,key:state.key,action,energy:state.energy,cost:state.cost,stepNumber});
+      events.push({time,key:state.key,action,energy:state.energy,cost:state.cost,stepNumber,fightingSpirit:state.key==='mavuika'?fightingSpirit:undefined});
     }
   }
   return {events,steps};

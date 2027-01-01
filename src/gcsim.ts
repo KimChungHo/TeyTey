@@ -1026,9 +1026,9 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   actions.push(...getSpecialActions(key,character.actived_constellation_num??0))
   return actions
 }
-function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,partyKeys:readonly string[]){
+function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,partyKeys:readonly string[],preview:boolean){
   const hasAnastasya=partyKeys.includes('anastasya')
-  const skipped=(action:'e'|'q')=>`print("teytey-${action}-skip|${stepNumber}|${key}|", .${key}.energy, "|", .${key}.${action==='e'?'skill':'burst'}.cd);`
+  const skipped=(action:'e'|'q')=>`print("teytey-${action}-skip|${stepNumber}|${key}|", .${key}.energy, "|", .${key}.${action==='e'?'skill':'burst'}.cd${preview&&key==='mavuika'?', "|", .mavuika.fightingspirit':''});`
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${particleAction(key,action+params)} ${after} }${action==='skill'?` else { ${skipped('e')} }`:''}`
   const burstCost=getCombatCharacter(member.character)?.cost??0
   const readyForBurst=burstReady(key)
@@ -1112,7 +1112,12 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
         const specialChargeKey=specialChargeCycles[config.key]?.includes(step.action)?config.key:''
         lines.push(`${indent}print("teytey-build-step|${offset+index+1}|${specialChargeKey}");`)
       }
-      lines.push(`${indent}${customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,partyKeys)}`)
+      let commands=customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,partyKeys,preview)
+      if(preview&&config.key==='mavuika'){
+        // Read Fighting Spirit when the queued action is unlocked, immediately before execution.
+        commands=commands.replace(/\bmavuika (skill|burst|attack|charge|high_plunge|low_plunge)(?:\[[^\]]*\])?;/g,(command,action)=>`while !.mavuika.${action}.unlocked { sleep(1); } print("teytey-fighting-spirit|", .mavuika.fightingspirit); ${command}`)
+      }
+      lines.push(`${indent}${commands}`)
     }
   }
   if(options.cycleMode==='custom'){
@@ -1137,7 +1142,7 @@ export type EngineResult={total:number;dps:number;duration:number;iterations:num
 export type EngineProgress={completed:number;total:number}
 export type PartyMemberResult={key:string;damage:number;dps:number;fieldTime:number;castCounts:EngineResult['castCounts'];sources:SourceDamage[];reactions:{name:string;count:number}[]}
 export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q'|'E-skip'|'Q-skip';energy:number;cost:number;stepNumber?:number;cooldownFrames?:number}[];reactions:{name:string;count:number}[]}
-type PartyBuildEvent=Omit<PartyResult['events'][number],'action'>&{action:PartyResult['events'][number]['action']|'normal'|'charge'|'specialCharge'|'highPlunge'|'lowPlunge'}
+type PartyBuildEvent=Omit<PartyResult['events'][number],'action'>&{action:PartyResult['events'][number]['action']|'normal'|'charge'|'specialCharge'|'highPlunge'|'lowPlunge';fightingSpirit?:number}
 export type PartyBuildResult={events:PartyBuildEvent[];steps:{stepNumber:number;time:number}[]}
 type EngineRequest={config:string;iterations:number;fullEnergy:boolean;duration:number} & ({mode:'single';cost:number}|{mode:'party'|'party-build';members:{key:string;cost:number}[]})
 function runWorker<T>(request:EngineRequest,onProgress?:(progress:EngineProgress)=>void,signal?:AbortSignal):Promise<T>{

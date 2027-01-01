@@ -386,7 +386,8 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     if(skippedQ&&event.cost>0&&event.energy<event.cost)reasons.push(tr('원소 에너지 부족','Insufficient elemental energy','元素エネルギー不足'))
     if(skipped&&!reasons.length)reasons.push(tr('발동 조건 미충족','Cast unavailable','発動条件未達'))
     if(buildLog){
-      reasons.push(`${tr('현재 원소 에너지','Current elemental energy','現在の元素エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
+      if(event.key==='mavuika')reasons.push(`${tr('현재 전의','Current Fighting Spirit','現在の戦意')} ${event.fightingSpirit?.toFixed(1)??'—'} / 200`)
+      else reasons.push(`${tr('현재 원소 에너지','Current elemental energy','現在の元素エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
     }else if((event.action==='E'||event.action==='Q'||skippedQ)&&event.cost>0){
       reasons.push(`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
     }
