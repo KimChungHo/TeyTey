@@ -8,7 +8,7 @@ import {localizeDamageSource,type CatalogGroup,type LocalizedText} from './local
 import {localizeCharacterDamageSource} from './characterSkillNames'
 import {ANASTASYA_ID,MAVUIKA_ID,ENGINE_COMMIT,ITERATIONS,MAX_CUSTOM_CYCLE_REPEATS,getCombatCharacter,getEquipmentCoverage,getPartyAttackPattern,getPartyMemberRole,getPartyRoles,runPartyEngine,customCycleActions,getCustomCycleActions,getDefaultCustomCycleAction,getCustomCycleRepeatCount,isRepeatableCustomCycleAction,type CustomCycleStep,type CustomCycleAction,type PartyMemberOptions,type PartyResult,type PartySimulationOptions} from './gcsim'
 import {initialTalentLevels,talentFields,type TalentLevels} from './talents'
-import {runPartyBuild,type PartyBuildResult} from './gcsim'
+import {partyBuildResources,runPartyBuild,type PartyBuildResult} from './gcsim'
 import {loadPartyCycle,savePartyCycle,loadNamedPartyCycle,saveNamedPartyCycle,renameNamedPartyCycle,deleteNamedPartyCycle,type PartyCycleSettings,type PartyCycleStorageStatus} from './partyCycleStorage'
 
 type CycleSection='startupCycle'|'customCycle'
@@ -386,7 +386,8 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     if(skippedQ&&event.cost>0&&event.energy<event.cost)reasons.push(tr('원소 에너지 부족','Insufficient elemental energy','元素エネルギー不足'))
     if(skipped&&!reasons.length)reasons.push(tr('발동 조건 미충족','Cast unavailable','発動条件未達'))
     if(buildLog){
-      if(event.key==='mavuika')reasons.push(`${tr('현재 전의','Current Fighting Spirit','現在の戦意')} ${event.fightingSpirit?.toFixed(1)??'—'} / 200`)
+      const resource=partyBuildResources[event.key]
+      if(resource)reasons.push(`${tr(...resource.label)} ${event.resourceValue?.toFixed(1)??'—'} / ${resource.maximum}`)
       else reasons.push(`${tr('현재 원소 에너지','Current elemental energy','現在の元素エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
     }else if((event.action==='E'||event.action==='Q'||skippedQ)&&event.cost>0){
       reasons.push(`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)

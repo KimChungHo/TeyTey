@@ -999,6 +999,10 @@ export type CustomCycleStep={memberIndex:number|null;action:CustomCycleAction|nu
 const specialChargeCycles:Partial<Record<string,readonly CustomCycleAction[]>>={
   mavuika:['mavuikaCharge'],
 }
+export const partyBuildResources:Partial<Record<string,{field:string;maximum:number;label:LocalizedText}>>={
+  mavuika:{field:'fightingspirit',maximum:200,label:['현재 전의','Current Fighting Spirit','現在の戦意']},
+  skirk:{field:'serpents_subtlety',maximum:100,label:['현재 뱀의 계략',"Current Serpent's Subtlety",'現在の蛇の狡智']},
+}
 export const MAX_CUSTOM_CYCLE_REPEATS=1000
 export const isRepeatableCustomCycleAction=(action:CustomCycleAction|null)=>action==='normal'||action==='charge'||action==='ganyuLevel2Aim'||action==='chioriC6SkillNormals'
 export function getCustomCycleRepeatCount(step:CustomCycleStep):number {
@@ -1028,7 +1032,8 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
 }
 function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,partyKeys:readonly string[],preview:boolean){
   const hasAnastasya=partyKeys.includes('anastasya')
-  const skipped=(action:'e'|'q')=>`print("teytey-${action}-skip|${stepNumber}|${key}|", .${key}.energy, "|", .${key}.${action==='e'?'skill':'burst'}.cd${preview&&key==='mavuika'?', "|", .mavuika.fightingspirit':''});`
+  const resource=preview?partyBuildResources[key]:undefined
+  const skipped=(action:'e'|'q')=>`print("teytey-${action}-skip|${stepNumber}|${key}|", .${key}.energy, "|", .${key}.${action==='e'?'skill':'burst'}.cd${resource?`, "|", .${key}.${resource.field}`:''});`
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${particleAction(key,action+params)} ${after} }${action==='skill'?` else { ${skipped('e')} }`:''}`
   const burstCost=getCombatCharacter(member.character)?.cost??0
   const readyForBurst=burstReady(key)
@@ -1113,9 +1118,10 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
         lines.push(`${indent}print("teytey-build-step|${offset+index+1}|${specialChargeKey}");`)
       }
       let commands=customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,partyKeys,preview)
-      if(preview&&config.key==='mavuika'){
-        // Read Fighting Spirit when the queued action is unlocked, immediately before execution.
-        commands=commands.replace(/\bmavuika (skill|burst|attack|charge|high_plunge|low_plunge)(?:\[[^\]]*\])?;/g,(command,action)=>`while !.mavuika.${action}.unlocked { sleep(1); } print("teytey-fighting-spirit|", .mavuika.fightingspirit); ${command}`)
+      const resource=preview?partyBuildResources[config.key]:undefined
+      if(resource){
+        // Read the character's resource when the queued action is unlocked, immediately before execution.
+        commands=commands.replace(/\b(\w+) (skill|burst|attack|charge|aim|high_plunge|low_plunge)(?:\[[^\]]*\])?;/g,(command,key,action)=>key===config.key?`while !.${key}.${action}.unlocked { sleep(1); } print("teytey-build-resource|${key}|", .${key}.${resource.field}); ${command}`:command)
       }
       lines.push(`${indent}${commands}`)
     }
@@ -1142,7 +1148,7 @@ export type EngineResult={total:number;dps:number;duration:number;iterations:num
 export type EngineProgress={completed:number;total:number}
 export type PartyMemberResult={key:string;damage:number;dps:number;fieldTime:number;castCounts:EngineResult['castCounts'];sources:SourceDamage[];reactions:{name:string;count:number}[]}
 export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q'|'E-skip'|'Q-skip';energy:number;cost:number;stepNumber?:number;cooldownFrames?:number}[];reactions:{name:string;count:number}[]}
-type PartyBuildEvent=Omit<PartyResult['events'][number],'action'>&{action:PartyResult['events'][number]['action']|'normal'|'charge'|'specialCharge'|'highPlunge'|'lowPlunge';fightingSpirit?:number}
+type PartyBuildEvent=Omit<PartyResult['events'][number],'action'>&{action:PartyResult['events'][number]['action']|'normal'|'charge'|'specialCharge'|'highPlunge'|'lowPlunge';resourceValue?:number}
 export type PartyBuildResult={events:PartyBuildEvent[];steps:{stepNumber:number;time:number}[]}
 type EngineRequest={config:string;iterations:number;fullEnergy:boolean;duration:number} & ({mode:'single';cost:number}|{mode:'party'|'party-build';members:{key:string;cost:number}[]})
 function runWorker<T>(request:EngineRequest,onProgress?:(progress:EngineProgress)=>void,signal?:AbortSignal):Promise<T>{
