@@ -121,6 +121,8 @@ function partyEvents(sample,request,duration) {
   });
   const events = [];
   const steps = [];
+  const actions={swap:'swap',skill:'E',burst:'Q'};
+  if(request.mode==='party-build')Object.assign(actions,{attack:'normal',charge:'charge',aim:'charge'});
   let stepNumber;
   for (const log of sample.logs ?? []) {
     const state=states[log.char_index];
@@ -143,8 +145,8 @@ function partyEvents(sample,request,duration) {
     if (log.event==='energy') {
       state.cost=log.logs.max_energy??state.cost;
       state.energy=log.logs.post_recovery??log.logs.post_drain??state.energy;
-    } else if (log.event==='action' && ['swap','skill','burst'].includes(log.logs.action)) {
-      events.push({time,key:state.key,action:log.logs.action==='swap'?'swap':log.logs.action==='skill'?'E':'Q',energy:state.energy,cost:state.cost,stepNumber});
+    } else if (log.event==='action' && Object.hasOwn(actions,log.logs.action)) {
+      events.push({time,key:state.key,action:actions[log.logs.action],energy:state.energy,cost:state.cost,stepNumber});
     }
   }
   return {events,steps};
