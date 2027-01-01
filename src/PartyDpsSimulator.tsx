@@ -315,7 +315,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     [tr('총 피해량','Total damage','合計ダメージ'),result?format(result.total):'—'],
     [tr('측정 시간','Duration','測定時間'),`${result?.duration??options.duration}s`],
   ] as const
-  const renderActionLog=(events:PartyBuildResult['events'])=><div className="dps-log">{events.map((event,index)=>{
+  const renderActionLog=(events:PartyBuildResult['events'],buildLog=false)=><div className="dps-log">{events.map((event,index)=>{
     const skippedE=event.action==='E-skip'
     const skippedQ=event.action==='Q-skip'
     const skipped=skippedE||skippedQ
@@ -336,7 +336,11 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     }
     if(skippedQ&&event.cost>0&&event.energy<event.cost)reasons.push(tr('원소 에너지 부족','Insufficient elemental energy','元素エネルギー不足'))
     if(skipped&&!reasons.length)reasons.push(tr('발동 조건 미충족','Cast unavailable','発動条件未達'))
-    if((event.action==='E'||event.action==='Q'||skippedQ)&&event.cost>0)reasons.push(`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
+    if(buildLog){
+      reasons.push(`${tr('현재 원소 에너지','Current elemental energy','現在の元素エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
+    }else if((event.action==='E'||event.action==='Q'||skippedQ)&&event.cost>0){
+      reasons.push(`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
+    }
     return <div key={index}><strong>{event.time.toFixed(2)}s</strong><span style={{color:memberColor(event.key)}}>{memberName(event.key)} · {label}</span>{reasons.length>0&&<small>{reasons.join(' · ')}</small>}</div>
   })}</div>
   const renderResults=(expanded=false)=>result&&<>
@@ -501,7 +505,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
               const reached=buildResult.steps.find(row=>row.stepNumber===stepNumber)
               const actionEvents=buildResult.events.filter(event=>event.stepNumber===stepNumber)
               const label=customCycleActions[step.action!]
-              return <div className="party-build-step" key={index}><h3><span>{stepNumber}. </span>{name('characters',members[step.memberIndex!].character.id)} · {tr(label[0],label[1],label[2])}{reached&&<small>{reached.time.toFixed(2)}s</small>}</h3>{actionEvents.length?renderActionLog(actionEvents):<p>{reached?tr('행동 기록 없음','No action records','行動履歴なし'):tr('측정 시간 내 미실행','Not reached within duration','測定時間内に未実行')}</p>}</div>
+              return <div className="party-build-step" key={index}><h3><span>{stepNumber}. </span>{name('characters',members[step.memberIndex!].character.id)} · {tr(label[0],label[1],label[2])}{reached&&<small>{reached.time.toFixed(2)}s</small>}</h3>{actionEvents.length?renderActionLog(actionEvents,true):<p>{reached?tr('행동 기록 없음','No action records','行動履歴なし'):tr('측정 시간 내 미실행','Not reached within duration','測定時間内に未実行')}</p>}</div>
             })}
           </div>}
           {incompleteStep!==-1&&buildStepCount>0&&<p className="party-rotation-note">{tr(`${incompleteStep+1}번 행동부터 설정을 완료하면 이어서 표시됩니다.`,`Complete step ${incompleteStep+1} to view subsequent actions.`,`${incompleteStep+1}番目の行動を設定すると続きが表示されます。`)}</p>}
