@@ -1111,13 +1111,9 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
     }
   }
   if(options.cycleMode==='custom'){
-    if(preview){
-      appendCustomSteps(startupCycle,0,'')
-      appendCustomSteps(customCycle,startupCycle.length,'')
-      return [...lines,'while 1 { sleep(60); }'].join('\n')
-    }
-    if(!customCycle.length)throw new Error('Custom cycle requires at least one repeating action.')
+    if(!preview&&!customCycle.length)throw new Error('Custom cycle requires at least one repeating action.')
     appendCustomSteps(startupCycle,0,'')
+    if(!customCycle.length)return [...lines,'while 1 { sleep(60); }'].join('\n')
   }
   lines.push('while 1 {','  let cycleStart = f();')
   if(options.cycleMode==='custom'){
