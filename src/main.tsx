@@ -319,7 +319,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     await db.transaction('rw',db.edits,()=>db.edits.bulkPut(records))
     setEdits(previous=>({...previous,...Object.fromEntries(records.map(record=>[record.key,record]))}))
     setParty(Array.from({length:MAX_PARTY_SIZE},(_,index)=>preset.members[index]?.characterId??null))
-    setEditing(true)
+    setEditing(false)
     setModeRevision(value=>value+1)
   }
   async function resetEdits(){
