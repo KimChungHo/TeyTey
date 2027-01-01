@@ -292,3 +292,5 @@
 .party-cycle-section h4{margin:0;color:#e9bc83;font-size:14px}
 .party-cycle-section .party-cycle-rows:empty{min-height:20px}
 .party-cycle-section .party-cycle-rows.empty-drop{outline:2px dashed #e9bc83;border-radius:6px}
+
+.main-stat.effective-main strong{color:#edc18a}.value-weights{display:flex;flex-direction:column;gap:5px}.value-weights a{color:#e5bf90}

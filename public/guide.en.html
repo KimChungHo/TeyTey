@@ -81,25 +81,27 @@
           <ul>
             <li><strong>Weapon</strong> — review its level, refinement, base ATK, and secondary stat.</li>
             <li><strong>Artifacts</strong> — check the slot, main stat, substats, enhancement counts, and set composition.</li>
-            <li><strong>Effective substats</strong> — review the selected character's scoring criteria and individual artifact scores.</li>
+            <li><strong>Effective stats</strong> — review the selected character's scoring criteria and individual artifact scores.</li>
           </ul>
           <p>When evaluating equipment for a character's role, consider their talent levels, set effects, and required stats together to understand the build's strengths.</p>
         </section>
         <section class="guide-section" id="artifact-value">
           <h2>How artifact value is calculated</h2>
-          <p>TeyTey evaluates artifacts by weighting recommended substats for each character. Different characters prioritize different attributes, so the calculation considers HP, ATK, CRIT, Elemental Mastery, Energy Recharge, and other relevant stats according to their own scoring profile.</p>
+          <p>TeyTey evaluates artifacts using character-specific main stat and substat priorities. Build recommendations are based on <a href="https://genshin.gg/characters/">Genshin.gg</a>, <a href="https://keqingmains.com/">KQM</a>, <a href="https://gamewith.net/genshin-impact/">GameWith</a>. Individual sources appear in the character’s scoring criteria.</p>
+          <div class="formula">Main stat score = current value ÷ maximum five-star +20 value × slot weight × 40</div>
           <div class="formula">Substat score = substat value ÷ maximum five-star roll × character weight × 10</div>
-          <p>The first two recommended substats receive a weight of 1.0, the next two receive 0.8, and the remaining recommended substats receive 0.6. When both CRIT Rate and CRIT DMG are recommended, both use the higher of their two weights. Substats outside the profile contribute a weight of zero.</p>
+          <p>Main stat priority groups receive weights of 1.0, 0.8 and 0.6. The fixed flower and plume stats receive 1.0. Substat priority groups receive weights of 1.0, 0.8, 0.6, 0.4 and 0.2. Options within the same group share a weight. Unrecommended options score zero.</p>
           <h3>Example calculation</h3>
           <div class="table-scroll"><table>
-            <thead><tr><th scope="col">Substat</th><th scope="col">Maximum roll</th><th scope="col">Example weight</th><th scope="col">Score</th></tr></thead>
+            <thead><tr><th scope="col">Stat</th><th scope="col">Maximum value</th><th scope="col">Example weight</th><th scope="col">Score</th></tr></thead>
             <tbody>
-              <tr><th scope="row">CRIT Rate 7.8%</th><td>3.89%</td><td>1.0</td><td>20.1</td></tr>
-              <tr><th scope="row">Energy Recharge 11.7%</th><td>6.48%</td><td>0.8</td><td>14.4</td></tr>
+              <tr><th scope="row">Main stat CRIT DMG 62.2%</th><td>62.2%</td><td>1.0</td><td>40.0</td></tr>
+              <tr><th scope="row">Substat CRIT Rate 7.8%</th><td>3.89%</td><td>1.0</td><td>20.1</td></tr>
+              <tr><th scope="row">Substat Energy Recharge 11.7%</th><td>6.48%</td><td>0.8</td><td>14.4</td></tr>
             </tbody>
           </table></div>
-          <p>The substat scores of an artifact are added and rounded to one decimal place. The sum of the equipped artifacts' scores is the character's total artifact value.</p>
-          <p class="note">Artifact value helps compare substat investment. When choosing a complete build, also consider main stats, set effects, CRIT balance, Energy Recharge requirements, and the results of DPS simulations.</p>
+          <p>Main stat and substat scores are added and rounded to one decimal place. The sum of the equipped artifacts' scores is the character's total artifact value.</p>
+          <p class="note">Scores are based on a representative build for each character. Actual team composition, set effects, CRIT balance, and Energy Recharge requirements can change the ideal stats.</p>
         </section>
         <section class="guide-section" id="dps">
           <h2>Running single-character and party DPS simulations</h2>

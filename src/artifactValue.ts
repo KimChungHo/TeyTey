@@ -1,72 +1,80 @@
 import type { Artifact, Character, Property } from './data'
-import { characterProfiles } from './characterProfiles'
+import { characterProfiles, type StatGroups } from './characterProfiles'
 import { label, localeIndex, type LocalizedText, type Language } from './localization'
 
-// Points per maximum 5-star enhancement roll, before character weighting.
-const options: Record<number, { key: string; max: number }> = {
-  2: { key:'hp_flat', max:299 },
-  3: { key:'hp_percent', max:5.83 },
-  5: { key:'atk_flat', max:19.45 },
-  6: { key:'atk_percent', max:5.83 },
-  8: { key:'def_flat', max:23.15 },
-  9: { key:'def_percent', max:7.29 },
-  20:{ key:'crit_rate', max:3.89 },
-  22:{ key:'crit_dmg', max:7.77 },
-  23:{ key:'er', max:6.48 },
-  28:{ key:'em', max:23.31 },
+// Maximum 5-star substat roll and fully enhanced main stat values.
+const substatMax:Record<number,number>={2:299,3:5.83,5:19.45,6:5.83,8:23.15,9:7.29,20:3.89,22:7.77,23:6.48,28:23.31}
+const mainstatMax:Record<number,number>={2:4780,5:311,3:46.6,6:46.6,9:58.3,20:31.1,22:62.2,23:51.8,26:35.9,28:187,30:58.3,40:46.6,41:46.6,42:46.6,43:46.6,44:46.6,45:46.6,46:46.6}
+const mainstatPoints = 40
+
+type Weights = Record<number,number>
+type Profile = {label:string; source?:string; weights:Weights; mainWeights:Record<number,Weights>}
+
+function rankWeights(groups:StatGroups, tiers:readonly number[]):Weights {
+  const weights:Weights={}
+  groups.forEach((group,index)=>{
+    for(const id of group) weights[id]=Math.max(weights[id]??0,tiers[Math.min(index,tiers.length-1)])
+  })
+  return weights
 }
 
-type Profile = { label: string; weights: Record<string, number> }
-
-export function valueProfile(character: Pick<Character,'id' | 'element'>, language:Language='ko'): Profile {
-  const name=label('ko','characters',character.id)
-  const key = name === '여행자' ? '여행자:' + character.element : name
-  const profile = characterProfiles[key] ?? {
-    label: name,
-    stats: ['crit_rate','crit_dmg','atk_percent','er'],
-  }
-  const stats = [...new Set(profile.stats)]
-  const weights: Record<string, number> = {}
-  const rankWeight = (index:number) => index < 2 ? 1 : index < 4 ? 0.8 : 0.6
-  stats.forEach((stat,index) => { weights[stat] = rankWeight(index) })
-  if (weights.crit_rate && weights.crit_dmg) {
-    weights.crit_rate = weights.crit_dmg = Math.max(weights.crit_rate, weights.crit_dmg)
-  }
-  return {label:language==='ko'?profile.label:label(language,'characters',character.id), weights}
+export function valueProfile(character:Pick<Character,'id'|'element'>,language:Language='ko'):Profile {
+  const name=label(language,'characters',character.id)
+  const key=character.id===10000005||character.id===10000007?`traveler:${character.element}`:String(character.id)
+  const profile=characterProfiles[key]
+  const mainWeights:Record<number,Weights>={1:{2:1},2:{5:1},3:{},4:{},5:{}}
+  if(profile) for(const [index,groups] of profile.main.entries()) mainWeights[index+3]=rankWeights(groups,[1,.8,.6])
+  return {label:name,source:profile?.source,weights:profile?rankWeights(profile.subs,[1,.8,.6,.4,.2]):{},mainWeights}
 }
 
-export function propertyValue(property: Property, profile: Profile): number {
-  const option = options[property.property_type]
-  if (!option) return 0
-  const value = Number.parseFloat(property.value ?? '')
-  if (!Number.isFinite(value) || value < 0) return 0
-  return value / option.max * (profile.weights[option.key] ?? 0) * 10
+function statValue(property:Property,max:number|undefined,weight:number,points:number,cap=false):number {
+  const value=Number.parseFloat(property.value??'')
+  if(!max||!Number.isFinite(value)||value<0) return 0
+  const ratio=value/max
+  return (cap?Math.min(ratio,1):ratio)*weight*points
 }
 
-export function propertyWeight(property: Property, profile: Profile): number {
-  return profile.weights[options[property.property_type]?.key] ?? 0
+export function propertyWeight(property:Property,profile:Profile):number {
+  return profile.weights[property.property_type]??0
 }
 
-export function artifactValue(artifact: Artifact, profile: Profile): number {
-  const total = (artifact.subs ?? []).reduce((sum, property) => sum + propertyValue(property, profile), 0)
-  return Math.round(total * 10) / 10
+export function propertyValue(property:Property,profile:Profile):number {
+  return statValue(property,substatMax[property.property_type],propertyWeight(property,profile),10)
 }
 
-export function totalArtifactValue(character: Character): number {
-  const profile = valueProfile(character)
-  return (character.artifacts ?? []).reduce((sum, artifact) => sum + artifactValue(artifact, profile), 0)
+export function mainPropertyWeight(artifact:Artifact,profile:Profile):number {
+  return artifact.main?profile.mainWeights[artifact.pos]?.[artifact.main.property_type]??0:0
 }
 
-const weightLabels:Record<string,LocalizedText>={
-  hp_flat:['HP 고정','Flat HP','HP実数'], hp_percent:['HP%','HP%','HP%'],
-  atk_flat:['공격력 고정','Flat ATK','攻撃力実数'], atk_percent:['공격력%','ATK%','攻撃力%'],
-  def_flat:['방어력 고정','Flat DEF','防御力実数'], def_percent:['방어력%','DEF%','防御力%'],
-  crit_rate:['치명타 확률','CRIT Rate','会心率'], crit_dmg:['치명타 피해','CRIT DMG','会心ダメージ'],
-  er:['원소 충전 효율','Energy Recharge','元素チャージ効率'], em:['원소 마스터리','Elemental Mastery','元素熟知'],
+export function mainPropertyValue(artifact:Artifact,profile:Profile):number {
+  return artifact.main?statValue(artifact.main,mainstatMax[artifact.main.property_type],mainPropertyWeight(artifact,profile),mainstatPoints,true):0
 }
-export function describeWeights(profile: Profile, language:Language): string {
-  return Object.values(options)
-    .filter(option => profile.weights[option.key])
-    .map(option => weightLabels[option.key][localeIndex[language]] + ' ×' + profile.weights[option.key].toFixed(1))
-    .join(' · ')
+
+export function artifactValue(artifact:Artifact,profile:Profile):number {
+  const total=(artifact.subs??[]).reduce((sum,property)=>sum+propertyValue(property,profile),mainPropertyValue(artifact,profile))
+  return Math.round(total*10)/10
+}
+
+export function totalArtifactValue(character:Character):number {
+  const profile=valueProfile(character)
+  return (character.artifacts??[]).reduce((sum,artifact)=>sum+artifactValue(artifact,profile),0)
+}
+
+const weightLabels:Record<number,LocalizedText>={
+  2:['HP 고정','Flat HP','HP実数'],3:['HP%','HP%','HP%'],
+  5:['공격력 고정','Flat ATK','攻撃力実数'],6:['공격력%','ATK%','攻撃力%'],
+  8:['방어력 고정','Flat DEF','防御力実数'],9:['방어력%','DEF%','防御力%'],
+}
+function describe(weights:Weights,language:Language):string {
+  return Object.entries(weights).sort(([,a],[,b])=>b-a).map(([key,weight])=>{
+    const id=Number(key)
+    const name=weightLabels[id]?.[localeIndex[language]]??label(language,'properties',id)
+    return `${name} ×${weight.toFixed(1)}`
+  }).join(' · ')
+}
+export function describeWeights(profile:Profile,language:Language):string {
+  return describe(profile.weights,language)
+}
+export function describeMainWeights(profile:Profile,language:Language,slot:number):string {
+  return describe(profile.mainWeights[slot]??{},language)
 }

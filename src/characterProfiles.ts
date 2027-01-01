@@ -1,1186 +1,139 @@
-// Recommended substats from the local GenshinArtifactRecommender data.
-// First available build is used per character; entries are keyed by Korean name.
-export const characterProfiles: Record<string, { label: string; stats: string[] }> = {
-  "여행자:Pyro": {
-    "label": "여행자 (불)",
-    "stats": [
-      "crit_dmg",
-      "crit_rate",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "엠버": {
-    "label": "엠버",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er",
-      "em"
-    ]
-  },
-  "향릉": {
-    "label": "향릉",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "er",
-      "atk_percent",
-      "em"
-    ]
-  },
-  "베넷": {
-    "label": "베넷",
-    "stats": [
-      "er",
-      "hp_percent",
-      "crit_rate"
-    ]
-  },
-  "다이루크": {
-    "label": "다이루크",
-    "stats": [
-      "crit_dmg",
-      "crit_rate",
-      "atk_percent",
-      "em"
-    ]
-  },
-  "클레": {
-    "label": "클레",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "신염": {
-    "label": "신염 (딜러)",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "def_percent",
-      "er"
-    ]
-  },
-  "호두": {
-    "label": "호두",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "hp_percent",
-      "em",
-      "atk_percent"
-    ]
-  },
-  "연비": {
-    "label": "연비 (딜러)",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er",
-      "em"
-    ]
-  },
-  "요이미야": {
-    "label": "요이미야",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "토마": {
-    "label": "토마 (방어)",
-    "stats": [
-      "hp_percent",
-      "er",
-      "crit_rate"
-    ]
-  },
-  "데히야": {
-    "label": "데히야 (오프필드)",
-    "stats": [
-      "em",
-      "crit_rate",
-      "crit_dmg",
-      "hp_percent"
-    ]
-  },
-  "리니": {
-    "label": "리니",
-    "stats": [
-      "crit_dmg",
-      "crit_rate",
-      "atk_percent",
-      "er",
-      "em"
-    ]
-  },
-  "슈브르즈": {
-    "label": "슈브르즈",
-    "stats": [
-      "hp_percent",
-      "er",
-      "crit_rate"
-    ]
-  },
-  "가명": {
-    "label": "가명",
-    "stats": [
-      "atk_percent",
-      "em",
-      "er",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "아를레키노": {
-    "label": "아를레키노",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "마비카": {
-    "label": "마비카",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em"
-    ]
-  },
-  "두린": {
-    "label": "두린",
-    "stats": [
-      "atk_percent",
-      "er",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "여행자:Hydro": {
-    "label": "여행자 (물)",
-    "stats": [
-      "hp_percent",
-      "atk_percent",
-      "em",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "바바라": {
-    "label": "바바라 (힐러)",
-    "stats": [
-      "hp_percent",
-      "er",
-      "em"
-    ]
-  },
-  "행추": {
-    "label": "행추",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "er",
-      "atk_percent"
-    ]
-  },
-  "모나": {
-    "label": "모나",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "er",
-      "atk_percent"
-    ]
-  },
-  "타르탈리아": {
-    "label": "타르탈리아",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "산고노미야 코코미": {
-    "label": "산고노미야 코코미 (힐러)",
-    "stats": [
-      "hp_percent",
-      "er",
-      "em"
-    ]
-  },
-  "카미사토 아야토": {
-    "label": "카미사토 아야토",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er",
-      "hp_percent",
-      "em"
-    ]
-  },
-  "야란": {
-    "label": "야란",
-    "stats": [
-      "crit_dmg",
-      "crit_rate",
-      "hp_percent",
-      "er"
-    ]
-  },
-  "캔디스": {
-    "label": "캔디스 (서포터)",
-    "stats": [
-      "er",
-      "hp_percent",
-      "em",
-      "crit_rate"
-    ]
-  },
-  "닐루": {
-    "label": "닐루 (개화)",
-    "stats": [
-      "hp_percent",
-      "em",
-      "er"
-    ]
-  },
-  "느비예트": {
-    "label": "느비예트",
-    "stats": [
-      "crit_dmg",
-      "crit_rate",
-      "hp_percent",
-      "er"
-    ]
-  },
-  "푸리나": {
-    "label": "푸리나",
-    "stats": [
-      "er",
-      "crit_dmg",
-      "crit_rate",
-      "hp_percent"
-    ]
-  },
-  "시그윈": {
-    "label": "시그윈",
-    "stats": [
-      "hp_percent",
-      "er",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "말라니": {
-    "label": "말라니",
-    "stats": [
-      "crit_dmg",
-      "hp_percent",
-      "em",
-      "crit_rate",
-      "er"
-    ]
-  },
-  "달리아": {
-    "label": "달리아",
-    "stats": [
-      "hp_percent",
-      "er",
-      "crit_rate"
-    ]
-  },
-  "아이노": {
-    "label": "아이노",
-    "stats": [
-      "er",
-      "em",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "콜롬비나": {
-    "label": "콜롬비나",
-    "stats": [
-      "hp_percent",
-      "er",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "보댜니차": {
-    "label": "보댜니차",
-    "stats": [
-      "hp_percent",
-      "hp_flat"
-    ]
-  },
-  "": {
-    "label": "",
-    "stats": [
-      "er",
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent"
-    ]
-  },
-  "리사": {
-    "label": "리사",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er",
-      "em"
-    ]
-  },
-  "레이저": {
-    "label": "레이저",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "북두": {
-    "label": "북두",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er",
-      "em"
-    ]
-  },
-  "피슬": {
-    "label": "피슬",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "각청": {
-    "label": "각청",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "쿠죠 사라": {
-    "label": "쿠죠 사라",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "er",
-      "atk_percent"
-    ]
-  },
-  "라이덴 쇼군": {
-    "label": "라이덴 쇼군",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "er",
-      "atk_percent",
-      "em"
-    ]
-  },
-  "야에 미코": {
-    "label": "야에 미코",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "쿠키 시노부": {
-    "label": "쿠키 시노부 (만개)",
-    "stats": [
-      "em",
-      "hp_percent",
-      "er"
-    ]
-  },
-  "도리": {
-    "label": "도리 (만개)",
-    "stats": [
-      "er",
-      "em",
-      "hp_percent",
-      "crit_rate"
-    ]
-  },
-  "사이노": {
-    "label": "사이노",
-    "stats": [
-      "crit_dmg",
-      "crit_rate",
-      "em",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "세토스": {
-    "label": "세토스",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "er",
-      "em"
-    ]
-  },
-  "클로린드": {
-    "label": "클로린드",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "올로룬": {
-    "label": "올로룬 (공격력)",
-    "stats": [
-      "atk_percent",
-      "em",
-      "er",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "얀사": {
-    "label": "얀사",
-    "stats": [
-      "atk_percent",
-      "er",
-      "crit_rate"
-    ]
-  },
-  "바레사": {
-    "label": "바레사",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "er",
-      "atk_percent"
-    ]
-  },
-  "이네파": {
-    "label": "이네파",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "플린스": {
-    "label": "플린스",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "미탸": {
-    "label": "미탸",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "em",
-      "er"
-    ]
-  },
-  "발레리": {
-    "label": "발레리",
-    "stats": [
-      "er",
-      "atk_percent",
-      "crit_rate",
-      "atk_flat"
-    ]
-  },
-  "다니카": {
-    "label": "다니카 (서포터)",
-    "stats": [
-      "er",
-      "atk_percent",
-      "atk_flat",
-      "crit_rate"
-    ]
-  },
-  "케이아": {
-    "label": "케이아",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "중운": {
-    "label": "중운",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "치치": {
-    "label": "치치 (힐러)",
-    "stats": [
-      "atk_percent",
-      "er"
-    ]
-  },
-  "디오나": {
-    "label": "디오나",
-    "stats": [
-      "hp_percent",
-      "er",
-      "hp_flat",
-      "crit_rate"
-    ]
-  },
-  "감우": {
-    "label": "감우 (융해)",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "em",
-      "atk_percent"
-    ]
-  },
-  "로자리아": {
-    "label": "로자리아",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er",
-      "em"
-    ]
-  },
-  "유라": {
-    "label": "유라",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "카미사토 아야카": {
-    "label": "카미사토 아야카",
-    "stats": [
-      "crit_dmg",
-      "crit_rate",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "에일로이": {
-    "label": "에일로이",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "신학": {
-    "label": "신학",
-    "stats": [
-      "atk_percent",
-      "er",
-      "crit_rate",
-      "atk_flat"
-    ]
-  },
-  "레일라": {
-    "label": "레일라",
-    "stats": [
-      "hp_percent",
-      "er",
-      "crit_rate",
-      "hp_flat"
-    ]
-  },
-  "미카": {
-    "label": "미카",
-    "stats": [
-      "er",
-      "crit_rate",
-      "hp_percent",
-      "hp_flat"
-    ]
-  },
-  "프레미네": {
-    "label": "프레미네",
-    "stats": [
-      "er",
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent"
-    ]
-  },
-  "라이오슬리": {
-    "label": "라이오슬리",
-    "stats": [
-      "crit_dmg",
-      "crit_rate",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "샤를로트": {
-    "label": "샤를로트",
-    "stats": [
-      "er",
-      "atk_percent",
-      "crit_rate"
-    ]
-  },
-  "시틀라리": {
-    "label": "시틀라리",
-    "stats": [
-      "er",
-      "crit_rate",
-      "crit_dmg",
-      "em"
-    ]
-  },
-  "에스코피에": {
-    "label": "에스코피에",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "스커크": {
-    "label": "스커크",
-    "stats": [
-      "atk_percent",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "아나스타샤": {
-    "label": "아나스타샤",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er",
-      "em"
-    ]
-  },
-  "여행자:Dendro": {
-    "label": "여행자 (풀) (마스터리)",
-    "stats": [
-      "em",
-      "er",
-      "crit_rate"
-    ]
-  },
-  "콜레이": {
-    "label": "콜레이 (원소 마스터리)",
-    "stats": [
-      "em",
-      "er",
-      "crit_rate"
-    ]
-  },
-  "타이나리": {
-    "label": "타이나리",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "em",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "나히다": {
-    "label": "나히다",
-    "stats": [
-      "em",
-      "crit_dmg",
-      "er",
-      "crit_rate",
-      "atk_percent"
-    ]
-  },
-  "요요": {
-    "label": "요요",
-    "stats": [
-      "er",
-      "hp_percent",
-      "hp_flat",
-      "em",
-      "crit_rate"
-    ]
-  },
-  "알하이탐": {
-    "label": "알하이탐",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "em",
-      "er",
-      "atk_percent"
-    ]
-  },
-  "카베": {
-    "label": "카베",
-    "stats": [
-      "er",
-      "em",
-      "atk_percent",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "백출": {
-    "label": "백출",
-    "stats": [
-      "er",
-      "hp_percent",
-      "crit_rate",
-      "hp_flat"
-    ]
-  },
-  "키라라": {
-    "label": "키라라",
-    "stats": [
-      "hp_percent",
-      "crit_rate",
-      "er",
-      "em",
-      "hp_flat"
-    ]
-  },
-  "에밀리": {
-    "label": "에밀리",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "키니치": {
-    "label": "키니치",
-    "stats": [
-      "atk_percent",
-      "er",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "라우마": {
-    "label": "라우마",
-    "stats": [
-      "em",
-      "er"
-    ]
-  },
-  "네페르": {
-    "label": "네페르",
-    "stats": [
-      "em",
-      "crit_rate",
-      "crit_dmg",
-      "er"
-    ]
-  },
-  "여행자:Anemo": {
-    "label": "여행자 (바람) (딜러)",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "설탕": {
-    "label": "설탕",
-    "stats": [
-      "em",
-      "er"
-    ]
-  },
-  "진": {
-    "label": "진",
-    "stats": [
-      "er",
-      "atk_percent",
-      "crit_rate"
-    ]
-  },
-  "벤티": {
-    "label": "벤티",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "소": {
-    "label": "소",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "카에데하라 카즈하": {
-    "label": "카에데하라 카즈하 (서포트)",
-    "stats": [
-      "em",
-      "er"
-    ]
-  },
-  "사유": {
-    "label": "사유 (힐러)",
-    "stats": [
-      "atk_percent",
-      "er",
-      "crit_rate",
-      "em"
-    ]
-  },
-  "시카노인 헤이조": {
-    "label": "시카노인 헤이조",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em"
-    ]
-  },
-  "파루잔": {
-    "label": "파루잔",
-    "stats": [
-      "er",
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent"
-    ]
-  },
-  "방랑자": {
-    "label": "방랑자",
-    "stats": [
-      "crit_dmg",
-      "crit_rate",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "리넷": {
-    "label": "리넷",
-    "stats": [
-      "atk_percent",
-      "er",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "한운": {
-    "label": "한운",
-    "stats": [
-      "atk_percent",
-      "er",
-      "crit_rate"
-    ]
-  },
-  "차스카": {
-    "label": "차스카",
-    "stats": [
-      "atk_percent",
-      "em",
-      "er",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "남연": {
-    "label": "남연 (보호막)",
-    "stats": [
-      "atk_percent",
-      "er"
-    ]
-  },
-  "유메미즈키 미즈키": {
-    "label": "유메미즈키 미즈키",
-    "stats": [
-      "em",
-      "er"
-    ]
-  },
-  "이파": {
-    "label": "이파",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er",
-      "em"
-    ]
-  },
-  "야호다": {
-    "label": "야호다",
-    "stats": [
-      "atk_percent",
-      "er",
-      "crit_rate"
-    ]
-  },
-  "바르카": {
-    "label": "바르카",
-    "stats": [
-      "atk_percent",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "베스나": {
-    "label": "베스나",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "여행자:Geo": {
-    "label": "여행자 (바위)",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "응광": {
-    "label": "응광",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "노엘": {
-    "label": "노엘",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "def_percent",
-      "er"
-    ]
-  },
-  "종려": {
-    "label": "종려 (보호막)",
-    "stats": [
-      "hp_percent",
-      "er",
-      "crit_rate"
-    ]
-  },
-  "알베도": {
-    "label": "알베도",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "def_percent"
-    ]
-  },
-  "고로": {
-    "label": "고로",
-    "stats": [
-      "er",
-      "def_percent",
-      "crit_rate"
-    ]
-  },
-  "아라타키 이토": {
-    "label": "아라타키 이토",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "def_percent",
-      "er",
-      "atk_percent"
-    ]
-  },
-  "운근": {
-    "label": "운근",
-    "stats": [
-      "def_percent",
-      "er",
-      "crit_rate"
-    ]
-  },
-  "나비아": {
-    "label": "나비아",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "치오리": {
-    "label": "치오리",
-    "stats": [
-      "def_percent",
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "er"
-    ]
-  },
-  "카치나": {
-    "label": "카치나",
-    "stats": [
-      "def_percent",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "실로닌": {
-    "label": "실로닌",
-    "stats": [
-      "er",
-      "def_percent",
-      "crit_rate"
-    ]
-  },
-  "일루가": {
-    "label": "일루가",
-    "stats": [
-      "er",
-      "em",
-      "crit_rate"
-    ]
-  },
-  "자백": {
-    "label": "자백",
-    "stats": [
-      "def_percent",
-      "crit_dmg",
-      "crit_rate",
-      "em"
-    ]
-  },
-  "린네아": {
-    "label": "린네아",
-    "stats": [
-      "def_percent",
-      "em",
-      "er",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "니콜": {
-    "label": "니콜",
-    "stats": [
-      "atk_percent",
-      "er",
-      "atk_flat"
-    ]
-  },
-  "프루네": {
-    "label": "프루네",
-    "stats": [
-      "atk_percent",
-      "er",
-      "crit_rate",
-      "atk_flat"
-    ]
-  },
-  "로엔": {
-    "label": "로엔",
-    "stats": [
-      "atk_percent",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  },
-  "산드로네": {
-    "label": "산드로네",
-    "stats": [
-      "atk_percent",
-      "crit_dmg",
-      "em",
-      "crit_rate",
-      "er"
-    ]
-  },
-  "오데트": {
-    "label": "오데트",
-    "stats": [
-      "crit_rate",
-      "crit_dmg",
-      "atk_percent",
-      "em",
-      "er"
-    ]
-  },
-  "알료샤": {
-    "label": "알료샤",
-    "stats": [
-      "er",
-      "atk_percent",
-      "crit_rate"
-    ]
-  },
-  "여행자:Cryo": {
-    "label": "여행자 (얼음) · 추정",
-    "stats": [
-      "er",
-      "atk_percent",
-      "crit_rate",
-      "crit_dmg"
-    ]
-  }
+// Character build references: Genshin.gg character database, with KQM and GameWith
+// cross-checks for selected or missing builds. Each row uses the linked guide
+// to assign our own priority groups, ordered from highest to lowest.
+// Main stat groups are sands, goblet, circlet; flower/plume are fixed in game.
+export type StatGroups = readonly (readonly number[])[]
+type CharacterProfile = {main:readonly [StatGroups,StatGroups,StatGroups];subs:StatGroups;source:string}
+export const characterProfiles:Record<string,CharacterProfile>={
+  "10000002": {"main":[[[6]],[[46],[6]],[[22,6]]],"subs":[[22],[6,23],[20]],"source":"https://keqingmains.com/q/ayaka-quickguide/"},
+  "10000003": {"main":[[[6,23]],[[44]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/jean/"},
+  "10000006": {"main":[[[28,6]],[[41]],[[20,22]]],"subs":[[20,22],[28],[6]],"source":"https://genshin.gg/characters/lisa/"},
+  "10000014": {"main":[[[3]],[[3]],[[26]]],"subs":[[3],[2],[23]],"source":"https://genshin.gg/characters/barbara/"},
+  "10000015": {"main":[[[23,6]],[[46]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/kaeya/"},
+  "10000016": {"main":[[[6,28]],[[40]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/diluc/"},
+  "10000020": {"main":[[[6]],[[41]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/razor/"},
+  "10000021": {"main":[[[23]],[[40]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/amber/"},
+  "10000022": {"main":[[[6]],[[44]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/venti/"},
+  "10000023": {"main":[[[23,6]],[[40]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/xiangling/"},
+  "10000024": {"main":[[[6,23]],[[41]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/beidou/"},
+  "10000025": {"main":[[[23]],[[42]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/xingqiu/"},
+  "10000026": {"main":[[[6]],[[44]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/xiao/"},
+  "10000027": {"main":[[[6]],[[45]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/ningguang/"},
+  "10000029": {"main":[[[6]],[[40]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/klee/"},
+  "10000030": {"main":[[[3]],[[3]],[[3]]],"subs":[[3],[2],[23]],"source":"https://genshin.gg/characters/zhongli/"},
+  "10000031": {"main":[[[6]],[[41]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/fischl/"},
+  "10000032": {"main":[[[23],[3]],[[3]],[[26,3]]],"subs":[[23],[3],[6,28],[20,22]],"source":"https://keqingmains.com/q/bennett-quickguide/"},
+  "10000033": {"main":[[[6]],[[42]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/childe/"},
+  "10000034": {"main":[[[9,23]],[[45]],[[20,22]]],"subs":[[23],[20,22],[9]],"source":"https://genshin.gg/characters/noelle/"},
+  "10000035": {"main":[[[6,23]],[[6]],[[6,26]]],"subs":[[6],[23],[5]],"source":"https://genshin.gg/characters/qiqi/"},
+  "10000036": {"main":[[[6,23,28]],[[46]],[[20,22]]],"subs":[[20,22],[6],[28],[23]],"source":"https://genshin.gg/characters/chongyun/"},
+  "10000037": {"main":[[[6]],[[46]],[[22]]],"subs":[[20,22],[28],[6]],"source":"https://genshin.gg/characters/ganyu/"},
+  "10000038": {"main":[[[9]],[[45]],[[20,22]]],"subs":[[20,22],[9],[23]],"source":"https://genshin.gg/characters/albedo/"},
+  "10000039": {"main":[[[23,3]],[[3]],[[3,26]]],"subs":[[3],[23],[2]],"source":"https://genshin.gg/characters/diona/"},
+  "10000041": {"main":[[[23,6]],[[42,6]],[[20]]],"subs":[[23],[20],[6]],"source":"https://genshin.gg/characters/mona/"},
+  "10000042": {"main":[[[6]],[[41]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/keqing/"},
+  "10000043": {"main":[[[28]],[[28]],[[28]]],"subs":[[28],[23],[6]],"source":"https://genshin.gg/characters/sucrose/"},
+  "10000044": {"main":[[[6,23]],[[30]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/xinyan/"},
+  "10000045": {"main":[[[6]],[[46]],[[22,20]]],"subs":[[22,20],[6,23]],"source":"https://keqingmains.com/rosaria/"},
+  "10000046": {"main":[[[3,28]],[[40]],[[20,22]]],"subs":[[20,22],[28],[3]],"source":"https://genshin.gg/characters/hutao/"},
+  "10000047": {"main":[[[28,23]],[[28]],[[28]]],"subs":[[28,23],[20],[6,22]],"source":"https://keqingmains.com/q/kazuha-quickguide/"},
+  "10000048": {"main":[[[6]],[[40]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/yanfei/"},
+  "10000049": {"main":[[[6,28]],[[40]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/yoimiya/"},
+  "10000050": {"main":[[[23,3]],[[3]],[[3]]],"subs":[[23],[3],[2]],"source":"https://genshin.gg/characters/thoma/"},
+  "10000051": {"main":[[[6]],[[30]],[[20,22]]],"subs":[[20,22],[23],[6]],"source":"https://genshin.gg/characters/eula/"},
+  "10000052": {"main":[[[23,6]],[[41,6]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/raiden/"},
+  "10000053": {"main":[[[23,28]],[[6,28]],[[26,28]]],"subs":[[23],[28],[6]],"source":"https://genshin.gg/characters/sayu/"},
+  "10000054": {"main":[[[3,23]],[[3]],[[3,26]]],"subs":[[23],[3],[6]],"source":"https://genshin.gg/characters/kokomi/"},
+  "10000055": {"main":[[[23]],[[45]],[[20]]],"subs":[[23],[9],[20]],"source":"https://genshin.gg/characters/gorou/"},
+  "10000056": {"main":[[[23,6]],[[41]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/sara/"},
+  "10000057": {"main":[[[9]],[[45]],[[20,22]]],"subs":[[20,22],[9],[23]],"source":"https://genshin.gg/characters/itto/"},
+  "10000058": {"main":[[[6,28]],[[6,28]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/yaemiko/"},
+  "10000059": {"main":[[[28]],[[28]],[[28]]],"subs":[[28],[6],[23]],"source":"https://genshin.gg/characters/heizou/"},
+  "10000060": {"main":[[[23]],[[42]],[[20,22]]],"subs":[[23],[3],[20,22]],"source":"https://genshin.gg/characters/yelan/"},
+  "10000061": {"main":[[[3,23]],[[3]],[[3]]],"subs":[[23],[3],[2]],"source":"https://genshin.gg/characters/kirara/"},
+  "10000062": {"main":[[[6,28]],[[46]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/aloy/"},
+  "10000063": {"main":[[[6,23]],[[6]],[[6]]],"subs":[[6],[23],[20,22]],"source":"https://genshin.gg/characters/shenhe/"},
+  "10000064": {"main":[[[9,23]],[[9]],[[9]]],"subs":[[9],[23],[8]],"source":"https://genshin.gg/characters/yunjin/"},
+  "10000065": {"main":[[[28]],[[28]],[[28]]],"subs":[[28],[3],[2]],"source":"https://genshin.gg/characters/kukishinobu/"},
+  "10000066": {"main":[[[6]],[[42]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/ayato/"},
+  "10000067": {"main":[[[23,6,28]],[[43]],[[20,22]]],"subs":[[23],[20,22],[6,28]],"source":"https://genshin.gg/characters/collei/"},
+  "10000068": {"main":[[[23,3,28]],[[3,28]],[[26,3,28]]],"subs":[[23],[3],[28]],"source":"https://genshin.gg/characters/dori/"},
+  "10000069": {"main":[[[6,28]],[[43]],[[20,22]]],"subs":[[20,22],[28],[6]],"source":"https://genshin.gg/characters/tighnari/"},
+  "10000070": {"main":[[[3,23]],[[3]],[[3]]],"subs":[[3],[2],[23]],"source":"https://genshin.gg/characters/nilou/"},
+  "10000071": {"main":[[[28],[6],[23]],[[41],[28]],[[20,22],[28]]],"subs":[[23],[20,22],[28],[6]],"source":"https://keqingmains.com/q/cyno-quickguide/"},
+  "10000072": {"main":[[[23,3]],[[3]],[[3]]],"subs":[[23],[3],[2]],"source":"https://genshin.gg/characters/candace/"},
+  "10000073": {"main":[[[28]],[[28]],[[28]]],"subs":[[23],[28],[20,22]],"source":"https://genshin.gg/characters/nahida/"},
+  "10000074": {"main":[[[3]],[[3]],[[3]]],"subs":[[3],[23],[20,22]],"source":"https://genshin.gg/characters/layla/"},
+  "10000075": {"main":[[[6]],[[44]],[[20,22]]],"subs":[[20,22],[6],[5]],"source":"https://genshin.gg/characters/wanderer/"},
+  "10000076": {"main":[[[23]],[[44]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/faruzan/"},
+  "10000077": {"main":[[[3,23]],[[3]],[[26]]],"subs":[[3],[23],[2]],"source":"https://genshin.gg/characters/yaoyao/"},
+  "10000078": {"main":[[[28,6]],[[43]],[[20,22]]],"subs":[[23],[20,22],[28],[6]],"source":"https://genshin.gg/characters/alhaitham/"},
+  "10000079": {"main":[[[3]],[[3]],[[3]]],"subs":[[3],[2],[6]],"source":"https://genshin.gg/characters/dehya/"},
+  "10000080": {"main":[[[23,3]],[[3]],[[26,3]]],"subs":[[3],[23],[2]],"source":"https://genshin.gg/characters/mika/"},
+  "10000081": {"main":[[[23,28]],[[28]],[[28]]],"subs":[[23],[28],[20]],"source":"https://genshin.gg/characters/kaveh/"},
+  "10000082": {"main":[[[3,23]],[[3]],[[3]]],"subs":[[23],[3],[2]],"source":"https://genshin.gg/characters/baizhu/"},
+  "10000083": {"main":[[[23,6]],[[44]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/lynette/"},
+  "10000084": {"main":[[[6]],[[40]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/lyney/"},
+  "10000085": {"main":[[[6]],[[30]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/freminet/"},
+  "10000086": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/wriothesley/"},
+  "10000087": {"main":[[[3]],[[42],[3]],[[20,22],[3]]],"subs":[[23],[20,22],[3]],"source":"https://keqingmains.com/q/neuvillette-quickguide/"},
+  "10000088": {"main":[[[23,6]],[[6]],[[26,6]]],"subs":[[23],[6],[20]],"source":"https://genshin.gg/characters/charlotte/"},
+  "10000089": {"main":[[[23,3]],[[42,3]],[[20,22]]],"subs":[[23],[20,22],[3]],"source":"https://genshin.gg/characters/furina/"},
+  "10000090": {"main":[[[3]],[[3]],[[3]]],"subs":[[23],[3],[2]],"source":"https://genshin.gg/characters/chevreuse/"},
+  "10000091": {"main":[[[6]],[[45]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/navia/"},
+  "10000092": {"main":[[[28]],[[40]],[[20,22]]],"subs":[[23],[20,22],[28]],"source":"https://genshin.gg/characters/gaming/"},
+  "10000093": {"main":[[[23,6]],[[6]],[[26,6]]],"subs":[[23],[6],[20]],"source":"https://genshin.gg/characters/xianyun/"},
+  "10000094": {"main":[[[9]],[[45]],[[20,22]]],"subs":[[20,22],[9],[6]],"source":"https://genshin.gg/characters/chiori/"},
+  "10000095": {"main":[[[3]],[[3]],[[3]]],"subs":[[3],[2],[23]],"source":"https://genshin.gg/characters/sigewinne/"},
+  "10000096": {"main":[[[6]],[[40]],[[20,22]]],"subs":[[20,22],[6],[5]],"source":"https://genshin.gg/characters/arlecchino/"},
+  "10000097": {"main":[[[28]],[[41]],[[20,22]]],"subs":[[23],[20,22],[28]],"source":"https://genshin.gg/characters/sethos/"},
+  "10000098": {"main":[[[6,28]],[[41]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/clorinde/"},
+  "10000099": {"main":[[[6]],[[43]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/emilie/"},
+  "10000100": {"main":[[[23,9]],[[45,9]],[[20,22]]],"subs":[[23],[20,22],[9]],"source":"https://genshin.gg/characters/kachina/"},
+  "10000101": {"main":[[[6]],[[43]],[[22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/kinich/"},
+  "10000102": {"main":[[[28,3]],[[42]],[[20,22]]],"subs":[[20,22],[28],[3]],"source":"https://genshin.gg/characters/mualani/"},
+  "10000103": {"main":[[[9,23]],[[9]],[[9,26]]],"subs":[[9],[23],[8]],"source":"https://genshin.gg/characters/xilonen/"},
+  "10000104": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/chasca/"},
+  "10000105": {"main":[[[6,23]],[[41]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/ororon/"},
+  "10000106": {"main":[[[28]],[[40]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/mavuika/"},
+  "10000107": {"main":[[[28,23]],[[28]],[[28]]],"subs":[[23],[28]],"source":"https://genshin.gg/characters/citlali/"},
+  "10000108": {"main":[[[6,23]],[[6]],[[6]]],"subs":[[23],[6],[28]],"source":"https://genshin.gg/characters/lanyan/"},
+  "10000109": {"main":[[[28,23]],[[28]],[[28]]],"subs":[[23],[28],[6]],"source":"https://genshin.gg/characters/yumemizukimizuki/"},
+  "10000110": {"main":[[[6,23]],[[6]],[[6],[20]]],"subs":[[23],[6],[20]],"source":"https://keqingmains.com/q/iansan-quickguide/"},
+  "10000111": {"main":[[[6]],[[41]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/varesa/"},
+  "10000112": {"main":[[[6,23]],[[46]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/escoffier/"},
+  "10000113": {"main":[[[6]],[[44]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/ifa/"},
+  "10000114": {"main":[[[6]],[[46,6]],[[20,22]]],"subs":[[20,22],[6]],"source":"https://genshin.gg/characters/skirk/"},
+  "10000115": {"main":[[[23,3]],[[3]],[[3]]],"subs":[[23],[3],[2]],"source":"https://genshin.gg/characters/dahlia/"},
+  "10000116": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/ineffa/"},
+  "10000119": {"main":[[[23,28]],[[28]],[[28]]],"subs":[[23],[28],[20,22]],"source":"https://genshin.gg/characters/lauma/"},
+  "10000120": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/flins/"},
+  "10000121": {"main":[[[23]],[[28]],[[28]]],"subs":[[23],[28],[20]],"source":"https://genshin.gg/characters/aino/"},
+  "10000122": {"main":[[[28]],[[28]],[[20,22]]],"subs":[[20,22],[28],[23]],"source":"https://genshin.gg/characters/nefer/"},
+  "10000123": {"main":[[[6]],[[40,6]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/durin/"},
+  "10000124": {"main":[[[6,23]],[[6]],[[6,26]]],"subs":[[23],[6],[20]],"source":"https://genshin.gg/characters/jahoda/"},
+  "10000125": {"main":[[[3,23]],[[3]],[[20,22]]],"subs":[[23],[20,22],[3]],"source":"https://genshin.gg/characters/columbina/"},
+  "10000126": {"main":[[[9]],[[9]],[[20,22]]],"subs":[[20,22],[9],[23]],"source":"https://genshin.gg/characters/zibai/"},
+  "10000127": {"main":[[[28,23]],[[28]],[[28]]],"subs":[[23],[28],[20]],"source":"https://genshin.gg/characters/illuga/"},
+  "10000128": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/varka/"},
+  "10000129": {"main":[[[6]],[[46]],[[20,22]]],"subs":[[20,22],[6],[5]],"source":"https://genshin.gg/characters/lohen/"},
+  "10000130": {"main":[[[9]],[[9]],[[20,22]]],"subs":[[20,22],[9],[28]],"source":"https://genshin.gg/characters/linnea/"},
+  "10000131": {"main":[[[23,6]],[[6]],[[6,20]]],"subs":[[23],[6],[20]],"source":"https://genshin.gg/characters/nicole/"},
+  "10000132": {"main":[[[23,6]],[[6]],[[6,20]]],"subs":[[23],[6],[20]],"source":"https://genshin.gg/characters/prune/"},
+  "10000133": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/sandrone/"},
+  "10000136": {"main":[[[28]],[[28]],[[20,22]]],"subs":[[20,22],[28],[23]],"source":"https://genshin.gg/characters/mitya/"},
+  "10000137": {"main":[[[23,6]],[[6]],[[6]]],"subs":[[6,23],[5],[20]],"source":"https://gamewith.net/genshin-impact/article/show/76469"},
+  "10000140": {"main":[[[3]],[[3]],[[3]]],"subs":[[3],[2],[23]],"source":"https://genshin.gg/characters/vodyanitsa/"},
+  "10000143": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/vesna/"},
+  "10000147": {"main":[[[6,23]],[[6]],[[6]]],"subs":[[23],[6],[20,22],[28]],"source":"https://gamewith.net/genshin-impact/article/show/76473"},
+  "10000148": {"main":[[[6,23]],[[6]],[[6]]],"subs":[[23],[6],[20]],"source":"https://genshin.gg/characters/alyosha/"},
+  "10000149": {"main":[[[6,23]],[[6]],[[20,22]]],"subs":[[20,22],[6],[28],[23]],"source":"https://genshin.gg/characters/anastasya/"},
+  "10000150": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin.gg/characters/odette/"},
+  "traveler:Anemo": {"main":[[[6,23]],[[44]],[[20,22]]],"subs":[[23],[6],[20,22]],"source":"https://genshin.gg/characters/traveler(anemo)/"},
+  "traveler:Cryo": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[23],[20],[6],[22]],"source":"https://genshin.gg/characters/traveler(cryo)/"},
+  "traveler:Dendro": {"main":[[[23,6]],[[43]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/traveler(dendro)/"},
+  "traveler:Electro": {"main":[[[23]],[[41]],[[20,22]]],"subs":[[23],[6],[20,22]],"source":"https://genshin.gg/characters/traveler(electro)/"},
+  "traveler:Geo": {"main":[[[23,6]],[[45]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin.gg/characters/traveler(geo)/"},
+  "traveler:Hydro": {"main":[[[23,6]],[[42]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/traveler(hydro)/"},
+  "traveler:Pyro": {"main":[[[23,6]],[[40]],[[20,22]]],"subs":[[23],[20,22],[6]],"source":"https://genshin.gg/characters/traveler(pyro)/"},
 }

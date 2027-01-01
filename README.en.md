@@ -25,7 +25,7 @@ If you already have a JSON export from TeyTey Sync or a TeyTey backup, select **
 
 - **Character collection** — Search your characters by name, filter by element or weapon type, and sort by level, name, or artifact value.
 - **Character details** — View levels, constellations, talents, detailed stats, equipped weapons and refinement ranks, and artifact sets and stats.
-- **Artifact evaluation** — See individual artifact scores and total artifact value based on character-specific effective substat weights.
+- **Artifact evaluation** — See individual artifact scores and total artifact value based on character-specific effective main stat and substat weights.
 - **DPS analysis** — Simulate combat with an individual character or a party of up to four using your imported equipment.
 - **Build cards** — Select **Save card** on a character's details page to download a PNG of the build.
 - **Save party card** — Download a PNG containing party members' builds, detailed stats, and DPS results.

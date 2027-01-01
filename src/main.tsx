@@ -4,7 +4,7 @@ import { ArrowDownToLine, ArrowUpFromLine, ArrowLeft, ChevronDown, Flame, Gem, G
 import { motion } from 'motion/react'
 import { toPng } from 'html-to-image'
 import { format, receiveFromExtension, saveSnapshot, loadStoredData, useViewer, db, type Artifact, type Character, type CharacterEdit, type PartyPreset, type SavedEdit } from './data'
-import { artifactValue, describeWeights, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
+import { artifactValue, describeMainWeights, describeWeights, mainPropertyValue, mainPropertyWeight, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
 import {label,hasLocalizedLabel,elementNames,slotNames,initialLanguage,localeIndex,type LocalizedText,type Language,type CatalogGroup} from './localization'
 import { DpsSimulator } from './DpsSimulator'
 import { PartyDpsSimulator } from './PartyDpsSimulator'
@@ -49,12 +49,12 @@ const stars = (n:number) => '★'.repeat(Math.max(0, Math.min(5,n)))
 const color = (element:string) => elements[element]?.[1] ?? '#c5b6eb'
 
 function ArtifactCard({artifact, slot, profile}:{artifact?:Artifact,slot:number,profile:ReturnType<typeof valueProfile>}) {
-  const {tr,name,slots}=useLabels()
+  const {tr,name,slots,language}=useLabels()
   if (!artifact) return <div className="artifact empty"><Gem size={27}/><small>{slots[slot-1]}</small><span>{tr('미장착','Unequipped','未装備')}</span></div>
   return <article className="artifact">
     <div className="artifact-top"><div className="artifact-icon" data-rarity={artifact.rarity}>{artifact.icon?<img src={artifact.icon} alt="" crossOrigin="anonymous"/>:<Gem size={28}/>}<span>+{artifact.level}</span></div>
       <div><small>{slots[slot-1]}</small><h3>{name('artifacts',artifact.id)}</h3><div className="stars">{stars(artifact.rarity)}</div></div></div>
-    <div className="main-stat"><small>{artifact.main?name('properties',artifact.main.property_type):tr('주옵션','Main stat','メイン効果')}</small><strong>{format(artifact.main)}</strong></div>
+    <div className={`main-stat${mainPropertyWeight(artifact,profile)>0?' effective-main':''}`} title={`${tr('가중치','Weight','重み')} ×${mainPropertyWeight(artifact,profile).toFixed(1)} · ${tr('유효 주옵션','Effective main stats','有効メイン効果')} ${describeMainWeights(profile,language,slot)}`}><small>{artifact.main?name('properties',artifact.main.property_type):tr('주옵션','Main stat','メイン効果')}</small><strong>{format(artifact.main)}</strong><small>{tr('주옵션 밸류','Main stat value','メイン効果スコア')} {mainPropertyValue(artifact,profile).toFixed(1)}</small></div>
     <div className="substats">{artifact.subs?.map((p,i)=><div key={i} className={propertyWeight(p,profile)>0?'crit':''} title={tr('가중치','Weight','重み')+' ×'+propertyWeight(p,profile).toFixed(1)+' · '+tr('밸류','Value','スコア')+' '+propertyValue(p,profile).toFixed(1)}>
       <span className="substat-label"><span className="substat-roll-slot">{p.times !== undefined && Number.isInteger(p.times) && p.times > 0 && <span className="substat-roll" title={tr('강화 횟수','Enhancement count','強化回数')}>{p.times}</span>}</span><span>{name('properties',p.property_type)}</span></span><b>{format(p)}</b>
     </div>)}
@@ -109,8 +109,8 @@ function Build({character:c,gear,onChange}:{character:Character;gear:Character[]
       <small>{tr('무기와 성유물 옵션 차이를 반영한 추정 스탯입니다. 일부 세트·무기 효과는 DPS 시뮬레이션에서 계산됩니다.','Panel stats estimate equipment changes. Some set and weapon effects are calculated by DPS simulation.','変更ステータスは装備差分の推定値です。一部のセット・武器効果はDPS計算時に適用されます。')}</small>
       {c.weapon&&!c.weapon.main&&<small className="warning">{tr('선택한 무기는 DPS 엔진에서 계산되며, 상세 스탯은 기존 무기 기준입니다.','The selected weapon is calculated by the DPS engine; panel stats use the original weapon.','選択した武器はDPSエンジンで計算され、詳細ステータスは元の武器を基準にします。')}</small>}
     </section>}
-    <div className="artifact-heading"><div className="section-title"><Gem size={18}/>{tr('장착 성유물','Equipped artifacts','装備中の聖遺物')}</div><small title={describeWeights(profile,language)}>{profile.label} {tr('기준 · 최대 강화 1회 = 10점','· Maximum enhancement roll = 10 points','基準 · 強化1回の最大値 = 10点')}</small></div>
-    <div className="value-weights"><small>{tr('유효 부옵션','Effective substats','有効サブ効果')} · {describeWeights(profile,language)}</small></div>
+    <div className="artifact-heading"><div className="section-title"><Gem size={18}/>{tr('장착 성유물','Equipped artifacts','装備中の聖遺物')}</div><small title={describeWeights(profile,language)}>{profile.label} {tr('기준 · 주옵션 최대 40점 · 부옵션 최대 강화 1회 10점','· Main stat up to 40 · Max substat roll 10','基準 · メイン最大40点 · サブ強化最大10点')}</small></div>
+    <div className="value-weights">{profile.source?<><small>{tr('유효 부옵션','Effective substats','有効サブ効果')} · {describeWeights(profile,language)}</small><small>{tr('유효 주옵션','Effective main stats','有効メイン効果')} · {[3,4,5].map(slot=>`${slots[slot-1]} ${describeMainWeights(profile,language,slot)}`).join(' / ')}</small><small><a href={profile.source} target="_blank" rel="noreferrer">{tr('추천 옵션 출처','Stat recommendation source','推奨ステータスの出典')}</a></small></>:<small>{tr('캐릭터 추천 옵션 데이터 없음','Character stat recommendations unavailable','キャラクターの推奨ステータス情報なし')}</small>}</div>
     <div className={`artifact-grid${onChange?' editing-artifacts':''}`}>{slots.map((slot,i)=>{const artifact=c.artifacts?.find(a=>a.pos===i+1);return <div className="artifact-edit-cell" key={i}><ArtifactCard slot={i+1} profile={profile} artifact={artifact}/>{onChange&&<ArtifactEditor artifact={artifact} slotLabel={slot} choices={artifactChoices.filter(a=>a.pos===i+1)} tr={tr} name={name} onChange={piece=>onChange(replaceArtifact(c,i+1,piece))}/>}</div>})}</div>
   </motion.div>
 }
