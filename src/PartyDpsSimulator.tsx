@@ -385,10 +385,11 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     }
     if(skippedQ&&event.cost>0&&event.energy<event.cost)reasons.push(tr('원소 에너지 부족','Insufficient elemental energy','元素エネルギー不足'))
     if(skipped&&!reasons.length)reasons.push(tr('발동 조건 미충족','Cast unavailable','発動条件未達'))
-    if(buildLog){
-      const resource=partyBuildResources[event.key]
-      if(resource)reasons.push(`${tr(...resource.label)} ${event.resourceValue?.toFixed(1)??'—'} / ${resource.maximum}`)
-      else reasons.push(`${tr('현재 원소 에너지','Current elemental energy','現在の元素エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
+    const resource=partyBuildResources[event.key]
+    if(resource){
+      reasons.push(`${tr(...resource.label)} ${event.resourceValue?.toFixed(1)??'—'} / ${resource.maximum}`)
+    }else if(buildLog){
+      reasons.push(`${tr('현재 원소 에너지','Current elemental energy','現在の元素エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
     }else if((event.action==='E'||event.action==='Q'||skippedQ)&&event.cost>0){
       reasons.push(`${skippedQ?tr('확인 시 에너지','Energy at check','確認時エネルギー'):tr('사용 직전 에너지','Energy before cast','使用直前エネルギー')} ${event.energy.toFixed(1)} / ${event.cost}`)
     }

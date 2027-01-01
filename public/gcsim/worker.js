@@ -46,18 +46,24 @@ function summarize(statistics, sample, request) {
   const sources = Object.entries(means).map(([name, value]) => ({name, damage:value.mean*duration, hits:hits[name]?.mean??0, attackTag:tags.get(name)})).sort((a,b)=>b.damage-a.damage);
   let energy = request.fullEnergy ? request.cost : 0;
   let cost = request.cost;
+  let resourceValue;
   const events = [];
   const energyChanges = [{time:0,energy}];
   for (const log of logs) {
-    if (log.char_index!==0) continue;
     const time = log.frame/60;
     if (time > duration) continue;
+    if(log.event==='user'&&log.msg?.startsWith('teytey-build-resource|')){
+      const value=Number(log.msg.split('|')[2]);
+      if(Number.isFinite(value))resourceValue=value;
+      continue;
+    }
+    if (log.char_index!==0) continue;
     if (log.event==='energy') {
       cost = log.logs.max_energy ?? cost;
       energy = log.logs.post_recovery ?? log.logs.post_drain ?? energy;
       energyChanges.push({time,energy});
     } else if (log.event==='action' && ['skill','burst'].includes(log.logs.action)) {
-      events.push({time,action:log.logs.action==='skill'?'E':'Q',energy});
+      events.push({time,action:log.logs.action==='skill'?'E':'Q',energy,resourceValue});
     }
   }
   const timeline = [{time:0,damage:0,energy:request.fullEnergy?cost:0}];
@@ -187,7 +193,7 @@ self.onmessage=async ({data:request})=>{
     }
     const output=assertSuccess(flush());
     const result=assertSuccess(output.result);
-    const example=assertSuccess(sample(request.config,result.statistics.p50_seed??'42'));
+    const example=assertSuccess(sample(request.sampleConfig??request.config,result.statistics.p50_seed??'42'));
     const summary=request.mode==='party'?summarizeParty(result.statistics,example,request):summarize(result.statistics,example,request);
     postMessage({type:'result',result:summary});
   } catch(error) {

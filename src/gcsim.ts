@@ -952,9 +952,10 @@ export function getPartyAttackPattern(character:Character,useNormals:boolean,com
 function targetConfig(options:Pick<SimulationOptions,'enemyLevel'|'resistance'>,hasMavuika:boolean){
   return `target lvl=${Math.round(options.enemyLevel)} resist=${options.resistance/100}${hasMavuika?' radius=2':''};`
 }
-export function buildCombatConfig(character:Character,options:SimulationOptions,iterations=ITERATIONS){
+export function buildCombatConfig(character:Character,options:SimulationOptions,iterations=ITERATIONS,logResources=false){
   const {key,lines}=characterConfig(character,options,options.fullEnergy)
-  return [`options duration=${Math.round(options.duration)} iteration=${iterations};`, targetConfig(options,key==='mavuika'),...lines,`active ${key};`,`while 1 { ${autoActions(key,options.useNormals)} }`].join('\n')
+  const actions=autoActions(key,options.useNormals)
+  return [`options duration=${Math.round(options.duration)} iteration=${iterations};`, targetConfig(options,key==='mavuika'),...lines,`active ${key};`,`while 1 { ${logResources?withResourceLogs(actions):actions} }`].join('\n')
 }
 
 export type PartyMemberOptions={character:Character;talents:TalentLevels;combatRole?:CombatRole;anastasyaRole?:AnastasyaRole;mavuikaRole?:CombatRole}
@@ -1003,6 +1004,14 @@ export const partyBuildResources:Partial<Record<string,{field:string;maximum:num
   mavuika:{field:'fightingspirit',maximum:200,label:['현재 전의','Current Fighting Spirit','現在の戦意']},
   skirk:{field:'serpents_subtlety',maximum:100,label:['현재 뱀의 계략',"Current Serpent's Subtlety",'現在の蛇の狡智']},
 }
+function withResourceLogs(commands:string,allActions=false){
+  // Read the character's resource when the queued action is unlocked, immediately before execution.
+  return commands.replace(/\b(\w+) (skill|burst|attack|charge|aim|high_plunge|low_plunge)(?:\[[^\]]*\])?;/g,(command,key,action)=>{
+    const resource=partyBuildResources[key]
+    if(!resource||(!allActions&&action!=='skill'&&action!=='burst'))return command
+    return `while !.${key}.${action}.unlocked { sleep(1); } print("teytey-build-resource|${key}|", .${key}.${resource.field}); ${command}`
+  })
+}
 export const MAX_CUSTOM_CYCLE_REPEATS=1000
 export const isRepeatableCustomCycleAction=(action:CustomCycleAction|null)=>action==='normal'||action==='charge'||action==='ganyuLevel2Aim'||action==='chioriC6SkillNormals'
 export function getCustomCycleRepeatCount(step:CustomCycleStep):number {
@@ -1030,9 +1039,9 @@ export function getCustomCycleActions(character:Character):CustomCycleAction[]{
   actions.push(...getSpecialActions(key,character.actived_constellation_num??0))
   return actions
 }
-function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,partyKeys:readonly string[],preview:boolean){
+function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:CustomCycleAction},key:string,trackNeuvilletteDroplets:boolean,stepNumber:number,partyKeys:readonly string[],logResources:boolean){
   const hasAnastasya=partyKeys.includes('anastasya')
-  const resource=preview?partyBuildResources[key]:undefined
+  const resource=logResources?partyBuildResources[key]:undefined
   const skipped=(action:'e'|'q')=>`print("teytey-${action}-skip|${stepNumber}|${key}|", .${key}.energy, "|", .${key}.${action==='e'?'skill':'burst'}.cd${resource?`, "|", .${key}.${resource.field}`:''});`
   const cast=(action:string,params='',after='')=>`if .${key}.${action}.ready { ${particleAction(key,action+params)} ${after} }${action==='skill'?` else { ${skipped('e')} }`:''}`
   const burstCost=getCombatCharacter(member.character)?.cost??0
@@ -1098,7 +1107,7 @@ function customCycleStep(member:PartyMemberOptions,step:CustomCycleStep&{action:
 }
 export type PartySimulationOptions=Pick<SimulationOptions,'duration'|'enemyLevel'|'resistance'|'fullEnergy'|'useNormals'>&{cycleMode?:'basic'|'custom';customCycle?:readonly CustomCycleStep[];startupCycle?:readonly CustomCycleStep[]}
 export const MAX_PARTY_SIZE=4
-export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS,preview=false){
+export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],options:PartySimulationOptions,iterations=ITERATIONS,preview=false,logResources=preview){
   if(members.length<2||members.length>MAX_PARTY_SIZE)throw new Error('Party simulation requires 2 to 4 characters.')
   const configs=members.map(member=>characterConfig(member.character,member.talents,options.fullEnergy))
   const partyKeys=configs.map(c=>c.key)
@@ -1117,13 +1126,8 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
         const specialChargeKey=specialChargeCycles[config.key]?.includes(step.action)?config.key:''
         lines.push(`${indent}print("teytey-build-step|${offset+index+1}|${specialChargeKey}");`)
       }
-      let commands=customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,partyKeys,preview)
-      const resource=preview?partyBuildResources[config.key]:undefined
-      if(resource){
-        // Read the character's resource when the queued action is unlocked, immediately before execution.
-        commands=commands.replace(/\b(\w+) (skill|burst|attack|charge|aim|high_plunge|low_plunge)(?:\[[^\]]*\])?;/g,(command,key,action)=>key===config.key?`while !.${key}.${action}.unlocked { sleep(1); } print("teytey-build-resource|${key}|", .${key}.${resource.field}); ${command}`:command)
-      }
-      lines.push(`${indent}${commands}`)
+      const commands=customCycleStep(member,{...step,action:step.action},config.key,trackNeuvilletteDroplets,offset+index+1,partyKeys,logResources)
+      lines.push(`${indent}${logResources?withResourceLogs(commands,preview):commands}`)
     }
   }
   if(options.cycleMode==='custom'){
@@ -1136,7 +1140,8 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
     appendCustomSteps(customCycle,startupCycle.length,'  ')
   }else configs.forEach(({key},index)=>{
     const role=getPartyMemberRole(members[index])
-    const turn=`if !.${key}.onfield { ${key} swap; } ${partyRotation(key,options.useNormals,role,partyKeys).actions}`
+    const actions=partyRotation(key,options.useNormals,role,partyKeys).actions
+    const turn=`if !.${key}.onfield { ${key} swap; } ${logResources?withResourceLogs(actions,preview):actions}`
     lines.push(hasAnastasya?`  if !.anastasya.sealed.${key} { ${turn} }`:`  ${turn}`)
   })
   lines.push('  if f() == cycleStart { sleep(12); }')
@@ -1144,13 +1149,13 @@ export function buildPartyCombatConfig(members:readonly PartyMemberOptions[],opt
 }
 
 export type SourceDamage={name:string;damage:number;hits:number;attackTag?:number}
-export type EngineResult={total:number;dps:number;duration:number;iterations:number;castCounts:{N:number;E:number;Q:number};sources:SourceDamage[];timeline:{time:number;damage:number;energy:number}[];events:{time:number;action:'E'|'Q';energy:number}[];energy:number;cost:number;unsupportedSets:number[];partialSets:number[];unsupportedWeapon:boolean;engine:'gcsim'|'fallback'}
+export type EngineResult={total:number;dps:number;duration:number;iterations:number;castCounts:{N:number;E:number;Q:number};sources:SourceDamage[];timeline:{time:number;damage:number;energy:number}[];events:{time:number;action:'E'|'Q';energy:number;resourceValue?:number}[];energy:number;cost:number;unsupportedSets:number[];partialSets:number[];unsupportedWeapon:boolean;engine:'gcsim'|'fallback'}
 export type EngineProgress={completed:number;total:number}
 export type PartyMemberResult={key:string;damage:number;dps:number;fieldTime:number;castCounts:EngineResult['castCounts'];sources:SourceDamage[];reactions:{name:string;count:number}[]}
-export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q'|'E-skip'|'Q-skip';energy:number;cost:number;stepNumber?:number;cooldownFrames?:number}[];reactions:{name:string;count:number}[]}
-type PartyBuildEvent=Omit<PartyResult['events'][number],'action'>&{action:PartyResult['events'][number]['action']|'normal'|'charge'|'specialCharge'|'highPlunge'|'lowPlunge';resourceValue?:number}
+export type PartyResult={total:number;dps:number;duration:number;iterations:number;members:PartyMemberResult[];timeline:{time:number;damage:number}[];events:{time:number;key:string;action:'swap'|'E'|'Q'|'E-skip'|'Q-skip';energy:number;cost:number;stepNumber?:number;cooldownFrames?:number;resourceValue?:number}[];reactions:{name:string;count:number}[]}
+type PartyBuildEvent=Omit<PartyResult['events'][number],'action'>&{action:PartyResult['events'][number]['action']|'normal'|'charge'|'specialCharge'|'highPlunge'|'lowPlunge'}
 export type PartyBuildResult={events:PartyBuildEvent[];steps:{stepNumber:number;time:number}[]}
-type EngineRequest={config:string;iterations:number;fullEnergy:boolean;duration:number} & ({mode:'single';cost:number}|{mode:'party'|'party-build';members:{key:string;cost:number}[]})
+type EngineRequest={config:string;sampleConfig?:string;iterations:number;fullEnergy:boolean;duration:number} & ({mode:'single';cost:number}|{mode:'party'|'party-build';members:{key:string;cost:number}[]})
 function runWorker<T>(request:EngineRequest,onProgress?:(progress:EngineProgress)=>void,signal?:AbortSignal):Promise<T>{
   return new Promise((resolve,reject)=>{
     if(signal?.aborted){reject(new DOMException('Aborted','AbortError'));return}
@@ -1169,13 +1174,16 @@ function runWorker<T>(request:EngineRequest,onProgress?:(progress:EngineProgress
 }
 export async function runEngine(character:Character, options:SimulationOptions,onProgress?:(progress:EngineProgress)=>void, signal?:AbortSignal):Promise<EngineResult>{
   const config=buildCombatConfig(character,options)
-  const result=await runWorker<Omit<EngineResult,'engine'|'unsupportedWeapon'|'unsupportedSets'|'partialSets'>>({mode:'single',config,iterations:ITERATIONS,cost:getCombatCharacter(character)?.cost??0,fullEnergy:options.fullEnergy,duration:Math.round(options.duration)},onProgress,signal)
+  const profile=getCombatCharacter(character)!
+  const sampleConfig=partyBuildResources[profile.key]?buildCombatConfig(character,options,ITERATIONS,true):undefined
+  const result=await runWorker<Omit<EngineResult,'engine'|'unsupportedWeapon'|'unsupportedSets'|'partialSets'>>({mode:'single',config,sampleConfig,iterations:ITERATIONS,cost:profile.cost??0,fullEnergy:options.fullEnergy,duration:Math.round(options.duration)},onProgress,signal)
   return {...result,...getEquipmentCoverage(character),engine:'gcsim'}
 }
 export function runPartyEngine(members:readonly PartyMemberOptions[],options:PartySimulationOptions,onProgress?:(progress:EngineProgress)=>void,signal?:AbortSignal):Promise<PartyResult>{
   const config=buildPartyCombatConfig(members,options)
   const profiles=members.map(({character})=>getCombatCharacter(character)!)
-  return runWorker<PartyResult>({mode:'party',config,iterations:ITERATIONS,members:profiles.map(({key,cost})=>({key,cost:cost??0})),fullEnergy:options.fullEnergy,duration:Math.round(options.duration)},onProgress,signal)
+  const sampleConfig=profiles.some(({key})=>partyBuildResources[key])?buildPartyCombatConfig(members,options,ITERATIONS,false,true):undefined
+  return runWorker<PartyResult>({mode:'party',config,sampleConfig,iterations:ITERATIONS,members:profiles.map(({key,cost})=>({key,cost:cost??0})),fullEnergy:options.fullEnergy,duration:Math.round(options.duration)},onProgress,signal)
 }
 export function runPartyBuild(members:readonly PartyMemberOptions[],options:PartySimulationOptions,signal?:AbortSignal):Promise<PartyBuildResult>{
   const config=buildPartyCombatConfig(members,options,1,true)
