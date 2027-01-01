@@ -505,15 +505,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
       {buildOpen&&<div id="party-build-log">
         {!customMode?<p className="party-rotation-note">{tr('커스텀 싸이클에서 행동을 추가하면 전투 기록이 표시됩니다.','Add actions in a custom cycle to view the combat log.','カスタムサイクルで行動を追加すると戦闘履歴が表示されます。')}</p>:<>
           <p className="party-rotation-note">{tr('시동 및 반복 싸이클을 한 번씩 실행한 대표 샘플입니다. 행동을 편집하면 자동 갱신됩니다.','Sample of one startup and one repeating cycle. Updates automatically when actions are edited.','始動・反復サイクルを1回ずつ実行したサンプルです。行動の編集時に自動更新されます。')}</p>
-          {!buildStepCount?<p className="party-rotation-note">{tr('캐릭터와 행동을 선택하세요.','Select a character and action.','キャラクターと行動を選択してください。')}</p>:running?<p role="status" className="party-rotation-note">{tr('DPS 측정 중…','DPS simulation in progress…','DPS測定中…')}</p>:buildError?<p className="dps-warning" role="alert">{buildError}</p>:!buildResult?<p role="status" className="party-rotation-note">{tr('전투 빌드 계산 중…','Calculating combat build…','戦闘ビルド計算中…')}</p>:<div className="party-build-steps">
-            {buildSteps.slice(0,buildStepCount).map((step,index)=>{
-              const stepNumber=index+1
-              const reached=buildResult.steps.find(row=>row.stepNumber===stepNumber)
-              const actionEvents=buildResult.events.filter(event=>event.stepNumber===stepNumber)
-              const label=customCycleActions[step.action!]
-              return <div className="party-build-step" key={index}><h3><span>{stepNumber}. </span>{name('characters',members[step.memberIndex!].character.id)} · {tr(label[0],label[1],label[2])}{reached&&<small>{reached.time.toFixed(2)}s</small>}</h3>{actionEvents.length?renderActionLog(actionEvents,true):<p>{reached?tr('행동 기록 없음','No action records','行動履歴なし'):tr('측정 시간 내 미실행','Not reached within duration','測定時間内に未実行')}</p>}</div>
-            })}
-          </div>}
+          {!buildStepCount?<p className="party-rotation-note">{tr('캐릭터와 행동을 선택하세요.','Select a character and action.','キャラクターと行動を選択してください。')}</p>:running?<p role="status" className="party-rotation-note">{tr('DPS 측정 중…','DPS simulation in progress…','DPS測定中…')}</p>:buildError?<p className="dps-warning" role="alert">{buildError}</p>:!buildResult?<p role="status" className="party-rotation-note">{tr('전투 빌드 계산 중…','Calculating combat build…','戦闘ビルド計算中…')}</p>:buildResult.events.length?renderActionLog(buildResult.events,true):<p className="party-rotation-note">{tr('행동 기록 없음','No action records','行動履歴なし')}</p>}
           {incompleteStep!==-1&&buildStepCount>0&&<p className="party-rotation-note">{tr(`${incompleteStep+1}번 행동부터 설정을 완료하면 이어서 표시됩니다.`,`Complete step ${incompleteStep+1} to view subsequent actions.`,`${incompleteStep+1}番目の行動を設定すると続きが表示されます。`)}</p>}
         </>}
       </div>}
