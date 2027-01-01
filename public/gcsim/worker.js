@@ -122,7 +122,7 @@ function partyEvents(sample,request,duration) {
   const events = [];
   const steps = [];
   const actions={swap:'swap',skill:'E',burst:'Q'};
-  if(request.mode==='party-build')Object.assign(actions,{attack:'normal',charge:'charge',aim:'charge'});
+  if(request.mode==='party-build')Object.assign(actions,{attack:'normal',charge:'charge',aim:'charge',high_plunge:'highPlunge',low_plunge:'lowPlunge'});
   let stepNumber;
   for (const log of sample.logs ?? []) {
     const state=states[log.char_index];

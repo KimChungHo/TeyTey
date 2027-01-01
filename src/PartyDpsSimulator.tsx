@@ -326,6 +326,8 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
     }else if(event.action==='normal'||event.action==='charge'||event.action==='swap'){
       const actionLabel=customCycleActions[event.action]
       label=tr(actionLabel[0],actionLabel[1],actionLabel[2])
+    }else if(event.action==='highPlunge'||event.action==='lowPlunge'){
+      label=event.action==='highPlunge'?tr('높은 낙하 공격','High plunging attack','高空落下攻撃'):tr('낮은 낙하 공격','Low plunging attack','低空落下攻撃')
     }
     const reasons:string[]=[]
     if(skipped&&(event.cooldownFrames??0)>0){
