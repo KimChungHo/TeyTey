@@ -12,6 +12,7 @@ The license applies to the TeyTey codebase, including its DPS integration and mo
 - [Go runtime BSD license](public/gcsim/GO_LICENSE.txt)
 - [genshin-db MIT license](public/gcsim/GENSHIN_DB_LICENSE.txt)
 - Demo character base stats at level 90 and ascension phase 6, character metadata, and additional character and equipment image identifiers are derived from [genshin-db 5.2.18 (game data 7.3)](https://www.npmjs.com/package/genshin-db/v/5.2.18). Some game item images use [Enka.Network’s public game icon service](https://github.com/EnkaNetwork/API-docs/blob/master/docs/gi/api.md#icons-and-images).
+- The demo equipment selections use representative builds from [Genshin.gg](https://genshin.gg/characters/), [KQM](https://keqingmains.com/) and [GameWith](https://gamewith.net/genshin-impact/). Each selection records its guide URL in `src/demoBuilds.json`.
 - [JavaScript dependency versions and license identifiers](package-lock.json)
 - [Version-specific upstream source links for browser dependencies](public/browser-sources.json)
 

@@ -1,5 +1,6 @@
 import type { Artifact, Character, Property } from './data'
 import { characterProfiles, type StatGroups } from './characterProfiles'
+import demoBuilds from './demoBuilds.json'
 import { label, localeIndex, type LocalizedText, type Language } from './localization'
 
 // Maximum 5-star substat roll and fully enhanced main stat values.
@@ -18,10 +19,12 @@ function rankWeights(groups:StatGroups, tiers:readonly number[]):Weights {
   return weights
 }
 
-export function valueProfile(character:Pick<Character,'id'|'element'>,language:Language='ko'):Profile {
+const demoProfiles:Record<number,{main:number[][];subs:number[][];source:string}>=demoBuilds
+export function valueProfile(character:Pick<Character,'id'|'element'>,language:Language='ko',demoMode=false):Profile {
   const name=label(language,'characters',character.id)
   const key=character.id===10000005||character.id===10000007?`traveler:${character.element}`:String(character.id)
-  const profile=characterProfiles[key]
+  const demo=demoMode?demoProfiles[character.id]:undefined
+  const profile=demo?{main:demo.main.map(options=>[options]),subs:demo.subs,source:demo.source}:characterProfiles[key]
   const mainWeights:Record<number,Weights>={1:{2:1},2:{5:1},3:{},4:{},5:{}}
   if(profile) for(const [index,groups] of profile.main.entries()) mainWeights[index+3]=rankWeights(groups,[1,.8,.6])
   return {label:name,source:profile?.source,weights:profile?rankWeights(profile.subs,[1,.8,.6,.4,.2]):{},mainWeights}
@@ -55,8 +58,8 @@ export function artifactValue(artifact:Artifact,profile:Profile):number {
   return Math.round(total*10)/10
 }
 
-export function totalArtifactValue(character:Character):number {
-  const profile=valueProfile(character)
+export function totalArtifactValue(character:Character,demoMode=false):number {
+  const profile=valueProfile(character,'ko',demoMode)
   return (character.artifacts??[]).reduce((sum,artifact)=>sum+artifactValue(artifact,profile),0)
 }
 

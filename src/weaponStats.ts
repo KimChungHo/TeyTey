@@ -1,21 +1,27 @@
 import type {Character,Property} from './data'
 import data from './weaponStats.json'
+import supplementalData from './supplementalWeaponStats.json'
 
 type Weapon=NonNullable<Character['weapon']>
 const caps=[20,40,50,60,70,80,90]
 const weapons:Record<number,number[]>=data.weapons
+// The two 7.3 signature weapons are not yet in the bundled gcsim catalog.
+// Their growth curves come from genshin-db 5.2.18.
+const supplemental:Record<number,{secondaryId:number;attacks:number[][];secondaries:number[][]}>=supplementalData
 
 export const maxWeaponLevel=(rarity:number)=>rarity<3?70:90
 export const maxWeaponRefinement=(rarity:number)=>rarity<3?1:5
 
 function propertiesAtLevel(id:number,level:number,promote:number):Pick<Weapon,'main'|'sub'> {
   const entry=weapons[id]
-  if(!entry)return {main:null,sub:null}
-  const [attackIndex,secondaryId,secondaryIndex]=entry
+  const extra=supplemental[id]
+  if(!entry&&!extra)return {main:null,sub:null}
+  const [attackIndex,engineSecondaryId,secondaryIndex]=entry??[]
   const index=level-(promote===0?1:caps[promote-1])
-  const attack=data.attacks[attackIndex]?.[promote]?.[index]
+  const attack=(extra?.attacks??data.attacks[attackIndex])?.[promote]?.[index]
   if(attack===undefined)return {main:null,sub:null}
-  const secondary=data.secondaries[secondaryIndex]?.[promote]?.[index]
+  const secondaryId=extra?.secondaryId??engineSecondaryId
+  const secondary=(extra?.secondaries??data.secondaries[secondaryIndex])?.[promote]?.[index]
   const main:Property={property_type:4,value:String(attack)}
   const sub:Property|null=secondary===undefined?null:{property_type:secondaryId,value:secondaryId===28?String(secondary):`${secondary.toFixed(1)}%`}
   return {main,sub}
