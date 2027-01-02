@@ -4,7 +4,7 @@ import { ArrowDownToLine, ArrowUpFromLine, ArrowLeft, ChevronDown, Flame, Gem, G
 import { motion } from 'motion/react'
 import { toPng } from 'html-to-image'
 import { format, receiveFromExtension, saveSnapshot, loadStoredData, useViewer, db, type Artifact, type Character, type CharacterEdit, type PartyPreset, type SavedEdit } from './data'
-import { artifactValue, describeMainWeights, describeWeights, mainPropertyValue, mainPropertyWeight, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
+import { artifactValue, describeMainWeights, describeWeightOptions, describeWeights, mainPropertyValue, mainPropertyWeight, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
 import {label,hasLocalizedLabel,elementNames,slotNames,initialLanguage,localeIndex,type LocalizedText,type Language,type CatalogGroup} from './localization'
 import { DpsSimulator } from './DpsSimulator'
 import { PartyDpsSimulator } from './PartyDpsSimulator'
@@ -116,7 +116,7 @@ function Build({character:c,gear,demoMode,onChange}:{character:Character;gear:Ch
       {[3,4,5].map(slot=><small className="value-weight-option" key={slot}>{describeMainWeights(profile,language,slot,slots[slot-1])||slots[slot-1]}</small>)}
       <hr/>
       <small><strong>{tr('유효 부옵션','Effective substats','有効サブ効果')}</strong></small>
-      <small className="value-weight-option">{describeWeights(profile,language)}</small>
+      {describeWeightOptions(profile,language).map(option=><small className="value-weight-option" key={option}>{option}</small>)}
       <small><a href={profile.source} target="_blank" rel="noreferrer">{demoMode?tr('추천 장비 및 옵션 출처','Equipment and stat recommendation source','推奨装備・ステータスの出典'):tr('추천 옵션 출처','Stat recommendation source','推奨ステータスの出典')}</a></small>
     </>:<small>{tr('캐릭터 추천 옵션 데이터 없음','Character stat recommendations unavailable','キャラクターの推奨ステータス情報なし')}</small>}</div>
     <div className={`artifact-grid${onChange?' editing-artifacts':''}`}>{slots.map((slot,i)=>{const artifact=c.artifacts?.find(a=>a.pos===i+1);return <div className="artifact-edit-cell" key={i}><ArtifactCard slot={i+1} profile={profile} artifact={artifact}/>{onChange&&<ArtifactEditor artifact={artifact} slotLabel={slot} choices={artifactChoices.filter(a=>a.pos===i+1)} tr={tr} name={name} onChange={piece=>onChange(replaceArtifact(c,i+1,piece))}/>}</div>})}</div>

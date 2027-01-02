@@ -68,17 +68,20 @@ const weightLabels:Record<number,LocalizedText>={
   5:['공격력 고정','Flat ATK','攻撃力実数'],6:['공격력%','ATK%','攻撃力%'],
   8:['방어력 고정','Flat DEF','防御力実数'],9:['방어력%','DEF%','防御力%'],
 }
-function describe(weights:Weights,language:Language,slotName?:string):string {
+function describe(weights:Weights,language:Language,slotName?:string):string[] {
   return Object.entries(weights).sort(([,a],[,b])=>b-a).map(([key,weight],index)=>{
     const id=Number(key)
     const name=weightLabels[id]?.[localeIndex[language]]??label(language,'properties',id)
     const stat=slotName?`${index===0?slotName:''}(${name})`:name
     return `${stat} ×${weight.toFixed(1)}`
-  }).join(' · ')
+  })
 }
-export function describeWeights(profile:Profile,language:Language):string {
+export function describeWeightOptions(profile:Profile,language:Language):string[] {
   return describe(profile.weights,language)
 }
+export function describeWeights(profile:Profile,language:Language):string {
+  return describeWeightOptions(profile,language).join(' · ')
+}
 export function describeMainWeights(profile:Profile,language:Language,slot:number,slotName?:string):string {
-  return describe(profile.mainWeights[slot]??{},language,slotName)
+  return describe(profile.mainWeights[slot]??{},language,slotName).join(' · ')
 }
