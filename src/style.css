@@ -309,3 +309,4 @@
 .party-cycle-section .party-cycle-rows.empty-drop{outline:2px dashed #e9bc83;border-radius:6px}
 
 .main-stat.effective-main strong{color:#edc18a}.value-weights{display:flex;flex-direction:column;gap:5px}.value-weights a{color:#e5bf90}
+.value-weights hr{width:100%;border:0;border-top:1px solid #405069;margin:4px 0}
