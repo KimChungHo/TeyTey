@@ -1,6 +1,6 @@
 // Artifact stat priorities use the default Genshin Builds role, with other
-// documented roles and KQM alternatives as lower-weight options when available.
-// Each crossCheck URL points to a reviewed KQM recommendation guide.
+// documented roles and independently verified alternatives as lower-weight options.
+// Each crossCheck URL points to a reviewed second recommendation guide.
 // Main stat groups are sands, goblet, circlet; flower/plume are fixed in game.
 export type StatGroups = readonly (readonly number[])[]
 type CharacterProfile = {main:readonly [StatGroups,StatGroups,StatGroups];subs:StatGroups;source:string;crossCheck?:string}
@@ -121,16 +121,16 @@ export const characterProfiles:Record<string,CharacterProfile>={
   "10000131": {"main":[[[23,6]],[[6]],[[6,20]]],"subs":[[23],[6],[20],[5]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/nicole/","crossCheck":"https://keqingmains.com/q/nicole-quickguide/"},
   "10000132": {"main":[[[23,6]],[[6]],[[6,20]]],"subs":[[23],[6],[20],[22]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/prune/","crossCheck":"https://keqingmains.com/q/prune-quickguide/"},
   "10000133": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[20,22],[6],[28],[23]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/sandrone/","crossCheck":"https://keqingmains.com/q/sandrone-quickguide/"},
-  "10000136": {"main":[[[28]],[[28]],[[20,22,28]]],"subs":[[20,22,28],[23]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/mitya/"},
-  "10000137": {"main":[[[6,23]],[[6]],[[6,20]]],"subs":[[23],[6],[20],[5]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/valeriy/"},
+  "10000136": {"main":[[[28]],[[28]],[[20,22,28]]],"subs":[[20,22,28],[23]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/mitya/","crossCheck":"https://mobalytics.gg/genshin-impact/characters/mitya-build-guide"},
+  "10000137": {"main":[[[6,23]],[[6]],[[6,20]]],"subs":[[23],[6],[20],[5],[22]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/valeriy/","crossCheck":"https://gamewith.net/genshin-impact/article/show/76469"},
   "10000140": {"main":[[[3]],[[3]],[[3]]],"subs":[[3],[2],[23],[20,22]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/vodyanitsa/","crossCheck":"https://keqingmains.com/q/vodyanitsa-quickguide/"},
-  "10000143": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[20,22],[6],[28],[23]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/vesna/"},
-  "10000147": {"main":[[[6,23]],[[6]],[[6],[20,22]]],"subs":[[23],[6],[20,22],[28]],"source":"https://gamewith.net/genshin-impact/article/show/76473"},
+  "10000143": {"main":[[[6],[28]],[[6],[28]],[[20,22]]],"subs":[[20,22],[6],[28],[23]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/vesna/","crossCheck":"https://www.icy-veins.com/genshin-impact/vesna-guide-best-builds"},
+  "10000147": {"main":[[[6,23],[28]],[[6],[28]],[[6],[20,22],[28]]],"subs":[[23],[6],[20,22],[28]],"source":"https://gamewith.net/genshin-impact/article/show/76473","crossCheck":"https://www.icy-veins.com/genshin-impact/danica-guide-best-builds"},
   "10000148": {"main":[[[6,23]],[[6]],[[6,20],[26]]],"subs":[[23],[6],[20],[22]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/alyosha/","crossCheck":"https://keqingmains.com/q/alyosha-quickguide/"},
-  "10000149": {"main":[[[6,28],[23]],[[6,28]],[[20,22],[6,28]]],"subs":[[23],[20,22],[6,28]],"source":"https://www.icy-veins.com/genshin-impact/anastasya-guide-best-builds"},
+  "10000149": {"main":[[[6,28],[23]],[[6,28]],[[20,22],[6,28]]],"subs":[[23],[20,22],[6,28]],"source":"https://www.icy-veins.com/genshin-impact/anastasya-guide-best-builds","crossCheck":"https://gamewith.net/genshin-impact/article/show/25145"},
   "10000150": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[20,22],[6],[28]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/odette/","crossCheck":"https://keqingmains.com/q/odette-quickguide/"},
   "traveler:Anemo": {"main":[[[23,6],[28]],[[44],[28]],[[20,22],[28]]],"subs":[[23],[6],[20,22],[28]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/anemo-traveler/","crossCheck":"https://keqingmains.com/anemo-traveler/"},
-  "traveler:Cryo": {"main":[[[6]],[[6]],[[20,22]]],"subs":[[23],[20,22],[6],[28]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/cryo-traveler/"},
+  "traveler:Cryo": {"main":[[[6],[28]],[[6],[28]],[[20,22]]],"subs":[[23],[20,22],[6],[28]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/cryo-traveler/","crossCheck":"https://www.icy-veins.com/genshin-impact/cryo-traveler-guide-best-builds"},
   "traveler:Dendro": {"main":[[[23,6,28]],[[43,28]],[[20,22,28]]],"subs":[[23],[20,22],[6,28]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/dendro-traveler/","crossCheck":"https://keqingmains.com/q/dendro-traveler-quickguide/"},
   "traveler:Electro": {"main":[[[23],[28]],[[41],[28]],[[20,22],[28]]],"subs":[[23],[6],[20,22],[28]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/electro-traveler/","crossCheck":"https://keqingmains.com/electro-traveler/"},
   "traveler:Geo": {"main":[[[23,6]],[[45]],[[20,22]]],"subs":[[20,22],[6],[23]],"source":"https://genshin-impact-helper-team.github.io/genshin-builds/en/geo-traveler/","crossCheck":"https://keqingmains.com/geo-traveler/"},
@@ -145,7 +145,7 @@ export function getCharacterProfile(character:{id:number;element:string}):Charac
   if(character.id===10000117||character.id===10000118){
     const damage=elementDamage[character.element]
     if(!damage) return undefined
-    return {main:[[[6],[28]],[[damage],[28]],[[20,22],[28]]],subs:[[20,22],[23],[6],[28]],source:'https://gamewith.net/genshin-impact/article/show/71084'}
+    return {main:[[[6],[28]],[[damage],[28,6]],[[20,22],[28]]],subs:[[20,22],[23],[6],[28]],source:'https://gamewith.net/genshin-impact/article/show/71084',crossCheck:'https://www.icy-veins.com/genshin-impact/manekin-guide-and-overview'}
   }
   return characterProfiles[String(character.id)]
 }
