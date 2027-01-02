@@ -83,5 +83,5 @@ export function describeWeights(profile:Profile,language:Language):string {
   return describeWeightOptions(profile,language).join(' · ')
 }
 export function describeMainWeights(profile:Profile,language:Language,slot:number,slotName?:string):string {
-  return describe(profile.mainWeights[slot]??{},language,slotName).join(' · ')
+  return describe(profile.mainWeights[slot]??{},language,slotName).join(' / ')
 }
