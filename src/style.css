@@ -253,6 +253,7 @@
 .artifact-editor{background:#1a2432;border:1px solid #303d50;border-radius:12px;padding:10px;font-size:12px}
 .artifact-editor label,.gear-edit label{display:grid;gap:6px;font-weight:650;color:#d6dfeb;min-width:0}
 .artifact-editor select,.gear-edit select,.talent-level select{background:#111a27;border:1px solid #455268;border-radius:7px;color:#e8edf5;padding:7px;min-width:0;max-width:100%;font-size:12px}
+.hero-meta select{background:#111a27;border:1px solid #455268;border-radius:7px;color:#e8edf5;padding:4px;min-width:0;font-size:inherit}
 .edit-substat-heading,.edit-substat{display:flex;align-items:center;gap:5px;justify-content:space-between;min-width:0}
 .edit-substat select{flex:1;width:0}
 .edit-substat output{color:#e9bc83;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:11px}

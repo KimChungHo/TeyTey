@@ -79,7 +79,7 @@ export function lowerSubstat(property:Property,rarity:number):Property {
 }
 
 export function editFields(c:Character):CharacterEdit {
-  return {talents:c.talents,weapon:c.weapon,artifacts:c.artifacts}
+  return {actived_constellation_num:c.actived_constellation_num,talents:c.talents,weapon:c.weapon,artifacts:c.artifacts}
 }
 
 function equipmentStats(c:Character){
@@ -96,7 +96,7 @@ export function applyEdit(original:Character,edit:CharacterEdit):Character {
   const editedWeapon=edit.weapon&&!edit.weapon.main?setWeaponLevel(edit.weapon,edit.weapon.level,original.weapon?[original.weapon]:[]):edit.weapon
   const weapon=editedWeapon&&!editedWeapon.icon?{...editedWeapon,icon:weaponIcon(editedWeapon.id)}:editedWeapon
   const artifacts=edit.artifacts?.map(piece=>piece.icon?piece:{...piece,icon:artifactIcon(piece.set.id,piece.pos)})??edit.artifacts
-  const character={...original,...edit,weapon,artifacts}
+  const character={...original,...edit,actived_constellation_num:edit.actived_constellation_num??original.actived_constellation_num,weapon,artifacts}
   const old=equipmentStats(original), next=equipmentStats(character.weapon?.main?character:{...character,weapon:original.weapon})
   const delta=(id:number)=>next(id)-old(id)
   const totals:Record<number,[number,number]>={2000:[2,3],2001:[5,6],2002:[8,9]}
