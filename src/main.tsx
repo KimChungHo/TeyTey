@@ -115,7 +115,7 @@ function Build({character:c,gear,demoMode,onChange}:{character:Character;gear:Ch
       <small>{tr('캐릭터 레벨과 무기·성유물 옵션 차이를 반영한 추정 스탯입니다. 일부 세트·무기 효과는 DPS 시뮬레이션에서 계산됩니다.','Panel stats estimate character level and equipment changes. Some set and weapon effects are calculated by DPS simulation.','変更ステータスはキャラクターレベルと装備差分の推定値です。一部のセット・武器効果はDPS計算時に適用されます。')}</small>
       {c.weapon&&!c.weapon.main&&<small className="warning">{tr('선택한 무기는 DPS 엔진에서 계산되며, 상세 스탯은 기존 무기 기준입니다.','The selected weapon is calculated by the DPS engine; panel stats use the original weapon.','選択した武器はDPSエンジンで計算され、詳細ステータスは元の武器を基準にします。')}</small>}
     </section>}
-    <div className="artifact-heading"><div className="section-title"><Gem size={18}/>{tr('장착 성유물','Equipped artifacts','装備中の聖遺物')}</div><small title={describeWeights(profile,language)}>{tr(`${profile.label} 기준: 주옵션 최대 40점 | 부옵션 최대 강화 1회 10점`,`${profile.label}: Main stat up to 40 | Max substat roll 10`,`${profile.label}基準：メイン最大40点 | サブ強化最大10点`)}</small></div>
+    <div className="artifact-heading"><div className="section-title">{tr('장착 성유물','Equipped artifacts','装備中の聖遺物')}</div><small title={describeWeights(profile,language)}>{tr(`${profile.label} 기준: 주옵션 최대 40점 | 부옵션 최대 강화 1회 10점`,`${profile.label}: Main stat up to 40 | Max substat roll 10`,`${profile.label}基準：メイン最大40点 | サブ強化最大10点`)}</small></div>
     <div className="value-weights">{profile.source?<>
       <small><strong>{tr('유효 주옵션','Effective main stats','有効メイン効果')}</strong></small>
       {[3,4,5].map(slot=><small className="value-weight-option" key={slot}>{describeMainWeights(profile,language,slot,slots[slot-1])||slots[slot-1]}</small>)}
