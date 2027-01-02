@@ -4,7 +4,7 @@ import { ArrowDownToLine, ArrowUpFromLine, ArrowLeft, ChevronDown, Flame, Gem, G
 import { motion } from 'motion/react'
 import { toPng } from 'html-to-image'
 import { format, receiveFromExtension, saveSnapshot, loadStoredData, useViewer, db, type Artifact, type Character, type CharacterEdit, type PartyPreset, type SavedEdit } from './data'
-import { artifactValue, artifactValueRank, describeMainWeights, describeWeightOptions, describeWeights, mainPropertyValue, mainPropertyWeight, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
+import { artifactValue, artifactValueRank, describeMainWeightOptions, describeMainWeights, describeWeightOptions, describeWeights, mainPropertyValue, mainPropertyWeight, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
 import {label,hasLocalizedLabel,elementNames,slotNames,initialLanguage,localeIndex,type LocalizedText,type Language,type CatalogGroup} from './localization'
 import { DpsSimulator } from './DpsSimulator'
 import { PartyDpsSimulator } from './PartyDpsSimulator'
@@ -118,7 +118,10 @@ function Build({character:c,gear,demoMode,onChange}:{character:Character;gear:Ch
     <div className="artifact-heading"><div className="section-title">{tr('장착 성유물','Equipped artifacts','装備中の聖遺物')}</div><small title={describeWeights(profile,language)}>{tr(`${profile.label} 기준: 주옵션 최대 40점 | 부옵션 최대 강화 1회 10점`,`${profile.label}: Main stat up to 40 | Max substat roll 10`,`${profile.label}基準：メイン最大40点 | サブ強化最大10点`)}</small></div>
     <div className="value-weights">{profile.source?<>
       <small><strong>{tr('유효 주옵션','Effective main stats','有効メイン効果')}</strong></small>
-      {[3,4,5].map(slot=><small className="value-weight-option" key={slot}>{describeMainWeights(profile,language,slot,slots[slot-1])||slots[slot-1]}</small>)}
+      {[3,4,5].map(slot=><div className="value-weight-group" key={slot}>
+        <small>{slots[slot-1]}</small>
+        {describeMainWeightOptions(profile,language,slot).map(option=><small className="value-weight-option" key={option}>{option}</small>)}
+      </div>)}
       <hr/>
       <small><strong>{tr('유효 부옵션','Effective substats','有効サブ効果')}</strong></small>
       {describeWeightOptions(profile,language).map(option=><small className="value-weight-option" key={option}>{option}</small>)}

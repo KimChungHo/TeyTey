@@ -89,7 +89,9 @@ export function describeWeightOptions(profile:Profile,language:Language):string[
 export function describeWeights(profile:Profile,language:Language):string {
   return describeWeightOptions(profile,language).join(' · ')
 }
-export function describeMainWeights(profile:Profile,language:Language,slot:number,slotName?:string):string {
-  const options=describe(profile.mainWeights[slot]??{},language).join(' | ')
-  return slotName&&options?`${slotName}: ${options}`:options
+export function describeMainWeightOptions(profile:Profile,language:Language,slot:number):string[] {
+  return describe(profile.mainWeights[slot]??{},language)
+}
+export function describeMainWeights(profile:Profile,language:Language,slot:number):string {
+  return describeMainWeightOptions(profile,language,slot).join(' | ')
 }
