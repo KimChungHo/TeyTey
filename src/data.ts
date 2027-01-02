@@ -4,7 +4,11 @@ import { create } from 'zustand'
 
 const icon = z.string().url().refine(url => {
   const u = new URL(url)
-  return u.protocol === 'https:' && (u.hostname.endsWith('.hoyoverse.com') || u.hostname.endsWith('.hoyolab.com'))
+  if(u.protocol!=='https:')return false
+  if(u.hostname.endsWith('.hoyoverse.com')||u.hostname.endsWith('.hoyolab.com'))return true
+  if(u.username||u.password||u.port||u.search||u.hash)return false
+  return (u.hostname==='upload-os-bbs.mihoyo.com'&&/^\/game_record\/genshin\/equip\/UI_(EquipIcon|RelicIcon)_[A-Za-z0-9_]+\.png$/.test(u.pathname))||
+    (u.hostname==='enka.network'&&/^\/ui\/UI_(AvatarIcon|EquipIcon|RelicIcon)_[A-Za-z0-9_]+\.png$/.test(u.pathname))
 }).optional()
 const prop = z.object({
   property_type: z.number(), name: z.string().nullable().optional(),

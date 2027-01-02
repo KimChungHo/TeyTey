@@ -2,6 +2,7 @@ import type { Artifact, Character, Property, Snapshot } from './data'
 import icons from './demoIcons.json'
 import characterData from './demoCharacterStats.json'
 import { setWeaponLevel } from './weaponStats'
+import { artifactIcon, weaponIcon } from './equipmentIcons'
 import { builtinNames } from './builtinNames'
 import { characterProfiles } from './characterProfiles'
 
@@ -49,7 +50,6 @@ const builds: Build[] = [
 ]
 
 const characterIcons: Record<number, string> = icons.characters
-const weaponIcons: Record<number, string> = icons.weapons
 const artifactIcons: Record<number, Record<number, {id:number;icon:string}>> = icons.artifacts
 const flatStats = new Set([2,4,5,8,28,2000,2001,2002])
 const mainValues: Record<number, number> = {2:4780,5:311,3:46.6,6:46.6,9:58.3,30:58.3,20:31.1,22:62.2,23:51.8,26:35.9,28:187,40:46.6,41:46.6,42:46.6,43:46.6,44:46.6,45:46.6,46:46.6}
@@ -68,7 +68,7 @@ function artifactsFor(build: Build): Artifact[] {
     const piece=artifactIcons[set][pos]
     const choices=[...new Set([...build.subs,3,6,20,22,23,28,2,5])].filter(id=>id!==main).slice(0,4)
     const rolls=[3,1,1,0]
-    return {...piece,pos,set:{id:set},rarity:5,level:20,main:property(main,mainValues[main]),subs:choices.map((id,i)=>{
+    return {...piece,icon:artifactIcon(set,pos),pos,set:{id:set},rarity:5,level:20,main:property(main,mainValues[main]),subs:choices.map((id,i)=>{
       const times=rolls[(i+index)%rolls.length]
       return {...property(id,subRolls[id]*(times+1)),times}
     })}
@@ -78,7 +78,7 @@ function artifactsFor(build: Build): Artifact[] {
 function makeCharacter(build: Build): Character {
   const stats=characterStats[build.id]
   const [weaponId,refine=1]=build.weapon
-  const weapon=setWeaponLevel({id:weaponId,rarity:Math.floor(weaponId/100)%10,level:90,affix_level:refine,icon:weaponIcons[weaponId]},90)
+  const weapon=setWeaponLevel({id:weaponId,rarity:Math.floor(weaponId/100)%10,level:90,affix_level:refine,icon:weaponIcon(weaponId)},90)
   const atk=Number.parseFloat(weapon.main?.value??'0')
   const artifacts=artifactsFor(build)
   const values=new Map<number,number>([[20,5],[22,50],[23,100]])
