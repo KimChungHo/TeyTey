@@ -4,7 +4,7 @@ import { ArrowDownToLine, ArrowUpFromLine, ArrowLeft, ChevronDown, Flame, Gem, G
 import { motion } from 'motion/react'
 import { toPng } from 'html-to-image'
 import { format, receiveFromExtension, saveSnapshot, loadStoredData, useViewer, db, type Artifact, type Character, type CharacterEdit, type PartyPreset, type SavedEdit } from './data'
-import { artifactValue, describeMainWeights, describeWeightOptions, describeWeights, mainPropertyValue, mainPropertyWeight, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
+import { artifactValue, artifactValueRank, describeMainWeights, describeWeightOptions, describeWeights, mainPropertyValue, mainPropertyWeight, propertyValue, propertyWeight, totalArtifactValue, valueProfile } from './artifactValue'
 import {label,hasLocalizedLabel,elementNames,slotNames,initialLanguage,localeIndex,type LocalizedText,type Language,type CatalogGroup} from './localization'
 import { DpsSimulator } from './DpsSimulator'
 import { PartyDpsSimulator } from './PartyDpsSimulator'
@@ -49,6 +49,11 @@ function characterWeaponType(character:Character) {
 const stars = (n:number) => '★'.repeat(Math.max(0, Math.min(5,n)))
 const color = (element:string) => elements[element]?.[1] ?? '#c5b6eb'
 
+function ArtifactScore({value,total=false}:{value:number,total?:boolean}) {
+  const rank=artifactValueRank(value,total)
+  return <>{value.toFixed(1)} · <em className="artifact-rank" data-rank={rank}>{rank}</em></>
+}
+
 function ArtifactCard({artifact, slot, profile}:{artifact?:Artifact,slot:number,profile:ReturnType<typeof valueProfile>}) {
   const {tr,name,slots,language}=useLabels()
   if (!artifact) return <div className="artifact empty"><Gem size={27}/><small>{slots[slot-1]}</small><span>{tr('미장착','Unequipped','未装備')}</span></div>
@@ -60,7 +65,7 @@ function ArtifactCard({artifact, slot, profile}:{artifact?:Artifact,slot:number,
       <span className="substat-label"><span className="substat-roll-slot">{p.times !== undefined && Number.isInteger(p.times) && p.times > 0 && <span className="substat-roll" title={tr('강화 횟수','Enhancement count','強化回数')}>{p.times}</span>}</span><span>{name('properties',p.property_type)}</span></span><b>{format(p)}</b>
     </div>)}
       {!artifact.subs?.length && <small>{artifact.subs ? tr('부옵션 없음','No substats','サブ効果なし'):tr('부옵션 정보 없음','Substats unavailable','サブ効果情報なし')}</small>}</div>
-    <footer><span>{artifact.set.id?name('sets',artifact.set.id):tr('세트 정보 없음','Set unavailable','セット情報なし')}</span><b>{tr('밸류','Value','スコア')} {artifactValue(artifact,profile).toFixed(1)}</b></footer>
+    <footer><span>{artifact.set.id?name('sets',artifact.set.id):tr('세트 정보 없음','Set unavailable','セット情報なし')}</span><b>{tr('밸류','Value','スコア')} <ArtifactScore value={artifactValue(artifact,profile)}/></b></footer>
   </article>
 }
 
@@ -77,7 +82,7 @@ function Build({character:c,gear,demoMode,onChange}:{character:Character;gear:Ch
   const sets = new Map<number,number>()
   for(const a of c.artifacts ?? []) { const key=a.set.id?artifactSetId(a.set.id):0; sets.set(key,(sets.get(key) ?? 0)+1) }
   return <motion.div initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:.2}} className="build" style={{'--element': color(c.element)} as React.CSSProperties}>
-    <section className="hero"><div className="hero-portrait"><img src={c.icon} alt={characterName} crossOrigin="anonymous"/></div><div className="hero-info"><div className="element-label"><span className="dot"/>{tr(elementName(c.element)+' 원소',elementName(c.element),elementName(c.element)+'元素')}</div><h1>{characterName}</h1><div className="hero-meta"><span className="stars">{stars(c.rarity)}</span>{onChange?<select aria-label={tr('캐릭터 레벨','Character level','キャラクターレベル')} value={c.level} onChange={e=>onChange({...editFields(c),level:Number(e.target.value)})}>{Array.from({length:100},(_,i)=><option key={i+1} value={i+1}>Lv. {i+1}</option>)}</select>:<span>Lv. {c.level}</span>}{onChange?<select aria-label={tr('돌파','Constellation','命ノ星座')} value={c.actived_constellation_num} onChange={e=>onChange({...editFields(c),actived_constellation_num:Number(e.target.value)})}>{Array.from({length:7},(_,i)=><option key={i} value={i}>{tr(`${i}돌`,`C${i}`,`${i}凸`)}</option>)}</select>:<span>{tr('C','C','命ノ星座 ')}{c.actived_constellation_num}</span>}</div><div className="constellations">{Array.from({length:6},(_,i)=><Sparkles key={i} size={18} className={i<c.actived_constellation_num?'active':''}/>)}</div></div><div className="hero-total"><small>{tr('전체 성유물 밸류','Total artifact value','聖遺物合計スコア')}</small><strong>{totalArtifactValue(c,demoMode).toFixed(1)}</strong><span>{c.artifacts?.length ?? 0} / 5 {tr('장착','equipped','装備中')}</span></div></section>
+    <section className="hero"><div className="hero-portrait"><img src={c.icon} alt={characterName} crossOrigin="anonymous"/></div><div className="hero-info"><div className="element-label"><span className="dot"/>{tr(elementName(c.element)+' 원소',elementName(c.element),elementName(c.element)+'元素')}</div><h1>{characterName}</h1><div className="hero-meta"><span className="stars">{stars(c.rarity)}</span>{onChange?<select aria-label={tr('캐릭터 레벨','Character level','キャラクターレベル')} value={c.level} onChange={e=>onChange({...editFields(c),level:Number(e.target.value)})}>{Array.from({length:100},(_,i)=><option key={i+1} value={i+1}>Lv. {i+1}</option>)}</select>:<span>Lv. {c.level}</span>}{onChange?<select aria-label={tr('돌파','Constellation','命ノ星座')} value={c.actived_constellation_num} onChange={e=>onChange({...editFields(c),actived_constellation_num:Number(e.target.value)})}>{Array.from({length:7},(_,i)=><option key={i} value={i}>{tr(`${i}돌`,`C${i}`,`${i}凸`)}</option>)}</select>:<span>{tr('C','C','命ノ星座 ')}{c.actived_constellation_num}</span>}</div><div className="constellations">{Array.from({length:6},(_,i)=><Sparkles key={i} size={18} className={i<c.actived_constellation_num?'active':''}/>)}</div></div><div className="hero-total"><small>{tr('전체 성유물 밸류','Total artifact value','聖遺物合計スコア')}</small><strong><ArtifactScore value={totalArtifactValue(c,demoMode)} total/></strong><span>{c.artifacts?.length ?? 0} / 5 {tr('장착','equipped','装備中')}</span></div></section>
     <section className="card talent-card">
       <div className="talent-heading">
         <h2 className="section-title"><Sparkles size={17}/>{tr('특성 레벨','Talent levels','天賦レベル')}</h2>
@@ -488,7 +493,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
         </div>
         <div className="character-level">Lv. {c.level}</div>
         <strong className="character-name">{name('characters',c.id)}</strong>
-        <small className="character-artifact-score" title={tr('전체 성유물 밸류','Total artifact value','聖遺物合計スコア')}>({totalArtifactValue(c,demoMode).toFixed(1)})</small>
+        <small className="character-artifact-score" title={tr('전체 성유물 밸류','Total artifact value','聖遺物合計スコア')}>(<ArtifactScore value={totalArtifactValue(c,demoMode)} total/>)</small>
       </button>)}</div>:<div className="blank"><Search size={32}/><h2>{tr('검색 결과가 없습니다','No search results','検索結果がありません')}</h2><p>{tr('검색어나 필터를 변경하세요.','Change the search or filters.','検索条件またはフィルターを変更してください。')}</p><button onClick={()=>{setQuery('');resetFilters()}}>{tr('전체 보기','Show all','すべて表示')}</button></div>}
     </section>:<div className="blank"><div className="blank-icon"><Flame size={38}/></div><h2>{ready?tr('캐릭터 정보를 가져오세요','Import character data','キャラクターデータをインポート'):tr('데이터를 불러오는 중','Loading data','データを読み込み中')}</h2><p>{tr('호요랩 원신 전적에서 확장 프로그램을 실행하거나 저장한 JSON을 선택하세요.','Run the extension on the HoYoLAB Battle Chronicle or select a saved JSON file.','HoYoLABの原神戦績で拡張機能を実行するか、保存済みのJSONを選択してください。')}</p><button className="primary" onClick={()=>input.current?.click()}><ArrowUpFromLine size={18}/> JSON {tr('가져오기','Import','インポート')}</button></div>}
     </>}

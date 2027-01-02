@@ -56,6 +56,16 @@ export function artifactValue(artifact:Artifact,profile:Profile):number {
   return Math.round(total*10)/10
 }
 
+export function artifactValueRank(value:number,total=false):'S'|'A'|'B'|'C'|'D' {
+  const score=Math.round(value*10)/10
+  const multiplier=total?5:1
+  if(score>=100*multiplier) return 'S'
+  if(score>=90*multiplier) return 'A'
+  if(score>=80*multiplier) return 'B'
+  if(score>=70*multiplier) return 'C'
+  return 'D'
+}
+
 export function totalArtifactValue(character:Character,demoMode=false):number {
   const profile=valueProfile(character,'ko',demoMode)
   return (character.artifacts??[]).reduce((sum,artifact)=>sum+artifactValue(artifact,profile),0)
