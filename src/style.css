@@ -31,8 +31,8 @@
 .collection-search{width:320px;max-width:100%}
 .collection-controls{display:flex;align-items:center;gap:10px}
 .collection-controls select{background:#17212f;border:1px solid #344054;border-radius:9px;padding:10px;color:#e4e9f2;max-width:100%}
-
-.filter-count{font-size:11px;min-width:19px;height:19px;display:grid;place-items:center;border-radius:50%;background:#17202c;color:#e9bc83;font-weight:800}
+.collection-controls .filter-active{color:#f0c58e;border-color:#bd955e}
+.filter-count{font-size:11px;min-width:19px;height:19px;display:grid;place-items:center;border-radius:50%;background:#e9bc83;color:#18202c;font-weight:800}
 .collection-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#a3afc3;font-size:13px;margin-bottom:21px;min-height:26px}
 .active-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .active-filters span{padding:4px 8px;border:1px solid #455268;background:#273344;border-radius:7px}

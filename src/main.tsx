@@ -459,7 +459,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
       {current&&<button className="back-button" onClick={backToCollection}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>}
       <div className="collection-title-row">
         {current?<h2>{name('characters',current.id)}</h2>:<h1>{tr('모든 캐릭터','All characters','全キャラクター')} {data&&<span className="collection-count">{data.characters.length}</span>}</h1>}
-        {!current&&<div className="collection-title-actions"><CharacterPresets key={scope} scope={scope} characters={ready?ownedCharacters:[]} party={party} tr={tr} characterName={id=>name('characters',id)} onLoad={loadPartyPreset}/><button type="button" className="primary dps-menu-item" disabled={!ready||!data} onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button></div>}
+        {!current&&<div className="collection-title-actions"><CharacterPresets key={scope} scope={scope} characters={ready?ownedCharacters:[]} party={party} tr={tr} characterName={id=>name('characters',id)} onLoad={loadPartyPreset}/><button type="button" className="dps-menu-item" disabled={!ready||!data} onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button></div>}
       </div>
       <p>{demoMode?tr('캐릭터별 추천 장비를 장착한 샘플 캐릭터','Sample characters with recommended equipment','推奨装備を使ったサンプルキャラクター'):data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
       {current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card','カードを保存')}</button>}
@@ -478,7 +478,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
             <option value="name">{tr('이름순','Name','名前順')}</option>
             <option value="value">{tr('성유물 밸류순','Artifact value','聖遺物スコア順')}</option>
           </select>
-          <button onClick={openFilters} className="primary"><SlidersHorizontal size={17}/>{tr('필터','Filters','フィルター')}{filterCount>0&&<span className="filter-count">{filterCount}</span>}</button>
+          <button onClick={openFilters} className={filterCount?'filter-active':''}><SlidersHorizontal size={17}/>{tr('필터','Filters','フィルター')}{filterCount>0&&<span className="filter-count">{filterCount}</span>}</button>
         </div>
       </div>
       <div className="collection-summary"><span>{chars.length} / {data.characters.length} {tr('명','characters','人')}</span>
