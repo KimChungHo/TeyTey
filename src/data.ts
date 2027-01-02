@@ -44,6 +44,7 @@ export type Character = z.infer<typeof character>
 export type Artifact = z.infer<typeof artifact>
 export type Property = z.infer<typeof prop>
 export const characterEditSchema=character.pick({talents:true,weapon:true,artifacts:true}).extend({
+  level:z.number().int().min(1).max(100).optional(),
   actived_constellation_num:z.number().int().min(0).max(6).optional(),
 })
 export type CharacterEdit = z.infer<typeof characterEditSchema>

@@ -3,6 +3,8 @@ import {builtinArtifactNames} from './builtinArtifactNames'
 import catalog from './gcsimCatalog.json'
 import {maxWeaponLevel,setWeaponLevel} from './weaponStats'
 import {artifactIcon,weaponIcon} from './equipmentIcons'
+import characterGrowth from './characterGrowth.json'
+import characterData from './demoCharacterStats.json'
 
 const rolls:Record<number,number[]>={
   2:[209.13,239,268.88,298.75],3:[4.08,4.66,5.25,5.83],
@@ -79,7 +81,7 @@ export function lowerSubstat(property:Property,rarity:number):Property {
 }
 
 export function editFields(c:Character):CharacterEdit {
-  return {actived_constellation_num:c.actived_constellation_num,talents:c.talents,weapon:c.weapon,artifacts:c.artifacts}
+  return {level:c.level,actived_constellation_num:c.actived_constellation_num,talents:c.talents,weapon:c.weapon,artifacts:c.artifacts}
 }
 
 function equipmentStats(c:Character){
@@ -90,31 +92,50 @@ function equipmentStats(c:Character){
   return (id:number)=>totals.get(id)??0
 }
 
-// Keep the synced panel as the baseline and apply equipment-stat differences.
+const characterStats:Record<number,{base:{hp:number;atk:number;def:number};ascension:{id:number;value:number}}>=characterData
+const ascensionBonusRate=(level:number)=>level<40?0:level<50?.25:level<70?.5:level<80?.75:1
+
+// Keep the synced panel as the baseline and apply level and equipment differences.
 // Conditional and permanent passive changes are handled by the combat engine.
 export function applyEdit(original:Character,edit:CharacterEdit):Character {
   const editedWeapon=edit.weapon&&!edit.weapon.main?setWeaponLevel(edit.weapon,edit.weapon.level,original.weapon?[original.weapon]:[]):edit.weapon
   const weapon=editedWeapon&&!editedWeapon.icon?{...editedWeapon,icon:weaponIcon(editedWeapon.id)}:editedWeapon
   const artifacts=edit.artifacts?.map(piece=>piece.icon?piece:{...piece,icon:artifactIcon(piece.set.id,piece.pos)})??edit.artifacts
-  const character={...original,...edit,actived_constellation_num:edit.actived_constellation_num??original.actived_constellation_num,weapon,artifacts}
+  const character={...original,...edit,level:edit.level??original.level,actived_constellation_num:edit.actived_constellation_num??original.actived_constellation_num,weapon,artifacts}
   const old=equipmentStats(original), next=equipmentStats(character.weapon?.main?character:{...character,weapon:original.weapon})
-  const delta=(id:number)=>next(id)-old(id)
+  const levelChanged=character.level!==original.level
+  const growth=original.rarity===4||original.id===10000005||original.id===10000007?characterGrowth[4]:characterGrowth[5]
+  const previousGrowth=growth[original.level-1], newGrowth=growth[character.level-1]
+  const profile=characterStats[original.id]
+  const ascensionDelta=levelChanged&&profile?profile.ascension.value*(ascensionBonusRate(character.level)-ascensionBonusRate(original.level)):0
+  const delta=(id:number)=>next(id)-old(id)+(id===profile?.ascension.id?ascensionDelta:0)
   const totals:Record<number,[number,number]>={2000:[2,3],2001:[5,6],2002:[8,9]}
   const stats=Object.fromEntries(Object.entries(original.stats).map(([group,list])=>[group,list?.map(p=>{
     const id=p.property_type
     let change=delta(id), baseChange=0
     const pair=totals[id]
     if(pair){
-      const base=Number.parseFloat(p.base??'')
+      const base=Number.parseFloat((p.base??'').replaceAll(',',''))
       if(!Number.isFinite(base)||base<=0)return p
       const [flatId,percentId]=pair
       baseChange=id===2001?delta(4):0
+      if(levelChanged&&previousGrowth&&newGrowth){
+        const index=id===2001?1:0
+        const referenceBase=id===2000?profile?.base.hp:id===2001?profile?.base.atk:profile?.base.def
+        const originalCharacterBase=base-(id===2001?old(4):0)
+        if(referenceBase!==undefined&&(id!==2001||!original.weapon||original.weapon.main?.property_type===4)){
+          baseChange+=referenceBase*newGrowth[index]-originalCharacterBase
+        }else{
+          const characterBase=referenceBase??originalCharacterBase/previousGrowth[index]
+          baseChange+=characterBase*(newGrowth[index]-previousGrowth[index])
+        }
+      }
       const multiplier=(statNumber(p)-old(flatId))/base
       change=delta(flatId)+base*delta(percentId)/100+baseChange*(multiplier+delta(percentId)/100)
     }
     if(!change&&!baseChange)return p
     const value=statText(id,statNumber(p)+change)
-    return {...p,final:value,value,base:baseChange?String(Math.round(Number(p.base)+baseChange)):p.base,add:undefined}
+    return {...p,final:value,value,base:baseChange?String(Math.round(Number(p.base?.replaceAll(',',''))+baseChange)):p.base,add:undefined}
   })??null]))
   return {...character,stats}
 }
