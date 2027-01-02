@@ -54,6 +54,7 @@
 .character-stars{position:absolute;bottom:0;left:0;right:0;color:#ffdb72;font-size:clamp(12px,1.5vw,20px);line-height:1.4;letter-spacing:1px;text-shadow:0 1px 4px #291b0b;background:linear-gradient(0deg,#1b1625a8,transparent)}
 .character-level{padding:7px 3px;background:#111a27;border:1px solid #354156;border-top:0;border-radius:0 0 9px 9px;font-size:13px;font-weight:750}
 .character-name{font-size:14px;line-height:1.4;padding:10px 2px 0;overflow-wrap:anywhere}
+.character-artifact-score{font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
 .filter-dialog{position:fixed;inset:0;margin:auto;padding:0;width:min(560px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:1px solid #3f4e63;border-radius:18px;background:#202b3a;color:#edf0f5;box-shadow:0 20px 75px #070b12b0}
 .filter-dialog::backdrop{background:#070c15b8;backdrop-filter:blur(4px)}
 .filter-dialog-body{padding:26px}

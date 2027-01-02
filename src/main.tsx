@@ -110,7 +110,7 @@ function Build({character:c,gear,demoMode,onChange}:{character:Character;gear:Ch
       <small>{tr('캐릭터 레벨과 무기·성유물 옵션 차이를 반영한 추정 스탯입니다. 일부 세트·무기 효과는 DPS 시뮬레이션에서 계산됩니다.','Panel stats estimate character level and equipment changes. Some set and weapon effects are calculated by DPS simulation.','変更ステータスはキャラクターレベルと装備差分の推定値です。一部のセット・武器効果はDPS計算時に適用されます。')}</small>
       {c.weapon&&!c.weapon.main&&<small className="warning">{tr('선택한 무기는 DPS 엔진에서 계산되며, 상세 스탯은 기존 무기 기준입니다.','The selected weapon is calculated by the DPS engine; panel stats use the original weapon.','選択した武器はDPSエンジンで計算され、詳細ステータスは元の武器を基準にします。')}</small>}
     </section>}
-    <div className="artifact-heading"><div className="section-title"><Gem size={18}/>{tr('장착 성유물','Equipped artifacts','装備中の聖遺物')}</div><small title={describeWeights(profile,language)}>{profile.label} {tr('기준 · 주옵션 최대 40점 · 부옵션 최대 강화 1회 10점','· Main stat up to 40 · Max substat roll 10','基準 · メイン最大40点 · サブ強化最大10点')}</small></div>
+    <div className="artifact-heading"><div className="section-title"><Gem size={18}/>{tr('장착 성유물','Equipped artifacts','装備中の聖遺物')}</div><small title={describeWeights(profile,language)}>{tr(`${profile.label} 기준: 주옵션 최대 40점 | 부옵션 최대 강화 1회 10점`,`${profile.label}: Main stat up to 40 | Max substat roll 10`,`${profile.label}基準：メイン最大40点 | サブ強化最大10点`)}</small></div>
     <div className="value-weights">{profile.source?<>
       <small><strong>{tr('유효 주옵션','Effective main stats','有効メイン効果')}</strong></small>
       {[3,4,5].map(slot=><small className="value-weight-option" key={slot}>{describeMainWeights(profile,language,slot,slots[slot-1])||slots[slot-1]}</small>)}
@@ -488,6 +488,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
         </div>
         <div className="character-level">Lv. {c.level}</div>
         <strong className="character-name">{name('characters',c.id)}</strong>
+        <small className="character-artifact-score" title={tr('전체 성유물 밸류','Total artifact value','聖遺物合計スコア')}>({totalArtifactValue(c,demoMode).toFixed(1)})</small>
       </button>)}</div>:<div className="blank"><Search size={32}/><h2>{tr('검색 결과가 없습니다','No search results','検索結果がありません')}</h2><p>{tr('검색어나 필터를 변경하세요.','Change the search or filters.','検索条件またはフィルターを変更してください。')}</p><button onClick={()=>{setQuery('');resetFilters()}}>{tr('전체 보기','Show all','すべて表示')}</button></div>}
     </section>:<div className="blank"><div className="blank-icon"><Flame size={38}/></div><h2>{ready?tr('캐릭터 정보를 가져오세요','Import character data','キャラクターデータをインポート'):tr('데이터를 불러오는 중','Loading data','データを読み込み中')}</h2><p>{tr('호요랩 원신 전적에서 확장 프로그램을 실행하거나 저장한 JSON을 선택하세요.','Run the extension on the HoYoLAB Battle Chronicle or select a saved JSON file.','HoYoLABの原神戦績で拡張機能を実行するか、保存済みのJSONを選択してください。')}</p><button className="primary" onClick={()=>input.current?.click()}><ArrowUpFromLine size={18}/> JSON {tr('가져오기','Import','インポート')}</button></div>}
     </>}
