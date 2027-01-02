@@ -8,8 +8,8 @@ import {ENGINE_COMMIT,ITERATIONS,getCombatCharacter,partyBuildResources,type Eng
 import {supplementalParticles} from './supplementalDps'
 import {initialTalentLevels,talentFields} from './talents'
 
-type Props={character:Character;demoMode?:boolean;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;onEdit:()=>void;onBack:()=>void}
-export function DpsSimulator({character:c,demoMode,tr,name,onEdit,onBack}:Props){
+type Props={character:Character;demoMode?:boolean;tr:(...names:LocalizedText)=>string;name:(group:CatalogGroup,id:number|undefined)=>string;onBack:()=>void}
+export function DpsSimulator({character:c,demoMode,tr,name,onBack}:Props){
   const mode=simulationMode(c)
   const defaultTalents=initialTalentLevels(c)
   const [options,setOptions]=useState<SimulationOptions>(()=>({duration:60,enemyLevel:105,resistance:10,...defaultTalents,fullEnergy:false,useNormals:true,particlesPerSkill:supplementalParticles(c)}))
@@ -40,7 +40,7 @@ export function DpsSimulator({character:c,demoMode,tr,name,onEdit,onBack}:Props)
   }
   return <div className="dps-page">
     <div className="dps-heading"><button className="back-button" onClick={onBack}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button><h1>{tr('단일 캐릭터 DPS','Single-character DPS','単体キャラクターDPS')}</h1><p>{tr('장착 중인 무기와 성유물로 E/Q 우선 전투를 시뮬레이션합니다.','Simulate skill/burst-first combat with equipped gear.','装備中の武器・聖遺物で元素スキル・爆発優先の戦闘を再現します。')}</p></div>
-    <section className="card"><div className="dps-panel-heading"><div className="dps-selected"><div className="dps-member-portrait" data-rarity={c.rarity}><img src={c.icon} alt=""/></div><div><h2>{name('characters',c.id)} · Lv. {c.level} · C{c.actived_constellation_num}</h2><small>{name('weapons',c.weapon?.id)} · R{c.weapon?.affix_level??'—'}</small><div className="dps-engine-tag">{mode==='gcsim'?'gcsim · '+tr('전투 시뮬레이션','Combat simulation','戦闘シミュレーション'):mode==='fallback'?tr('특성 데이터 기반 기본 계산','Talent-data basic calculation','天賦データ基本計算'):tr('데이터 미지원','Data unavailable','未対応')}</div></div></div><button onClick={onEdit}>{tr('캐릭터 변경','Change character','キャラクター変更')}</button></div></section>
+    <section className="card"><div className="dps-panel-heading"><div className="dps-selected"><div className="dps-member-portrait" data-rarity={c.rarity}><img src={c.icon} alt=""/></div><div><h2>{name('characters',c.id)} · Lv. {c.level} · C{c.actived_constellation_num}</h2><small>{name('weapons',c.weapon?.id)} · R{c.weapon?.affix_level??'—'}</small><div className="dps-engine-tag">{mode==='gcsim'?'gcsim · '+tr('전투 시뮬레이션','Combat simulation','戦闘シミュレーション'):mode==='fallback'?tr('특성 데이터 기반 기본 계산','Talent-data basic calculation','天賦データ基本計算'):tr('데이터 미지원','Data unavailable','未対応')}</div></div></div></div></section>
     {!mode?<section className="card"><p>{tr('캐릭터, 무기 또는 성유물 계산 데이터가 부족합니다.','Character, weapon or artifact combat data is unavailable.','キャラクター・武器・聖遺物の計算データが不足しています。')}</p></section>:<>
     <section className="card">
       <h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
