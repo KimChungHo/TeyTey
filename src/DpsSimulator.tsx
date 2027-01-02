@@ -1,5 +1,5 @@
 import React, {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,Swords,SlidersHorizontal} from 'lucide-react'
+import {ArrowLeft,Swords} from 'lucide-react'
 import type {Character} from './data'
 import type {LocalizedText,CatalogGroup} from './localization'
 import {localizeCharacterDamageSource} from './characterSkillNames'
@@ -43,7 +43,7 @@ export function DpsSimulator({character:c,demoMode,tr,name,onBack}:Props){
     <section className="card"><div className="dps-panel-heading"><div className="dps-selected"><div className="dps-member-portrait" data-rarity={c.rarity}><img src={c.icon} alt=""/></div><div><h2>{name('characters',c.id)} · Lv. {c.level} · C{c.actived_constellation_num}</h2><small>{name('weapons',c.weapon?.id)} · R{c.weapon?.affix_level??'—'}</small><div className="dps-engine-tag">{mode==='gcsim'?'gcsim · '+tr('전투 시뮬레이션','Combat simulation','戦闘シミュレーション'):mode==='fallback'?tr('특성 데이터 기반 기본 계산','Talent-data basic calculation','天賦データ基本計算'):tr('데이터 미지원','Data unavailable','未対応')}</div></div></div></div></section>
     {!mode?<section className="card"><p>{tr('캐릭터, 무기 또는 성유물 계산 데이터가 부족합니다.','Character, weapon or artifact combat data is unavailable.','キャラクター・武器・聖遺物の計算データが不足しています。')}</p></section>:<>
     <section className="card">
-      <h2 className="section-title"><SlidersHorizontal size={18}/>{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
+      <h2 className="section-title">{tr('전투 조건','Combat conditions','戦闘条件')}</h2>
       <fieldset disabled={running} className="dps-fieldset">
         <div className="dps-inputs">
           {(Object.keys(fields) as (keyof typeof fields)[]).map(key=>{
