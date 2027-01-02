@@ -60,7 +60,6 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   const cycleRows=useRef<HTMLDivElement>(null)
   const cyclePointer=useRef<{id:number;from:CyclePosition;startY:number;x:number;y:number;moved:boolean}|null>(null)
   const partyCard=useRef<HTMLDivElement>(null)
-  const buildPanel=useRef<HTMLElement>(null)
   const currentRun=useRef<AbortController|null>(null)
   const running=progress!==null
   const customMode=options.cycleMode==='custom'
@@ -296,11 +295,6 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   }
   function updateMember(index:number,update:Partial<Pick<PartyMemberOptions,'talents'|'combatRole'>>){setMembers(previous=>previous.map((member,i)=>i===index?{...member,...update}:member));invalidate()}
   function updateTalent(index:number,key:keyof TalentLevels,value:number){updateMember(index,{talents:{...members[index].talents,[key]:integer(value,1,10)}})}
-  function openCombatBuild(){
-    setBuildOpen(true)
-    buildPanel.current?.scrollIntoView({behavior:'smooth',block:'start'})
-    buildPanel.current?.querySelector('button')?.focus({preventScroll:true})
-  }
   function openBuildPopup(){
     if(buildPopup&&!buildPopup.window.closed){buildPopup.window.focus();return}
     const popup=window.open('','_blank','popup,width=780,height=850')
@@ -411,7 +405,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
   return <div className="dps-page">
     <div className="dps-heading"><button className="back-button" onClick={onBack}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button><h1>{tr('파티 DPS','Party DPS','パーティDPS')}</h1><p>{tr('선택 순서에 따라 교대하며 스킬, 원소 반응, 파티 버프와 원소 공명을 계산합니다.','Calculate skills, elemental reactions, party buffs and resonance with ordered character swaps.','選択順に交代し、スキル・元素反応・パーティバフ・元素共鳴を計算します。')}</p></div>
     <section className="card">
-      <div className="dps-panel-heading"><h2 className="section-title"><Repeat2 size={18}/>{tr('딜 사이클','Rotation','ローテーション')} <span className="dps-count">{members.length} / 4</span></h2><div className="party-card-actions"><button type="button" className="party-build-jump" aria-controls="party-build-panel" onClick={openCombatBuild}><Swords size={16}/>{tr('전투 빌드','Combat build','戦闘ビルド')}<ChevronDown size={15}/></button><button onClick={()=>void savePartyCard('card')} disabled={savingCard!==null}><ArrowDownToLine size={16}/>{savingCard==='card'?tr('저장 중…','Saving…','保存中…'):tr('파티 카드 저장','Save party card','パーティカードを保存')}</button><button onClick={()=>void savePartyCard('all')} disabled={savingCard!==null||!result}><ArrowDownToLine size={16}/>{savingCard==='all'?tr('저장 중…','Saving…','保存中…'):tr('모두 저장','Save all','すべて保存')}</button><button onClick={onEdit}>{tr('파티 변경','Change party','パーティ変更')}</button></div></div>
+      <div className="dps-panel-heading"><h2 className="section-title"><Repeat2 size={18}/>{tr('딜 사이클','Rotation','ローテーション')} <span className="dps-count">{members.length} / 4</span></h2><div className="party-card-actions"><button onClick={()=>void savePartyCard('card')} disabled={savingCard!==null}><ArrowDownToLine size={16}/>{savingCard==='card'?tr('저장 중…','Saving…','保存中…'):tr('파티 카드 저장','Save party card','パーティカードを保存')}</button><button onClick={()=>void savePartyCard('all')} disabled={savingCard!==null||!result}><ArrowDownToLine size={16}/>{savingCard==='all'?tr('저장 중…','Saving…','保存中…'):tr('모두 저장','Save all','すべて保存')}</button><button onClick={onEdit}>{tr('파티 변경','Change party','パーティ変更')}</button></div></div>
       {cardStatus&&<p className="notice" role="status">{tr(...cardStatus)}</p>}
       <PartyCard members={members} metrics={metrics} tr={tr} name={name} color={color} captureRef={partyCard}>
         {savingCard==='all'&&<div className="dps-page party-card-report">
@@ -552,7 +546,7 @@ export function PartyDpsSimulator({characters,demoMode,tr,name,color,onEdit,onBa
         </div>
       </fieldset>}
     </section>
-    <section id="party-build-panel" className="card party-build-panel" ref={buildPanel}>
+    <section id="party-build-panel" className="card party-build-panel">
       <div className="party-build-heading"><h2 className="section-title"><button type="button" className="party-build-toggle" aria-expanded={buildOpen} aria-controls="party-build-log" onClick={()=>setBuildOpen(open=>!open)}><Swords size={18}/>{tr('전투 빌드','Combat build','戦闘ビルド')}<ChevronDown size={18} className={buildOpen?'rotate':''}/></button></h2><button type="button" onClick={openBuildPopup}><ExternalLink size={16}/>{buildPopup?tr('별도 창 보기','Show window','別ウィンドウを表示'):tr('별도 창 열기','Open in new window','別ウィンドウで開く')}</button></div>
       {buildPopupBlocked&&<p className="dps-warning" role="alert">{tr('팝업이 차단되었습니다. 팝업을 허용한 후 다시 시도하세요.','The pop-up was blocked. Allow pop-ups and try again.','ポップアップがブロックされました。許可してから再試行してください。')}</p>}
       {buildOpen&&<div id="party-build-log">{renderBuildLog()}</div>}
