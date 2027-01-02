@@ -279,7 +279,7 @@
 .party-cycle-history button:hover:not(:disabled){background:#f7d3a7;border-color:#f7d3a7}
 .party-cycle-history button:disabled{opacity:1;color:#8997ad;background:#202b3b;border-color:#38485c}
 @media(max-width:600px){.party-cycle-history{width:100%;margin-left:0}.party-cycle-history button{flex:1;min-width:0}}
-.party-cycle-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.party-cycle-heading{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .party-cycle-storage-status{color:#83d8bc;font-size:12px}
 .party-cycle-storage-warning{color:#e9bc83;font-size:12px}
 .party-cycle-presets{display:grid;gap:10px;margin-top:12px;padding:12px;background:#17212e;border:1px solid #38485c;border-radius:8px}
