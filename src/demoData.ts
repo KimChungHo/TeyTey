@@ -6,6 +6,7 @@ import { setWeaponLevel } from './weaponStats'
 import { artifactIcon, weaponIcon } from './equipmentIcons'
 import { builtinNames } from './builtinNames'
 import { artifactTemplates } from './characterEdit'
+import { getCharacterProfile } from './characterProfiles'
 
 type Stat = readonly [id: number, value: number]
 type CharacterStats = {
@@ -69,11 +70,20 @@ function artifactsFor(build:Build,weapon:NonNullable<Character['weapon']>,stats:
 
 function makeCharacter(id:number):Character {
   const build=builds[id],stats=characterStats[id]
+  const profile=getCharacterProfile({id,element:stats.element})
+  const artifactBuild=profile?{
+    ...build,
+    main:profile.main.map((groups,index)=>{
+      const compatible=build.main[index].filter(stat=>groups.some(group=>group.includes(stat)))
+      return compatible.length?compatible:[...groups[0]]
+    }),
+    subs:profile.subs.map(group=>[...group]),
+  }:build
   const weaponId=build.weaponId,rarity=Math.floor(weaponId/100)%10
   const refine=rarity===3||weaponId===13415?5:1
   const weapon=setWeaponLevel({id:weaponId,rarity,level:90,affix_level:refine,icon:weaponIcon(weaponId)},90)
   const atk=Number.parseFloat(weapon.main?.value??'0')
-  const artifacts=artifactsFor(build,weapon,stats)
+  const artifacts=artifactsFor(artifactBuild,weapon,stats)
   const values=new Map<number,number>([[20,5],[22,50],[23,100]])
   const add=([key,value]:Stat)=>values.set(key,(values.get(key)??0)+value)
   add([stats.ascension.id,stats.ascension.value])

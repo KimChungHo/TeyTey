@@ -117,7 +117,8 @@ function Build({character:c,gear,demoMode,onChange}:{character:Character;gear:Ch
       <hr/>
       <small><strong>{tr('유효 부옵션','Effective substats','有効サブ効果')}</strong></small>
       {describeWeightOptions(profile,language).map(option=><small className="value-weight-option" key={option}>{option}</small>)}
-      <small><a href={profile.source} target="_blank" rel="noreferrer">{demoMode?tr('추천 장비 및 옵션 출처','Equipment and stat recommendation source','推奨装備・ステータスの出典'):tr('추천 옵션 출처','Stat recommendation source','推奨ステータスの出典')}</a></small>
+      <small><a href={profile.source} target="_blank" rel="noreferrer">{tr('추천 옵션 출처','Stat recommendation source','推奨ステータスの出典')}</a>{profile.crossCheck&&<> · <a href={profile.crossCheck} target="_blank" rel="noreferrer">{tr('KQM 교차 검증','KQM cross-check','KQM照合')}</a></>}</small>
+      {profile.equipmentSource&&<small><a href={profile.equipmentSource} target="_blank" rel="noreferrer">{tr('체험 장비 출처','Demo equipment source','体験装備の出典')}</a></small>}
     </>:<small>{tr('캐릭터 추천 옵션 데이터 없음','Character stat recommendations unavailable','キャラクターの推奨ステータス情報なし')}</small>}</div>
     <div className={`artifact-grid${onChange?' editing-artifacts':''}`}>{slots.map((slot,i)=>{const artifact=c.artifacts?.find(a=>a.pos===i+1);return <div className="artifact-edit-cell" key={i}><ArtifactCard slot={i+1} profile={profile} artifact={artifact}/>{onChange&&<ArtifactEditor artifact={artifact} slotLabel={slot} choices={artifactChoices.filter(a=>a.pos===i+1)} tr={tr} name={name} onChange={piece=>onChange(replaceArtifact(c,i+1,piece))}/>}</div>})}</div>
   </motion.div>

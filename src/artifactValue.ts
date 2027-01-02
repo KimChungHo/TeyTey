@@ -1,5 +1,5 @@
 import type { Artifact, Character, Property } from './data'
-import { characterProfiles, type StatGroups } from './characterProfiles'
+import { getCharacterProfile, type StatGroups } from './characterProfiles'
 import demoBuilds from './demoBuilds.json'
 import { label, localeIndex, type LocalizedText, type Language } from './localization'
 
@@ -9,7 +9,7 @@ const mainstatMax:Record<number,number>={2:4780,5:311,3:46.6,6:46.6,9:58.3,20:31
 const mainstatPoints = 40
 
 type Weights = Record<number,number>
-type Profile = {label:string; source?:string; weights:Weights; mainWeights:Record<number,Weights>}
+type Profile = {label:string; source?:string; crossCheck?:string; equipmentSource?:string; weights:Weights; mainWeights:Record<number,Weights>}
 
 function rankWeights(groups:StatGroups, tiers:readonly number[]):Weights {
   const weights:Weights={}
@@ -19,15 +19,13 @@ function rankWeights(groups:StatGroups, tiers:readonly number[]):Weights {
   return weights
 }
 
-const demoProfiles:Record<number,{main:number[][];subs:number[][];source:string}>=demoBuilds
+const demoProfiles:Record<number,{source:string}>=demoBuilds
 export function valueProfile(character:Pick<Character,'id'|'element'>,language:Language='ko',demoMode=false):Profile {
   const name=label(language,'characters',character.id)
-  const key=character.id===10000005||character.id===10000007?`traveler:${character.element}`:String(character.id)
-  const demo=demoMode?demoProfiles[character.id]:undefined
-  const profile=demo?{main:demo.main.map(options=>[options]),subs:demo.subs,source:demo.source}:characterProfiles[key]
+  const profile=getCharacterProfile(character)
   const mainWeights:Record<number,Weights>={1:{2:1},2:{5:1},3:{},4:{},5:{}}
   if(profile) for(const [index,groups] of profile.main.entries()) mainWeights[index+3]=rankWeights(groups,[1,.8,.6])
-  return {label:name,source:profile?.source,weights:profile?rankWeights(profile.subs,[1,.8,.6,.4,.2]):{},mainWeights}
+  return {label:name,source:profile?.source,crossCheck:profile?.crossCheck,equipmentSource:demoMode?demoProfiles[character.id]?.source:undefined,weights:profile?rankWeights(profile.subs,[1,.8,.6,.4,.2]):{},mainWeights}
 }
 
 function statValue(property:Property,max:number|undefined,weight:number,points:number,cap=false):number {
