@@ -1,5 +1,8 @@
 import type { Artifact, Character, Property, Snapshot } from './data'
 import icons from './demoIcons.json'
+import catalog from './gcsimCatalog.json'
+import { builtinNames } from './builtinNames'
+import { characterProfiles } from './characterProfiles'
 
 type Stat = readonly [id: number, value: number]
 type Weapon = readonly [id: number, rarity: number, atk: number, sub: Stat, refine?: number]
@@ -44,7 +47,7 @@ const characterIcons: Record<number, string> = icons.characters
 const weaponIcons: Record<number, string> = icons.weapons
 const artifactIcons: Record<number, Record<number, {id:number;icon:string}>> = icons.artifacts
 const flatStats = new Set([2,4,5,8,28,2000,2001,2002])
-const mainValues: Record<number, number> = {2:4780,5:311,3:46.6,6:46.6,20:31.1,22:62.2,23:51.8,26:35.9,28:187,40:46.6,41:46.6,42:46.6,43:46.6,44:46.6,45:46.6,46:46.6}
+const mainValues: Record<number, number> = {2:4780,5:311,3:46.6,6:46.6,9:58.3,30:58.3,20:31.1,22:62.2,23:51.8,26:35.9,28:187,40:46.6,41:46.6,42:46.6,43:46.6,44:46.6,45:46.6,46:46.6}
 const subRolls: Record<number, number> = {2:269,3:5.25,5:17.51,6:5.25,8:20.83,9:6.56,20:3.5,22:6.99,23:5.83,28:20.98}
 const setBonuses: Record<number, Stat> = {15002:[44,15],15006:[40,15],15017:[3,20],15020:[23,20],15025:[43,15]}
 
@@ -93,7 +96,34 @@ function makeCharacter(build: Build): Character {
   }
 }
 
-const characters=builds.map(makeCharacter)
+// Additional sample builds use the local combat catalog and build priorities.
+// Their displayed base stats are illustrative; gcsim uses its own character data.
+const catalogElements:Record<string,string>={Wind:'Anemo',Ice:'Cryo',Grass:'Dendro',Electric:'Electro',Rock:'Geo',Water:'Hydro',Fire:'Pyro'}
+const elementStats:Record<string,number>={Pyro:40,Electro:41,Hydro:42,Dendro:43,Anemo:44,Geo:45,Cryo:46}
+const sampleWeapons:Record<string,Weapon>={
+  WEAPON_SWORD_ONE_HAND:favoniusSword,
+  WEAPON_CLAYMORE:[12401,4,454,[23,61.3]],
+  WEAPON_POLE:[13407,4,565,[23,30.6]],
+  WEAPON_CATALYST:sacrificialFragments,
+  WEAPON_BOW:[15401,4,454,[23,61.3]],
+}
+const supplemental:Record<number,[string,string]>={
+  10000117:['Cryo','WEAPON_SWORD_ONE_HAND'],10000118:['Cryo','WEAPON_SWORD_ONE_HAND'],
+  10000122:['Dendro','WEAPON_CATALYST'],10000129:['Cryo','WEAPON_POLE'],
+  10000136:['Dendro','WEAPON_CATALYST'],10000137:['Electro','WEAPON_SWORD_ONE_HAND'],
+  10000143:['Anemo','WEAPON_SWORD_ONE_HAND'],10000147:['Pyro','WEAPON_CLAYMORE'],
+}
+const fourStars=new Set([10000006,10000014,10000015,10000020,10000021,10000023,10000024,10000025,10000027,10000031,10000032,10000034,10000036,10000039,10000043,10000044,10000045,10000048,10000050,10000053,10000055,10000056,10000059,10000061,10000064,10000065,10000067,10000068,10000072,10000074,10000076,10000077,10000080,10000081,10000083,10000085,10000088,10000090,10000092,10000097,10000100,10000105,10000108,10000110,10000113,10000115,10000121,10000124,10000127,10000132,10000137,10000147,10000148])
+function additionalBuild(id:number):Build {
+  const combat=catalog.character.find(c=>c.id===id&&(id!==10000007||c.element==='Ice'))
+  const [element,weaponClass]=supplemental[id]??[catalogElements[combat?.element??'Wind'],combat?.weaponClass??'WEAPON_SWORD_ONE_HAND']
+  const rarity=fourStars.has(id)?4:5
+  const profile=characterProfiles[id]??characterProfiles[`traveler:${element}`]
+  const mains:[number,number,number]=[profile?.main[0][0][0]??6,profile?.main[1][0][0]??elementStats[element],profile?.main[2][0][0]??20]
+  return {id,rarity,element,base:rarity===5?[12500,290,750]:[10500,220,650],ascension:[6,0],weapon:sampleWeapons[weaponClass],set:15020,mains,subs:profile?.subs.flat()??[20,22,6,23,28]}
+}
+const existingIds=new Set(builds.map(build=>build.id))
+const characters=[...builds,...Object.keys(builtinNames.characters).map(Number).filter(id=>!existingIds.has(id)).map(additionalBuild)].map(makeCharacter)
 export const demoSnapshot: Snapshot = {
   version:2,exportedAt:'2026-01-01T00:00:00.000Z',
   report:{owned:characters.length,received:characters.length,missing:[],issues:[]},characters,

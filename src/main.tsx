@@ -12,6 +12,7 @@ import { canSimulate, simulationMode } from './dps'
 import { artifactSetId, canRunEngine, getCombatCharacter, MAX_PARTY_SIZE } from './gcsim'
 import { initialTalentLevels, talentFields } from './talents'
 import { demoSnapshot } from './demoData'
+import { readRoute, routeHref, type ViewerRoute } from './viewerRoute'
 import {applyEdit, artifactTemplates, editFields, replaceArtifact, weaponTemplates} from './characterEdit'
 import {maxWeaponLevel,maxWeaponRefinement,setWeaponLevel,setWeaponRefinement} from './weaponStats'
 import {ArtifactEditor} from './ArtifactEditor'
@@ -137,10 +138,10 @@ function App() {
   return <LanguageContext.Provider value={language}><Viewer setLanguage={setLanguage}/></LanguageContext.Provider>
 }
 function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
-  const {data:personalData,selected:personalSelected,select}=useViewer()
+  const {data:personalData}=useViewer()
   const {tr,name,language,elementName}=useLabels()
-  const [demoMode,setDemoMode]=useState(false)
-  const [demoSelected,setDemoSelected]=useState<number|null>(null)
+  const [route,setRoute]=useState(readRoute)
+  const demoMode=route.demo
   const [editing,setEditing]=useState(false)
   const [edits,setEdits]=useState<Record<string,SavedEdit>>({})
   const [modeRevision,setModeRevision]=useState(0)
@@ -148,7 +149,6 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const editKey=(c:Character)=>`${scope}:${c.id}:${c.element}`
   const originalData=demoMode?demoSnapshot:personalData
   const data=editing&&originalData?{...originalData,characters:originalData.characters.map(c=>edits[editKey(c)]?applyEdit(c,edits[editKey(c)].character):c)}:originalData
-  const selected=demoMode?demoSelected:personalSelected
   const [query,setQuery]=useState('')
   const [elementFilter,setElementFilter]=useState<string[]>([])
   const [weaponFilter,setWeaponFilter]=useState<number[]>([])
@@ -158,9 +158,9 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const [draftWeapons,setDraftWeapons]=useState<number[]>([])
   const [draftRarities,setDraftRarities]=useState<number[]>([])
   const [draftConstellations,setDraftConstellations]=useState<number[]>([])
-  const [detailOpen,setDetailOpen]=useState(false)
-  const [analysisOpen,setAnalysisOpen]=useState(false)
-  const [party,setParty]=useState<(number|null)[]>([])
+  const detailOpen=route.characterId!==undefined
+  const [lastParty,setLastParty]=useState<(number|null)[]>(()=>route.party??[])
+  const party=route.party?.length?route.party:lastParty
   const [draftParty,setDraftParty]=useState<(number|null)[]>([])
   const [partyQuery,setPartyQuery]=useState('')
   const [partyDrag,setPartyDrag]=useState<{from:number,to:number|null,x:number,y:number}|null>(null)
@@ -175,17 +175,22 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   const partyMembers=partySlots.filter((c):c is Character=>!!c)
   const validParty=partyMembers.length>0&&partyMembers.length<=MAX_PARTY_SIZE&&partyMembers.every(canSimulate)&&(partyMembers.length===1||partyMembers.every(canRunEngine))
   const confirmedMembers=party.map(id=>ownedCharacters.find(c=>c.id===id)).filter((c):c is Character=>!!c)
+  const analysisOpen=Boolean(route.party?.length&&confirmedMembers.length===route.party.filter(id=>id!==null).length&&confirmedMembers.every(canSimulate)&&(confirmedMembers.length===1||confirmedMembers.every(canRunEngine)))
   const partyCandidates=ownedCharacters.filter(c=>name('characters',c.id).toLowerCase().includes(partyQuery.trim().toLowerCase())).sort((a,b)=>Number(canRunEngine(b))-Number(canRunEngine(a))||Number(canSimulate(b))-Number(canSimulate(a)))
   function canJoinParty(character:Character,members:Character[]){
     return canSimulate(character)&&members.length<MAX_PARTY_SIZE&&(!members.length||canRunEngine(character)&&members.every(canRunEngine))
   }
   function openPartySelection(){
+    if(!analysisOpen&&route.party===undefined){
+      collectionScroll.current=window.scrollY
+      navigate({demo:demoMode,party:[]},false,true)
+    }
     setDraftParty(Array.from({length:MAX_PARTY_SIZE},(_,index)=>ownedCharacters.some(c=>c.id===party[index])?party[index]:null))
     partyPointer.current=null
     suppressPartyClick.current=false
     setPartyDrag(null)
     setPartyQuery('')
-    partyDialog.current?.showModal()
+    if(!partyDialog.current?.open)partyDialog.current?.showModal()
   }
   function togglePartyMember(id:number){
     setDraftParty(previous=>{
@@ -232,13 +237,34 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     partyPointer.current=null
     setPartyDrag(null)
   }
+  function navigate(next:ViewerRoute,replace=false,fromCollection=false){
+    const href=routeHref(next)
+    if(href!==location.pathname+location.search){
+      if(replace)history.replaceState(history.state,'',href)
+      else history.pushState({teyteyFromCollection:fromCollection},'',href)
+    }
+    setRoute(next)
+  }
+  useEffect(()=>{
+    const onPop=()=>{
+      const next=readRoute()
+      if(demoMode!==next.demo){setEditing(false);setLastParty(next.party??[]);setQuery('');resetFilters()}
+      else if(next.party?.length)setLastParty(next.party)
+      setRoute(next)
+      if(next.party?.length!==0)partyDialog.current?.close()
+      filterDialog.current?.close()
+      requestAnimationFrame(()=>window.scrollTo(0,next.characterId||next.party?0:collectionScroll.current))
+    }
+    window.addEventListener('popstate',onPop)
+    return ()=>window.removeEventListener('popstate',onPop)
+  },[demoMode])
   function confirmParty(){
     if(!validParty)return
     if(!analysisOpen&&!detailOpen)collectionScroll.current=window.scrollY
-    setParty(partySlots.map(c=>c?.id??null))
+    const members=partySlots.map(c=>c?.id??null)
+    setLastParty(members)
     partyDialog.current?.close()
-    setDetailOpen(false)
-    setAnalysisOpen(true)
+    navigate({demo:demoMode,party:members},true)
     window.scrollTo(0,0)
   }
   function openFilters(){
@@ -256,14 +282,12 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
   }
   function openCharacter(id:number){
     collectionScroll.current=window.scrollY
-    if(demoMode)setDemoSelected(id)
-    else select(id)
-    setDetailOpen(true)
+    navigate({demo:demoMode,characterId:id},false,true)
     window.scrollTo(0,0)
   }
   function backToCollection(){
-    setDetailOpen(false)
-    setAnalysisOpen(false)
+    if(history.state?.teyteyFromCollection)history.back()
+    else navigate({demo:demoMode},true)
     requestAnimationFrame(()=>window.scrollTo(0,collectionScroll.current))
   }
   const [sort,setSort]=useState('level')
@@ -284,22 +308,22 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
         setStatus(received?['호요랩 데이터 동기화 완료','HoYoLAB data synced','HoYoLABデータの同期完了']:existing?['저장된 데이터','Saved data','保存されたデータ']:['호요랩 확장 프로그램에서 가져오거나 JSON 파일을 선택하세요.','Import from the HoYoLAB extension or select a JSON file.','HoYoLAB拡張機能からインポートするか、JSONファイルを選択してください。'])
       } catch(e){setStatus([e instanceof Error?e.message:'데이터를 불러올 수 없습니다.',e instanceof Error?e.message:'Unable to load data.',e instanceof Error?e.message:'データを読み込めませんでした。'])}
       finally{
-        if(!useViewer.getState().data)setDemoMode(true)
+        const initial=readRoute()
+        if(!useViewer.getState().data&&!initial.demo)navigate({...initial,demo:true},true)
         setReady(true)
       }
     }
     void init()
   },[])
   function resetCollection(){
-    setQuery('');resetFilters();setDetailOpen(false);setAnalysisOpen(false);setParty([]);setDraftParty([])
-    setDemoSelected(null)
+    setQuery('');resetFilters();setLastParty([]);setDraftParty([])
     collectionScroll.current=0
     window.scrollTo(0,0)
   }
   function switchDemo(enabled:boolean){
     resetCollection()
     setEditing(false)
-    setDemoMode(enabled)
+    navigate({demo:enabled})
     setStatus(enabled?['체험용 데이터를 표시합니다.','Showing sample data.','体験用データを表示しています。']:personalData?['저장된 데이터','Saved data','保存されたデータ']:['캐릭터 데이터를 가져오세요.','Import character data.','キャラクターデータをインポートしてください。'])
   }
   function toggleEditing(){
@@ -318,7 +342,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     const records:SavedEdit[]=preset.members.map(member=>({key:`${preset.scope}:${member.characterId}:${member.element}`,scope:preset.scope,character:member.character}))
     await db.transaction('rw',db.edits,()=>db.edits.bulkPut(records))
     setEdits(previous=>({...previous,...Object.fromEntries(records.map(record=>[record.key,record]))}))
-    setParty(Array.from({length:MAX_PARTY_SIZE},(_,index)=>preset.members[index]?.characterId??null))
+    setLastParty(Array.from({length:MAX_PARTY_SIZE},(_,index)=>preset.members[index]?.characterId??null))
     setEditing(false)
     setModeRevision(value=>value+1)
   }
@@ -384,7 +408,13 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     if(sort==='constellationAsc')return a.actived_constellation_num-b.actived_constellation_num||b.level-a.level||b.rarity-a.rarity
     return b.level-a.level||b.rarity-a.rarity
   })
-  const current=detailOpen?data?.characters.find(c=>c.id===selected):undefined
+  const current=detailOpen?data?.characters.find(c=>c.id===route.characterId):undefined
+  useEffect(()=>{
+    if(!ready)return
+    if(detailOpen&&!current)navigate({demo:demoMode},true)
+    else if(route.party?.length&&!analysisOpen)navigate({demo:demoMode,party:[]},true)
+    else if(route.party?.length===0&&!partyDialog.current?.open)openPartySelection()
+  },[ready,demoMode,detailOpen,current?.id,route.party,analysisOpen])
   const filterCount=elementFilter.length+weaponFilter.length+rarityFilter.length+constellationFilter.length
   const guideHref=import.meta.env.BASE_URL+tr('guide.html','guide.en.html','guide.ja.html')
   function downloadFile(value:unknown,filename:string) {
@@ -409,16 +439,16 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
     <header><div className="brand"><div className="brand-icon"><WandSparkles size={23}/></div><strong>TeyTey</strong></div><div className="header-actions"><div className="language-select"><Globe size={16} aria-hidden="true"/><select aria-label={tr('언어','Language','言語')} value={language} onChange={e=>{setLanguage(e.target.value as Language);setQuery('')}}><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select></div><input ref={input} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e.target.files?.[0])}/><button type="button" className={editing?'primary':''} aria-pressed={editing} disabled={!ready||!originalData} onClick={toggleEditing}>{editing?tr('호요랩 기반','HoYoLAB build','HoYoLABベース'):tr('캐릭터 수정','Edit characters','キャラクター編集')}</button>{editing&&<button type="button" onClick={()=>void resetEdits()}>{tr('변경 정보 초기화','Reset changes','変更情報をリセット')}</button>}<button onClick={()=>input.current?.click()} disabled={!ready||backupBusy} className="primary"><ArrowUpFromLine size={16}/> {tr('가져오기','Import','インポート')}</button><button onClick={()=>void download()} disabled={!ready||backupBusy} title={tr('JSON 백업','JSON backup','JSONバックアップ')}><ArrowDownToLine size={16}/><span>{tr('백업','Backup','バックアップ')}</span></button><button type="button" disabled={!ready} className={demoMode?'':'primary'} onClick={()=>switchDemo(!demoMode)}>{demoMode?tr(personalData?'내 데이터로 돌아가기':'체험 종료',personalData?'Return to my data':'Exit demo',personalData?'自分のデータに戻る':'体験を終了'):tr('체험 모드','Demo mode','体験モード')}</button><a className="header-guide" href={guideHref} target="_blank" rel="noreferrer">{tr('사용 가이드','User guide','使い方ガイド')}</a></div></header>
     <div className="workspace collection-workspace"><main className={analysisOpen?'collection-main dps-main':current?'detail-main':'collection-main'}>
     {ready&&demoMode&&<div className="demo-banner">
-      <strong><Sparkles size={17}/>{tr('체험 모드','Demo mode','体験モード')}</strong><p>{tr('샘플 빌드 · Lv. 90 · 0돌 · 특성 Lv. 1 · 성유물 +20. 장비와 스탯은 체험용 예시입니다.','Sample builds · Lv. 90 · C0 · Talents Lv. 1 · Artifacts +20. Gear and stats are illustrative.','サンプルビルド · Lv. 90 · 無凸 · 天賦 Lv. 1 · 聖遺物 +20。装備とステータスは体験用の例です。')}</p>
+      <strong><Sparkles size={17}/>{tr('체험 모드','Demo mode','体験モード')}</strong><p>{tr('샘플 빌드 · Lv. 90 · 0돌 · 특성 Lv. 1 · 성유물 +20. 장비와 표시 스탯은 체험용 예시이며 일부 캐릭터의 기본 스탯은 근사치입니다.','Sample builds · Lv. 90 · C0 · Talents Lv. 1 · Artifacts +20. Gear and displayed stats are illustrative, with approximate base stats for some characters.','サンプルビルド · Lv. 90 · 無凸 · 天賦 Lv. 1 · 聖遺物 +20。装備と表示ステータスは体験用の例で、一部の基礎ステータスは近似値です。')}</p>
     </div>}
     {analysisOpen?(confirmedMembers.length>1 ? <PartyDpsSimulator key={`${confirmedMembers.map(c=>`${c.id}:${c.element}`).join(',')}:${data?.exportedAt}:${modeRevision}`} characters={confirmedMembers} demoMode={demoMode} tr={tr} name={name} color={color} onEdit={openPartySelection} onBack={backToCollection}/> : confirmedMembers[0] ? <DpsSimulator key={`${confirmedMembers[0].id}:${confirmedMembers[0].element}:${data?.exportedAt}:${modeRevision}`} character={confirmedMembers[0]} demoMode={demoMode} tr={tr} name={name} onEdit={openPartySelection} onBack={backToCollection}/> : null):<>
     <div className="topline collection-heading"><div>
       {current&&<button className="back-button" onClick={backToCollection}><ArrowLeft size={17}/>{tr('모든 캐릭터','All characters','全キャラクター')}</button>}
       <div className="collection-title-row">
         {current?<h2>{name('characters',current.id)}</h2>:<h1>{tr('모든 캐릭터','All characters','全キャラクター')} {data&&<span className="collection-count">{data.characters.length}</span>}</h1>}
-        {!current&&<div className="collection-title-actions"><CharacterPresets key={scope} scope={scope} characters={ready?ownedCharacters:[]} party={party} tr={tr} characterName={id=>name('characters',id)} onLoad={loadPartyPreset}/><button type="button" className="primary dps-menu-item" onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button></div>}
+        {!current&&<div className="collection-title-actions"><CharacterPresets key={scope} scope={scope} characters={ready?ownedCharacters:[]} party={party} tr={tr} characterName={id=>name('characters',id)} onLoad={loadPartyPreset}/><button type="button" className="primary dps-menu-item" disabled={!ready||!data} onClick={openPartySelection} aria-haspopup="dialog"><Swords size={17}/>{tr('DPS 측정','DPS Analysis','DPS測定')}</button></div>}
       </div>
-      <p>{demoMode?tr('추천 장비로 구성한 샘플 캐릭터','Sample characters with recommended gear','おすすめ装備のサンプルキャラクター'):data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
+      <p>{demoMode?tr('예시 장비로 구성한 샘플 캐릭터','Sample characters with illustrative gear','装備例を使ったサンプルキャラクター'):data ? tr('최근 갱신 ','Last updated ','最終更新 ')+new Date(data.exportedAt).toLocaleString(language) : tr('호요랩에서 가져온 캐릭터와 장비를 확인하세요.','View characters and gear imported from HoYoLAB.','HoYoLABから取得したキャラクターと装備を確認できます。')}</p></div>
       {current&&<button onClick={()=>void saveImage()}><ArrowDownToLine size={16}/> {tr('카드 저장','Save card','カードを保存')}</button>}
     </div><div role="status" className="notice">{tr(...status)}</div>
     {data && data.characters.some(c=>!hasLocalizedLabel(language,'characters',c.id) || (c.weapon&&!hasLocalizedLabel(language,'weapons',c.weapon.id)) || c.artifacts?.some(a=>!hasLocalizedLabel(language,'artifacts',a.id)||!hasLocalizedLabel(language,'sets',a.set.id))) && <div className="notice warning">{tr('일부 항목의 내장 번역이 없어 ID가 표시됩니다.','Some items are missing built-in translations and are displayed by ID.','一部の項目に内蔵翻訳がないため、IDで表示されます。')}</div>}
@@ -477,7 +507,7 @@ function Viewer({setLanguage}:{setLanguage:(lang:Language)=>void}) {
         <div className="filter-dialog-actions"><button onClick={()=>{setDraftElements([]);setDraftWeapons([]);setDraftRarities([]);setDraftConstellations([])}}>{tr('초기화','Reset','リセット')}</button><button className="primary" onClick={()=>{setElementFilter(draftElements);setWeaponFilter(draftWeapons);setRarityFilter(draftRarities);setConstellationFilter(draftConstellations);filterDialog.current?.close()}}>{tr('확인','Apply','確認')}</button></div>
       </div>
     </dialog>
-    <dialog ref={partyDialog} className="party-dialog" aria-labelledby="party-title" onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
+    <dialog ref={partyDialog} className="party-dialog" aria-labelledby="party-title" onClose={()=>{if(readRoute().party?.length===0)backToCollection()}} onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
       <div className="party-dialog-body">
         <div className="party-dialog-heading">
           <div><h2 id="party-title">{tr('DPS 파티 선택','Select DPS party','DPSパーティ選択')}</h2><p>{tr('최대 4명을 선택하세요. 로테이션 번호 순서대로 전투하고 교대합니다.','Select up to four characters. They fight and swap in rotation order.','最大4人を選択してください。ローテーション番号順に戦闘・交代します。')}</p></div>
