@@ -86,7 +86,7 @@ function makeCharacter(id:number):Character {
   const total=(base:number,percent:number,flat:number)=>base*(1+get(percent)/100)+get(flat)
   return {
     id,rarity:stats.rarity,element:stats.element,icon:characterIcons[id],level:90,
-    actived_constellation_num:0,talents:{normalLevel:1,skillLevel:1,burstLevel:1},
+    actived_constellation_num:0,talents:{normalLevel:10,skillLevel:10,burstLevel:10},
     weapon,
     artifacts,
     stats:{

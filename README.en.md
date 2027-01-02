@@ -8,7 +8,7 @@ TeyTey is a web tool for viewing your Genshin Impact characters and equipment im
 
 ## Getting started
 
-When you visit without saved data, **Demo mode** opens with 14 sample characters covering all seven elements (Lv. 90, C0, Lv. 1 talents, recommended weapons and +20 artifacts). You can review builds and run DPS simulations. Demo gear and stats are illustrative. Import your own data to switch to your personal character collection.
+When you visit without saved data, **Demo mode** opens with all 128 sample characters (Lv. 90, C0, Lv. 10 talents, recommended weapons and +16–20 artifacts). You can review builds and run DPS simulations. Demo gear and stats are illustrative. Import your own data to switch to your personal character collection.
 
 ### Import your data from HoYoLAB
 
